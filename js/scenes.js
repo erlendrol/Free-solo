@@ -103,8 +103,10 @@
     const scale = G.W >= 260 ? 4 : 3;
     const cv = logoCanvas(scale);
     const x0 = Math.round(cx - cv.width / 2);
+    G.logoBox = { x: x0, y, w: cv.width, h: cv.height, adv: 6 * scale }; // read by js/eggs.js (tappable letters)
     for (let sx = 0; sx < cv.width; sx += 2) {
-      const dy = wobble ? Math.round(Math.sin(t * 2.4 + sx * 0.045) * 3) : 0;
+      let dy = wobble ? Math.round(Math.sin(t * 2.4 + sx * 0.045) * 3) : 0;
+      if (G.eggs) dy += G.eggs.logoHop(Math.floor(sx / (6 * scale))); // hook: js/eggs.js makes tapped letters hop
       c.drawImage(cv, sx, 0, 2, cv.height, x0 + sx, y + dy, 2, cv.height);
     }
     F().draw(c, "'91", x0 + cv.width - 18, y + cv.height + 1, ['#bff4ff', '#7fe0ff', '#40c8ff', '#2090e0', '#1060c0', '#0840a0', '#062a70'], { scale: 2, shadow: '#000' });
@@ -301,13 +303,15 @@
       const its = this.items();
       const y0 = Math.round(H * 0.07 + lh + 26);
       drawMenu(c, this, its, y0, this.t, Math.min(16, Math.floor((H - y0 - 16) / its.length)));
+      this.treeBox = null; // where the tree is drawn (read by js/eggs.js: Santa hides behind it)
       if (W >= 300) {
         if (!this.treeCv) [this.treeCv, this.treeCtx] = G.makeCanvas(48, 50);
         const tc = this.treeCtx;
         tc.clearRect(0, 0, 48, 50);
         drawXmasTree(tc, 22, 49, this.t);
         const sc = H >= 200 ? 2 : 1;
-        c.drawImage(this.treeCv, W - G.safe.r - 48 * sc - 6, H - 50 * sc - 4, 48 * sc, 50 * sc);
+        this.treeBox = { x: W - G.safe.r - 48 * sc - 6, y: H - 50 * sc - 4, s: sc };
+        c.drawImage(this.treeCv, this.treeBox.x, this.treeBox.y, 48 * sc, 50 * sc);
       }
       F().draw(c, 'V' + G.VERSION, W - G.safe.r - 4, 4, '#5a6a98', { align: 'right' });
       const rec = G.store.get('record', null), cups = G.store.get('cupsWon', 0);

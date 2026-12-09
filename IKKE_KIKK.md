@@ -113,3 +113,47 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 - Attract mode (CPU vs CPU på tittel)
 - Gule kort, skader, kommentatortekst
 - Spillerredigering (navn), favorittlag
+
+## Påskeegg
+Alt ligger i `js/eggs.js` (lastes ikke av node-verktøyene). Alle egg har en touch-vei; mus og tastatur fungerer også.
+
+1. **Logo-ord (juksekoder): BIG og DING**
+   - Touch: på hovedmenyen, trykk bokstavene i logoen «BOXING DAY» i rekkefølge: **B-I-G** eller **D-I-N-G**
+     (maks 3 s mellom trykkene). Bokstavene hopper og piper når de trykkes, som et lite hint.
+   - Tastatur: skriv `BIG` eller `DING` på hovedmenyen.
+   - Effekt: Amiga-aktig «CHEAT ON!»-boks med regnbuekanter, arpeggio og vibrasjon.
+     **BIG HEADS** = alle spillere får dobbelt så store hoder (ikke julenissen/dommeren).
+     **DING BALL** = ballen blir en gyllen bjelle som svinger når den ruller, og sier «ding» ved hvert spark/sprett.
+   - Av igjen: samme ord en gang til, eller trykk på den gule teksten («BIG HEADS + DING BALL») øverst til venstre
+     i menyen, som slår av alt. Lagres i localStorage (`bd91_eggs`).
+2. **Guru Meditation**
+   - Touch/mus: trykk **5 ganger på versjonsnummeret** (V0.6.0) øverst til høyre innen 2,5 s. Tastatur: `GURU`.
+   - Effekt: musikken stopper, kort vibrasjon, svart skjerm med blinkende rød ramme:
+     «SOFTWARE FAILURE. TAP TO CONTINUE.» / «GURU MEDITATION #00000026.00001991» (26.12.1991; på PC står det
+     «PRESS LEFT MOUSE BUTTON»), pluss en tilfeldig «CAUSE:» (julepudding i chip-RAM, snø i DF0:, vedovnen spiste
+     disk 2 ...). Trykk/tast → decrunch-striper → tilbake til menyen med «ONLY JOKING!».
+3. **Nissen bak treet** (for 4-åringen)
+   - Touch/mus: trykk på **juletreet** nede til høyre i menyen. Tastatur: `HOHO`.
+   - Effekt: julenissen titter fram bak treet, vinker og sier «HO HO HO!» / «GOD JUL!» i en snakkeboble, snø drysser
+     av greinene, syntetisk «ho ho ho» + bjelleklang. Hvert 4. trykk: «PSST! HOLD THE TREE...» (hint til nr. 4).
+     Trykk på treet velger ikke lenger et menyvalg ved et uhell (menyradene er fullbredde).
+4. **Hytta i Julelandsby**
+   - Touch/mus: **hold fingeren på treet** i ca. 1,4 s (nissen sier «COME IN FROM THE COLD...» underveis).
+     Tastatur: `VEDOVN`.
+   - Effekt: ny scene `cabin`: tømmerhytte med snø på taket, julelys under takskjegget, krans på døra, varmt vindu
+     med vedovn og lite juletre, røyk fra pipa, nordlys, måne, furutrær, skiltet «JULELANDSBY», rolig snøfall og
+     en norsk scrolltekst til Erlend. Musikk: «Stille natt» (Gruber 1818, PD) som spilleboks.
+     Trykk på hytta (eller Enter/Space) = legg i ovnen (gnister, knitring, sterkere glød). Trykk på himmelen =
+     stjerneskudd. BACK-knapp, tilbakeknapp eller Esc → menyen.
+5. **ROLSETHs hat-trick**
+   - Når ROLSETH (nr. 9 på menneskelaget/P1) scorer sitt 3. mål i en kamp: stor «HAT-TRICK!», fanfare, vibrasjon,
+     og han får **nisselue og skjegg** resten av kampen (også i replay). Etter avsparket: «ROLSETH EARNS HIS NISSELUE!».
+     Gjelder vennskapskamp, cup og 2P, ikke demo.
+
+Hint: ca. 30 % av før-kamp-skjermene viser et kryptisk tips om eggene i stedet for et vanlig tips.
+
+Filer: `js/eggs.js` (ny: logikk, scenene `guru` og `cabin`, wrappers rundt `S.menu`, `S.prematch.enter`,
+`S.match.update`, `G.sprites.get`, `G.audio.kick/bounce`). Små kommenterte hooks: `js/scenes.js` (`drawLogo` lagrer
+`G.logoBox` og lar bokstaver hoppe; menyen lagrer `treeBox`), `js/matchview.js` (én linje i `drawBall`).
+`index.html` (script-tag etter cup.js) og `sw.js` (ASSETS). Versjon/CACHE er ikke bumpet.
+Begrensning: tre-eggene krever at treet vises (spillbredde ≥ 300 px); på smale 4:3-skjermer fungerer bare tastaturord.
