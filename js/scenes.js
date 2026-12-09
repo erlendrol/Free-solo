@@ -1,0 +1,681 @@
+'use strict';
+/* Scenes: boot, cracktro intro, menus, team select, pre-match, match, result */
+(function () {
+  const G = window.G;
+  const S = G.scenes;
+  const I = () => G.input;
+  const F = () => G.font;
+
+  // ================= shared visuals =================
+  const flakes = [];
+  function ensureFlakes() {
+    const n = Math.round((G.W * G.H) / 520);
+    while (flakes.length < n) flakes.push({ x: Math.random() * G.W, y: Math.random() * G.H, z: 0.4 + Math.random() * 1.4, p: Math.random() * 6 });
+  }
+  function backdrop(c, t, opts = {}) {
+    const W = G.W, H = G.H;
+    for (let y = 0; y < H; y += 2) {
+      const k = y / H;
+      c.fillStyle = `rgb(${Math.round(4 + k * 10)},${Math.round(6 + k * 18)},${Math.round(30 + k * 40)})`;
+      c.fillRect(0, y, W, 2);
+    }
+    ensureFlakes();
+    c.fillStyle = 'rgba(255,255,255,0.8)';
+    for (const f of flakes) {
+      f.y += f.z * 0.35;
+      f.x += Math.sin(t * 1.3 + f.p) * 0.15;
+      if (f.y > H) { f.y = -2; f.x = Math.random() * W; }
+      if (f.x < 0) f.x += W; if (f.x > W) f.x -= W;
+      const s = f.z > 1.4 ? 2 : 1;
+      c.fillRect(Math.round(f.x), Math.round(f.y), s, s);
+    }
+    if (opts.ground !== false) {
+      // snowy ground strip with pixel hills
+      for (let x = 0; x < W; x++) {
+        const h = 10 + Math.round(Math.sin(x * 0.03) * 3 + Math.sin(x * 0.011 + 1) * 4);
+        c.fillStyle = '#dfe6f2';
+        c.fillRect(x, H - h, 1, h);
+        c.fillStyle = '#b7c3da';
+        c.fillRect(x, H - h, 1, 1);
+      }
+    }
+  }
+  G.backdrop = backdrop;
+
+  function copperBar(c, y, h, hue, alpha = 1) {
+    const W = G.W;
+    for (let i = 0; i < h; i++) {
+      const k = Math.sin((i + 0.5) / h * Math.PI);
+      const l = Math.round(12 + k * 52);
+      c.fillStyle = `hsla(${hue},85%,${l}%,${alpha})`;
+      c.fillRect(0, Math.round(y + i), W, 1);
+    }
+  }
+  G.copperBar = copperBar;
+
+  const LOGO_GRAD = ['#ffffff', '#fff0b0', '#ffd23a', '#ff9a2a', '#ff5a1a', '#d8301a', '#a01a10'];
+  let logoCache = null;
+  function logoCanvas(scale) {
+    if (logoCache && logoCache.scale === scale) return logoCache.cv;
+    const txt = 'BOXING DAY';
+    const w = F().width(txt, scale) + 4, h = 7 * scale + 4;
+    const [cv, x] = G.makeCanvas(w, h);
+    for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2], [2, 2], [3, 3], [2, 3]]) F().draw(x, txt, dx, dy, '#120a20', { scale });
+    F().draw(x, txt, 1, 1, LOGO_GRAD, { scale });
+    logoCache = { scale, cv };
+    return cv;
+  }
+  function drawLogo(c, cx, y, t, wobble = true) {
+    const scale = G.W >= 260 ? 4 : 3;
+    const cv = logoCanvas(scale);
+    const x0 = Math.round(cx - cv.width / 2);
+    for (let sx = 0; sx < cv.width; sx += 2) {
+      const dy = wobble ? Math.round(Math.sin(t * 2.4 + sx * 0.045) * 3) : 0;
+      c.drawImage(cv, sx, 0, 2, cv.height, x0 + sx, y + dy, 2, cv.height);
+    }
+    F().draw(c, "'91", x0 + cv.width - 18, y + cv.height + 1, ['#bff4ff', '#7fe0ff', '#40c8ff', '#2090e0', '#1060c0', '#0840a0', '#062a70'], { scale: 2, shadow: '#000' });
+    return cv.height;
+  }
+  G.drawLogo = drawLogo;
+
+  function blink(rate = 0.5) { return Math.floor(performance.now() / 1000 / rate) % 2 === 0; }
+
+  function tapIn(r) {
+    for (const t of I().taps) if (t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h) return true;
+    return false;
+  }
+
+  function anyTap() { return I().taps.length > 0; }
+
+  /** generic vertical menu. items: {label, value?, action?, left?, right?, disabled?} */
+  function runMenu(sc, items) {
+    const m = I().menu;
+    if (sc.sel == null) sc.sel = 0;
+    const n = items.length;
+    const step = (d) => { let s = sc.sel; for (let k = 0; k < n; k++) { s = (s + d + n) % n; if (!items[s].disabled) break; } sc.sel = s; G.audio.blip(); };
+    if (m.up) step(-1);
+    if (m.down) step(1);
+    const it = items[sc.sel];
+    if (m.left && it.left) { it.left(); G.audio.blip(); }
+    if (m.right && it.right) { it.right(); G.audio.blip(); }
+    if (m.ok && it.action && !it.disabled) { G.audio.select(); it.action(); return; }
+    if (sc.rects) {
+      for (let i = 0; i < sc.rects.length; i++) {
+        if (items[i] && !items[i].disabled && tapIn(sc.rects[i])) {
+          sc.sel = i;
+          G.audio.select();
+          if (items[i].action) items[i].action(); else if (items[i].right) items[i].right();
+          return;
+        }
+      }
+    }
+  }
+  function drawMenu(c, sc, items, y0, t, lineH = 14) {
+    sc.rects = [];
+    const W = G.W;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const y = y0 + i * lineH;
+      const label = it.value ? `${it.label}: ${it.value()}` : it.label;
+      if (i === sc.sel) copperBar(c, y - 3, lineH - 1, (t * 40) % 360, 0.9);
+      F().draw(c, label, W / 2, y, it.disabled ? '#666677' : i === sc.sel ? '#ffffff' : '#c8d4ff', { align: 'center', shadow: '#000' });
+      sc.rects.push({ x: 0, y: y - 4, w: W, h: lineH });
+    }
+  }
+
+  // ================= BOOT =================
+  S.boot = {
+    enter() { this.t = 0; this.phase = 'wait'; },
+    update(dt) {
+      this.t += dt;
+      if (this.phase === 'wait' && (I().anyPressed || I().menu.ok)) {
+        G.audio.unlock();
+        if (I().touchSeen) G.goFullscreen();
+        this.phase = 'decrunch'; this.t = 0;
+      }
+      if (this.phase === 'decrunch' && this.t > 1.1) G.setScene('intro');
+    },
+    render(c) {
+      const W = G.W, H = G.H;
+      if (this.phase === 'decrunch') {
+        for (let y = 0; y < H; y += 1 + Math.floor(Math.random() * 3)) {
+          c.fillStyle = `hsl(${Math.floor(Math.random() * 360)},90%,${30 + Math.random() * 40}%)`;
+          c.fillRect(0, y, W, 3);
+        }
+        c.fillStyle = '#000';
+        c.fillRect(W / 2 - 50, H / 2 - 8, 100, 16);
+        F().draw(c, 'DECRUNCHING...', W / 2, H / 2 - 3, '#ffffff', { align: 'center' });
+        return;
+      }
+      c.fillStyle = '#000';
+      c.fillRect(0, 0, W, H);
+      // floppy disk
+      const x = Math.round(W / 2 - 16), y = Math.round(H / 2 - 40);
+      c.fillStyle = '#2d58c8'; c.fillRect(x, y, 32, 32);
+      c.fillStyle = '#9aa4b8'; c.fillRect(x + 8, y, 16, 11);
+      c.fillStyle = '#2d58c8'; c.fillRect(x + 18, y + 2, 4, 7);
+      c.fillStyle = '#f4f4f4'; c.fillRect(x + 4, y + 16, 24, 14);
+      F().draw(c, 'BD91', x + 5, y + 20, '#d4202a');
+      const msg = 'INSERT DISK';
+      F().draw(c, msg, W / 2, y + 42, '#ffffff', { align: 'center' });
+      if (blink(0.6)) F().draw(c, 'TAP OR PRESS ANY KEY', W / 2, y + 58, '#ffd23a', { align: 'center' });
+      F().draw(c, 'BEST WITH SOUND ON', W / 2, H - 14, '#6a7aa8', { align: 'center' });
+    },
+  };
+
+  // ================= INTRO (cracktro) =================
+  const SCROLL =
+    'HO HO HO!     CLAUDE IS PROUD TO PRESENT     * BOXING DAY \'91 *     THE SNOWBOUND FOOTBALL GAME THAT NEVER CAME OUT IN 1991 ... UNTIL NOW!     ' +
+    'CODED IN DECEMBER 2026 AS A CHRISTMAS PRESENT FOR ERLEND.     GOD JUL OG GODT NYTT ÅR!     ' +
+    'QUICK GUIDE: MOVE WITH THE STICK, TAP PASS, HOLD AND RELEASE SHOOT FOR POWER - THEN STEER THE BALL FOR AFTERTOUCH. ' +
+    'WITHOUT THE BALL, PASS SWITCHES PLAYER AND SHOOT IS A SLIDING TACKLE. MIND THE REF!     ' +
+    'THE ORANGE BALL IS MANDATORY IN SNOW, AS ANY 1991 REFEREE WILL TELL YOU.     ' +
+    'GREETINGS FLY OUT TO:  FOOTMASTER 91 HQ  *  THE MØRKETID BREWERY  *  JULELANDSBY  *  THE COLDITZ ESCAPE COMMITTEE  *  ' +
+    'KAPITALKOMPASSET  *  THE WOOD STOVE  *  AND EVERYONE WHO EVER WAITED FOR DISK 2 ...     ' +
+    'NO SNOWMEN WERE HARMED IN THE MAKING OF THIS GAME.     LET\'S WRAP ...                    ';
+
+  S.intro = {
+    enter() {
+      this.t = 0; this.idle = 0; this.scroll = 0;
+      if (!G.audio.seq || G.audio.currentSong !== G.music.jingle) G.audio.playSong(G.music.jingle);
+    },
+    update(dt) {
+      this.t += dt; this.idle += dt;
+      this.scroll += dt * 62;
+      if (I().anyPressed) { G.audio.unlock(); G.audio.select(); G.setScene('menu'); return; }
+      if (this.idle > 50) G.setScene('match', demoParams('intro'));
+    },
+    render(c) {
+      const W = G.W, H = G.H, t = this.t;
+      c.fillStyle = '#000';
+      c.fillRect(0, 0, W, H);
+      // copper bars
+      const hues = [0, 120, 45, 210];
+      for (let i = 0; i < hues.length; i++) {
+        const y = H * 0.5 + Math.sin(t * 1.5 + i * 0.9) * H * 0.3;
+        copperBar(c, y - 7, 14, hues[i]);
+      }
+      ensureFlakes();
+      // stars/snow
+      c.fillStyle = 'rgba(255,255,255,0.85)';
+      for (const f of flakes) {
+        f.y += f.z * 0.3; f.x += Math.sin(t + f.p) * 0.1;
+        if (f.y > H) { f.y = -2; f.x = Math.random() * W; }
+        c.fillRect(Math.round(f.x), Math.round(f.y), f.z > 1.4 ? 2 : 1, f.z > 1.4 ? 2 : 1);
+      }
+      const ly = Math.round(H * 0.1);
+      const lh = drawLogo(c, W / 2, ly, t);
+      F().draw(c, 'A SNOWBOUND FOOTBALL GAME', W / 2, ly + lh + 20, '#c8d4ff', { align: 'center', shadow: '#000' });
+      if (blink(0.5)) F().draw(c, I().touchSeen ? 'TAP TO START' : 'PRESS FIRE TO START', W / 2, H * 0.62, '#ffffff', { align: 'center', shadow: '#000' });
+      // sine scroller
+      const sc = 2, adv = 12;
+      const baseY = H - 32;
+      const startI = Math.floor(this.scroll / adv);
+      const off = this.scroll % adv;
+      const cols = ['#ff4040', '#ff9a2a', '#ffd23a', '#40ff70', '#40c8ff', '#8a70ff', '#ff70ff'];
+      for (let k = 0; k <= Math.ceil(W / adv) + 1; k++) {
+        const idx = (startI + k) % SCROLL.length;
+        const ch = SCROLL[idx];
+        if (ch === ' ') continue;
+        const x = Math.round(k * adv - off);
+        const y = Math.round(baseY + Math.sin(t * 3 + x * 0.025) * 9);
+        c.drawImage(F().glyph(ch, cols[(idx + Math.floor(t * 4)) % cols.length], sc), x, y);
+      }
+      c.fillStyle = 'rgba(255,255,255,0.15)';
+      c.fillRect(0, baseY - 13, W, 1);
+      c.fillRect(0, baseY + 26, W, 1);
+    },
+  };
+
+  // ================= MENU =================
+  function startFriendly(twoPlayer) {
+    G.setScene('teams', { mode: twoPlayer ? '2p' : '1p' });
+  }
+
+  S.menu = {
+    enter() {
+      this.t = 0;
+      if (this.sel == null) this.sel = 0;
+      if (G.audio.currentSong !== G.music.jingle || !G.audio.seq) G.audio.playSong(G.music.jingle);
+    },
+    items() {
+      const its = [
+        { label: 'FRIENDLY MATCH', action: () => startFriendly(false) },
+        { label: '2 PLAYERS', action: () => startFriendly(true), disabled: I().lastDevice === 'touch' && !hasPads() },
+        { label: 'WATCH A MATCH', action: () => G.setScene('match', demoParams('menu')) },
+        { label: 'OPTIONS', action: () => G.setScene('options') },
+        { label: 'HOW TO PLAY', action: () => G.setScene('howto') },
+      ];
+      return its;
+    },
+    update(dt) {
+      this.t += dt;
+      const its = this.items();
+      if (its[this.sel].disabled) this.sel = 0;
+      runMenu(this, its);
+      if (I().menu.back) G.setScene('intro');
+    },
+    render(c) {
+      const W = G.W, H = G.H;
+      backdrop(c, this.t);
+      const lh = drawLogo(c, W / 2, Math.round(H * 0.07), this.t);
+      const its = this.items();
+      const y0 = Math.round(H * 0.07 + lh + 26);
+      drawMenu(c, this, its, y0, this.t, Math.min(16, Math.floor((H - y0 - 16) / its.length)));
+      F().draw(c, 'V' + G.VERSION, W - G.safe.r - 4, H - 9, '#8090b8', { align: 'right' });
+    },
+  };
+
+  function hasPads() {
+    try { return navigator.getGamepads && Array.from(navigator.getGamepads()).filter(Boolean).length > 0; } catch (e) { return false; }
+  }
+
+  // ================= OPTIONS =================
+  const LENGTHS = [90, 150, 240, 360];
+  const cycle = (arr, v, d) => arr[(arr.indexOf(v) + d + arr.length) % arr.length];
+  S.options = {
+    enter() { this.t = 0; this.sel = 0; },
+    items() {
+      const s = G.settings;
+      const lenItem = (d) => { s.halfLen = cycle(LENGTHS, LENGTHS.includes(s.halfLen) ? s.halfLen : 150, d); G.saveSettings(); };
+      const difItem = (d) => { s.difficulty = (s.difficulty + d + 4) % 4; G.saveSettings(); };
+      const wList = [...G.WEATHER_ORDER, 'random'];
+      const wItem = (d) => { s.weather = cycle(wList, wList.includes(s.weather) ? s.weather : 'heavy', d); G.saveSettings(); };
+      const its = [
+        { label: 'MATCH LENGTH', value: () => `${Math.round((s.halfLen * 2) / 60)} MIN`, left: () => lenItem(-1), right: () => lenItem(1) },
+        { label: 'DIFFICULTY', value: () => G.DIFFICULTY[s.difficulty].name, left: () => difItem(-1), right: () => difItem(1) },
+        { label: 'WEATHER', value: () => (s.weather === 'random' ? 'RANDOM' : G.WEATHER[s.weather].name), left: () => wItem(-1), right: () => wItem(1) },
+        { label: 'REPLAYS', value: () => (s.replays ? 'ON' : 'OFF'), left: () => { s.replays = !s.replays; G.saveSettings(); }, right: () => { s.replays = !s.replays; G.saveSettings(); } },
+        { label: 'SOUND FX', value: () => (s.sfx ? 'ON' : 'OFF'), left: () => G.audio.setSfx(!s.sfx), right: () => G.audio.setSfx(!s.sfx) },
+        { label: 'MUSIC', value: () => (s.music ? 'ON' : 'OFF'), left: () => G.audio.setMusic(!s.music), right: () => G.audio.setMusic(!s.music) },
+      ];
+      if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+        its.push({ label: 'FULLSCREEN', value: () => (G.isFullscreen() ? 'ON' : 'OFF'), right: () => (G.isFullscreen() ? G.exitFullscreen() : G.goFullscreen()), left: () => (G.isFullscreen() ? G.exitFullscreen() : G.goFullscreen()) });
+      }
+      its.push({ label: 'BACK', action: () => G.setScene('menu') });
+      for (const it of its) if (!it.action && it.right) it.action = it.right;
+      return its;
+    },
+    update(dt) {
+      this.t += dt;
+      runMenu(this, this.items());
+      if (I().menu.back) { G.audio.back(); G.setScene('menu'); }
+    },
+    render(c) {
+      backdrop(c, this.t);
+      F().draw(c, 'OPTIONS', G.W / 2, Math.round(G.H * 0.08), LOGO_GRAD, { scale: 2, align: 'center', shadow: '#000' });
+      const its = this.items();
+      const y0 = Math.round(G.H * 0.08 + 26);
+      drawMenu(c, this, its, y0, this.t, Math.min(16, Math.floor((G.H - y0 - 14) / its.length)));
+    },
+  };
+
+  // ================= HOW TO PLAY =================
+  S.howto = {
+    enter() { this.t = 0; },
+    update(dt) { this.t += dt; if (I().anyPressed) { G.audio.back(); G.setScene('menu'); } },
+    render(c) {
+      backdrop(c, this.t, { ground: false });
+      const W = G.W;
+      F().draw(c, 'HOW TO PLAY', W / 2, 8, LOGO_GRAD, { scale: 2, align: 'center', shadow: '#000' });
+      const lines = [
+        ['#ffd23a', 'TOUCH'],
+        ['#ffffff', 'LEFT SIDE: DRAG TO MOVE'],
+        ['#ffffff', 'PASS: PASS / SWITCH PLAYER'],
+        ['#ffffff', 'SHOOT: HOLD+RELEASE / SLIDE TACKLE'],
+        ['#ffd23a', 'KEYBOARD'],
+        ['#ffffff', 'ARROWS/WASD MOVE  X PASS  C SHOOT'],
+        ['#ffffff', '2P: WASD+F/G  VS  ARROWS+./-'],
+        ['#ffd23a', 'TIPS'],
+        ['#c8d4ff', 'STEER AFTER A KICK FOR AFTERTOUCH'],
+        ['#c8d4ff', 'HOLD SHOOT AS A PASS ARRIVES = VOLLEY'],
+        ['#c8d4ff', 'SHOOT AWAY FROM GOAL = CROSS/LONG BALL'],
+        ['#c8d4ff', 'P/ESC PAUSES. KEEPERS CAN PICK UP'],
+        ['#c8d4ff', 'BACK-PASSES - IT IS STILL 1991!'],
+      ];
+      const lh = Math.min(13, Math.floor((G.H - 40) / lines.length));
+      lines.forEach(([col, txt], i) => F().draw(c, txt, W / 2, 28 + i * lh, col, { align: 'center', shadow: '#000' }));
+    },
+  };
+
+  // ================= TEAM SELECT =================
+  S.teams = {
+    enter(p) {
+      this.t = 0;
+      this.mode = p.mode || '1p';
+      this.step = 0;
+      this.picks = [];
+      const last = G.store.get('lastTeam', 'ARS');
+      this.cursor = Math.max(0, G.TEAMS.findIndex((t) => t.id === last));
+    },
+    title() {
+      if (this.mode === '2p') return this.step === 0 ? 'PLAYER 1 TEAM' : 'PLAYER 2 TEAM';
+      return this.step === 0 ? 'CHOOSE YOUR TEAM' : 'CHOOSE OPPONENT';
+    },
+    choose(i) {
+      const team = G.TEAMS[i];
+      if (this.picks.includes(team)) { G.audio.back(); return; }
+      G.audio.select();
+      this.picks.push(team);
+      if (this.step === 0) G.store.set('lastTeam', team.id);
+      this.step++;
+      if (this.step >= 2) {
+        G.setScene('prematch', { home: this.picks[0], away: this.picks[1], mode: this.mode });
+      } else {
+        // move cursor somewhere else for the opponent
+        this.cursor = (this.cursor + 11) % G.TEAMS.length;
+      }
+    },
+    update(dt) {
+      this.t += dt;
+      const m = I().menu, n = G.TEAMS.length, rows = Math.ceil(n / 2);
+      let col = this.cursor >= rows ? 1 : 0, row = this.cursor % rows;
+      if (m.up) { row = (row + rows - 1) % rows; G.audio.blip(); }
+      if (m.down) { row = (row + 1) % rows; G.audio.blip(); }
+      if (m.left || m.right) { col = 1 - col; G.audio.blip(); }
+      this.cursor = Math.min(n - 1, col * rows + row);
+      if (m.ok) { this.choose(this.cursor); return; }
+      if (m.back || (this.backRect && tapIn(this.backRect))) {
+        G.audio.back();
+        if (this.step === 0) G.setScene('menu'); else { this.step--; this.picks.pop(); }
+        return;
+      }
+      if (this.randRect && tapIn(this.randRect)) {
+        const avail = G.TEAMS.map((t, i) => i).filter((i) => !this.picks.includes(G.TEAMS[i]));
+        this.choose(G.pick(avail));
+        return;
+      }
+      if (this.cellRects) for (let i = 0; i < this.cellRects.length; i++) if (tapIn(this.cellRects[i])) { this.cursor = i; this.choose(i); return; }
+    },
+    render(c) {
+      const W = G.W, H = G.H;
+      backdrop(c, this.t, { ground: false });
+      F().draw(c, this.title(), W / 2, 5, LOGO_GRAD, { align: 'center', shadow: '#000', scale: H >= 200 ? 2 : 1 });
+      const n = G.TEAMS.length, rows = Math.ceil(n / 2);
+      const top = 24, bottom = H - G.safe.b - 16;
+      const rh = Math.max(11, Math.floor((bottom - top) / rows));
+      const colW = Math.floor((W - G.safe.l - G.safe.r - 12) / 2);
+      this.cellRects = [];
+      for (let i = 0; i < n; i++) {
+        const team = G.TEAMS[i];
+        const col = i >= rows ? 1 : 0, row = i % rows;
+        const x = G.safe.l + 6 + col * colW, y = top + row * rh;
+        const taken = this.picks.includes(team);
+        if (i === this.cursor) copperBarRect(c, x, y - 1, colW - 4, rh - 1, (this.t * 50) % 360);
+        else { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, y - 1, colW - 4, rh - 1); }
+        c.drawImage(G.sprites.shirtIcon(team.kit), x + 2, y + Math.floor((rh - 10) / 2));
+        F().draw(c, team.name, x + 14, y + Math.floor((rh - 8) / 2), taken ? '#556' : i === this.cursor ? '#ffffff' : '#dfe6ff');
+        if (colW > 150) F().draw(c, '*'.repeat(team.rating), x + colW - 8, y + Math.floor((rh - 8) / 2), '#ffd23a', { align: 'right' });
+        if (taken) F().draw(c, this.mode === '2p' ? 'P1' : 'YOU', x + colW - 8, y + Math.floor((rh - 8) / 2), '#40ff70', { align: 'right' });
+        this.cellRects.push({ x, y: y - 1, w: colW - 4, h: rh });
+      }
+      // footer buttons
+      const fy = H - G.safe.b - 13;
+      this.backRect = button(c, 'BACK', G.safe.l + 6, fy, 44);
+      this.randRect = button(c, 'RANDOM', W - G.safe.r - 62, fy, 56);
+    },
+  };
+
+  function copperBarRect(c, x, y, w, h, hue) {
+    for (let i = 0; i < h; i++) {
+      const k = Math.sin((i + 0.5) / h * Math.PI);
+      c.fillStyle = `hsl(${hue},80%,${Math.round(14 + k * 40)}%)`;
+      c.fillRect(x, y + i, w, 1);
+    }
+  }
+
+  function button(c, label, x, y, w, hot) {
+    const h = 11;
+    c.fillStyle = hot ? '#2a6ad8' : 'rgba(20,30,70,0.85)';
+    c.fillRect(x, y, w, h);
+    c.fillStyle = '#8aa0e0';
+    c.fillRect(x, y, w, 1);
+    c.fillStyle = '#0a1030';
+    c.fillRect(x, y + h - 1, w, 1);
+    F().draw(c, label, x + w / 2, y + 2, '#ffffff', { align: 'center' });
+    return { x: x - 4, y: y - 6, w: w + 8, h: h + 12 };
+  }
+  G.uiButton = button;
+
+  // ================= PRE-MATCH =================
+  function weatherFor(setting) {
+    if (setting === 'random') return G.pick(G.WEATHER_ORDER);
+    return setting;
+  }
+
+  S.prematch = {
+    enter(p) {
+      this.t = 0;
+      this.p = p;
+      this.weather = weatherFor(G.settings.weather);
+      this.att = 18000 + Math.floor(Math.random() * 24000);
+      const kits = G.chooseKits(p.home, p.away);
+      this.kits = kits;
+      this.homeNames = G.squadNames(p.home, true);
+      this.awayNames = G.squadNames(p.away, false);
+    },
+    update(dt) {
+      this.t += dt;
+      if (this.t < 0.4) return;
+      if (I().menu.back || (this.backRect && tapIn(this.backRect))) { G.audio.back(); G.setScene('teams', { mode: this.p.mode }); return; }
+      if (I().menu.ok || anyTap()) {
+        G.audio.select();
+        G.setScene('match', {
+          home: this.p.home, away: this.p.away,
+          humanHome: 0, humanAway: this.p.mode === '2p' ? 1 : -1,
+          twoPlayer: this.p.mode === '2p',
+          weather: this.weather, halfLen: G.settings.halfLen, difficulty: G.settings.difficulty,
+        });
+      }
+    },
+    render(c) {
+      const W = G.W, H = G.H, t = this.t;
+      backdrop(c, t);
+      F().draw(c, 'BOXING DAY', W / 2, 5, LOGO_GRAD, { scale: 2, align: 'center', shadow: '#000' });
+      F().draw(c, 'THURSDAY 26 DECEMBER 1991 - KO 3.00PM', W / 2, 22, '#c8d4ff', { align: 'center' });
+      // team banners
+      const h = this.p.home, a = this.p.away;
+      const midY = 40;
+      const look = (kit) => ({ kit, skin: G.SKINS[0], hair: G.HAIRS[1], keeper: false });
+      const hs = G.sprites.get(look(this.kits.home), 'run', 'r', Math.floor(t * 6) % 4);
+      const as = G.sprites.get(look(this.kits.away), 'run', 'l', Math.floor(t * 6 + 2) % 4);
+      c.imageSmoothingEnabled = false;
+      c.drawImage(hs, W * 0.25 - 19, midY - 4, 38, 40);
+      c.drawImage(as, W * 0.75 - 19, midY - 4, 38, 40);
+      F().draw(c, h.name, W * 0.25, midY + 40, '#ffffff', { align: 'center', shadow: '#000' });
+      F().draw(c, a.name, W * 0.75, midY + 40, '#ffffff', { align: 'center', shadow: '#000' });
+      F().draw(c, 'V', W / 2, midY + 12, '#ffd23a', { align: 'center', scale: 3, shadow: '#000' });
+      // squads (if room)
+      const ly = midY + 52;
+      const lines = Math.min(11, Math.floor((H - ly - 40) / 8));
+      if (lines >= 6) {
+        for (let i = 0; i < lines; i++) {
+          const idx = [0, 1, 4, 2, 3, 5, 6, 7, 8, 9, 10][i];
+          const num = [1, 2, 3, 5, 6, 7, 4, 8, 11, 9, 10][i];
+          F().draw(c, `${num} ${this.homeNames[idx]}`, W * 0.25, ly + i * 8, i === 9 ? '#ffd23a' : '#9fb0e0', { align: 'center' });
+          F().draw(c, `${num} ${this.awayNames[idx]}`, W * 0.75, ly + i * 8, '#9fb0e0', { align: 'center' });
+        }
+      }
+      const iy = H - G.safe.b - 36;
+      F().draw(c, `WEATHER: ${G.WEATHER[this.weather].name}`, W / 2, iy, '#ffffff', { align: 'center', shadow: '#000' });
+      F().draw(c, `ATTENDANCE: ${this.att.toLocaleString('en-GB')}`, W / 2, iy + 9, '#c8d4ff', { align: 'center', shadow: '#000' });
+      if (blink(0.5)) F().draw(c, I().touchSeen ? 'TAP TO KICK OFF' : 'PRESS FIRE TO KICK OFF', W / 2, iy + 21, '#ffd23a', { align: 'center', shadow: '#000' });
+      this.backRect = button(c, 'BACK', G.safe.l + 6, 4, 40);
+    },
+  };
+
+  // ================= MATCH =================
+  function demoParams(from) {
+    const a = G.pick(G.TEAMS);
+    let b;
+    do { b = G.pick(G.TEAMS); } while (b === a);
+    return { home: a, away: b, humanHome: -1, humanAway: -1, demo: true, weather: G.pick(['light', 'heavy', 'blizzard']), halfLen: 60, difficulty: 2, from };
+  }
+
+  S.match = {
+    enter(p) {
+      this.p = p;
+      this.t = 0;
+      G.input.twoPlayer = !!p.twoPlayer;
+      this.M = G.createMatch(p);
+      this.V = G.createMatchView(this.M);
+      G.input.touchLayout = p.demo ? null : this.V.touchLayout;
+      G.audio.fadeOutSong(1.2);
+      G.audio.crowdStart();
+      this.whistled = false;
+      this.paused = false;
+      this.psel = 0;
+    },
+    exit() {
+      G.input.touchLayout = null;
+      G.input.twoPlayer = false;
+      G.audio.crowdStop();
+    },
+    onPortrait() {
+      if (!this.p.demo && this.M.state !== 'halftime' && this.M.state !== 'fulltime') this.paused = true;
+    },
+    pauseItems() {
+      return [
+        { label: 'RESUME', action: () => { this.paused = false; this.M.paused = false; } },
+        { label: 'SOUND FX: ' + (G.settings.sfx ? 'ON' : 'OFF'), action: () => G.audio.setSfx(!G.settings.sfx) },
+        { label: 'QUIT MATCH', action: () => { G.setScene('menu'); } },
+      ];
+    },
+    update(dt) {
+      const M = this.M;
+      this.t += dt;
+      const inp = I();
+      if (this.p.demo) {
+        if (inp.anyPressed && this.t > 0.5) { G.setScene(this.p.from === 'intro' ? 'intro' : 'menu'); return; }
+      }
+      if (this.paused) {
+        M.paused = true;
+        runMenu(this.pauseState || (this.pauseState = {}), this.pauseItems());
+        if (inp.menu.pause && this.t - (this.pausedAt || 0) > 0.2) { this.paused = false; M.paused = false; }
+        return;
+      }
+      if (!this.p.demo) {
+        const pr = this.V.pauseRect;
+        if (inp.menu.pause || (pr && tapIn(pr))) {
+          this.paused = true; M.paused = true; this.pausedAt = this.t; this.pauseState = { sel: 0 };
+          G.audio.blip();
+          return;
+        }
+      }
+      if (!this.whistled && this.t > 0.6) { this.whistled = true; M.kickoffWhistle(); }
+      if (this.t < 0.6) return;
+      if (M.state === 'replay' && (inp.menu.ok || anyTap() || inp.pads[0].aP || inp.pads[0].bP) && M.stateT > 0.3) { M.skipReplay(); return; }
+      if (M.state === 'halftime') {
+        M.update(dt);
+        if (M.stateT > 1.2 && (inp.menu.ok || anyTap() || M.stateT > 8 || this.p.demo)) M.startSecondHalf();
+        return;
+      }
+      if (M.state === 'fulltime') {
+        M.update(dt);
+        if (M.stateT > 1.5 && (inp.menu.ok || anyTap() || M.stateT > 10 || (this.p.demo && M.stateT > 3))) {
+          if (this.p.demo) G.setScene(this.p.from === 'intro' ? 'intro' : 'menu');
+          else G.setScene('result', { M });
+        }
+        return;
+      }
+      M.update(dt);
+    },
+    render(c) {
+      const M = this.M;
+      this.V.render(c);
+      const W = G.W, H = G.H;
+      if (this.p.demo) {
+        if (blink(0.7)) F().draw(c, 'DEMO - PRESS ANY KEY', W / 2, H - G.safe.b - 24, '#ffffff', { align: 'center', shadow: '#000' });
+      }
+      if (M.state === 'halftime' || M.state === 'fulltime') this.drawScoreboard(c, M.state === 'halftime' ? 'HALF TIME' : 'FULL TIME');
+      if (this.paused) {
+        c.fillStyle = 'rgba(0,0,20,0.7)';
+        c.fillRect(0, 0, W, H);
+        F().draw(c, 'PAUSED', W / 2, H * 0.22, LOGO_GRAD, { scale: 3, align: 'center', shadow: '#000' });
+        drawMenu(c, this.pauseState || (this.pauseState = { sel: 0 }), this.pauseItems(), Math.round(H * 0.45), this.t, 16);
+      }
+    },
+    drawScoreboard(c, title) {
+      const M = this.M, W = G.W, H = G.H;
+      const bw = Math.min(W - 20, 260), bh = Math.min(H - 30, 120);
+      const x = Math.round(W / 2 - bw / 2), y = Math.round(H / 2 - bh / 2);
+      c.fillStyle = 'rgba(0,0,30,0.82)';
+      c.fillRect(x, y, bw, bh);
+      copperBar(c, y, 2, 45);
+      c.fillStyle = '#8aa0e0'; c.fillRect(x, y + bh - 1, bw, 1);
+      F().draw(c, title, W / 2, y + 6, LOGO_GRAD, { scale: 2, align: 'center', shadow: '#000' });
+      const t0 = M.teams[0], t1 = M.teams[1];
+      F().draw(c, t0.def.name, W / 2 - 14, y + 30, '#ffffff', { align: 'right' });
+      F().draw(c, t1.def.name, W / 2 + 14, y + 30, '#ffffff');
+      F().draw(c, `${t0.score}-${t1.score}`, W / 2, y + 30, '#ffd23a', { align: 'center' });
+      let ly = y + 44;
+      const g0 = M.goals.filter((g) => g.team === 0), g1 = M.goals.filter((g) => g.team === 1);
+      const rows = Math.max(g0.length, g1.length);
+      for (let i = 0; i < Math.min(rows, 6); i++) {
+        if (g0[i]) F().draw(c, `${g0[i].name}${g0[i].own ? ' OG' : ''} ${g0[i].min}'`, W / 2 - 14, ly, '#c8d4ff', { align: 'right' });
+        if (g1[i]) F().draw(c, `${g1[i].name}${g1[i].own ? ' OG' : ''} ${g1[i].min}'`, W / 2 + 14, ly, '#c8d4ff');
+        ly += 9;
+      }
+      if (M.stateT > 1.5 && blink(0.5) && !this.p.demo) F().draw(c, I().touchSeen ? 'TAP TO CONTINUE' : 'PRESS FIRE', W / 2, y + bh - 12, '#ffffff', { align: 'center' });
+    },
+  };
+
+  // ================= RESULT =================
+  S.result = {
+    enter(p) {
+      this.t = 0;
+      this.M = p.M;
+      const M = this.M;
+      const h = M.teams.find((t) => t.human === 0);
+      this.won = h && h.score > h.opp.score;
+      this.drew = h && h.score === h.opp.score;
+      if (this.won) G.audio.playSong(G.music.fanfare);
+      if (h) {
+        const rec = G.store.get('record', { w: 0, d: 0, l: 0 });
+        if (this.won) rec.w++; else if (this.drew) rec.d++; else rec.l++;
+        G.store.set('record', rec);
+        this.rec = rec;
+      }
+    },
+    update(dt) {
+      this.t += dt;
+      if (this.t > 1 && (I().menu.ok || anyTap() || I().menu.back)) { G.audio.select(); G.audio.stopSong(); G.setScene('menu'); }
+    },
+    render(c) {
+      const M = this.M, W = G.W, H = G.H, t = this.t;
+      backdrop(c, t);
+      const head = this.won ? 'YOU WIN!' : this.drew ? 'A DRAW' : M.teams.some((x) => x.human === 0) ? 'YOU LOSE' : 'FULL TIME';
+      F().draw(c, head, W / 2, 6, LOGO_GRAD, { scale: 3, align: 'center', shadow: '#000', wave: this.won ? (i) => Math.round(Math.sin(t * 6 + i) * 2) : null });
+      const t0 = M.teams[0], t1 = M.teams[1];
+      c.drawImage(G.sprites.shirtIcon(t0.kit, 2), W / 2 - 100, 34);
+      c.drawImage(G.sprites.shirtIcon(t1.kit, 2), W / 2 + 82, 34);
+      F().draw(c, t0.def.id, W / 2 - 50, 36, '#ffffff', { align: 'center', scale: 2 });
+      F().draw(c, t1.def.id, W / 2 + 50, 36, '#ffffff', { align: 'center', scale: 2 });
+      F().draw(c, `${t0.score} - ${t1.score}`, W / 2, 36, '#ffd23a', { align: 'center', scale: 2 });
+      const tot = M.stats.poss[0] + M.stats.poss[1] || 1;
+      const p0 = Math.round((M.stats.poss[0] / tot) * 100);
+      const rows = [
+        ['POSSESSION', `${p0}%`, `${100 - p0}%`],
+        ['SHOTS', M.stats.shots[0], M.stats.shots[1]],
+        ['ON TARGET', M.stats.onTarget[0], M.stats.onTarget[1]],
+        ['CORNERS', M.stats.corners[0], M.stats.corners[1]],
+        ['FOULS', M.stats.fouls[0], M.stats.fouls[1]],
+      ];
+      let y = 60;
+      for (const r of rows) {
+        F().draw(c, String(r[1]), W / 2 - 60, y, '#ffffff', { align: 'center' });
+        F().draw(c, r[0], W / 2, y, '#9fb0e0', { align: 'center' });
+        F().draw(c, String(r[2]), W / 2 + 60, y, '#ffffff', { align: 'center' });
+        y += 10;
+      }
+      y += 4;
+      for (const g of M.goals.slice(0, 6)) {
+        const side = g.team === 0 ? -1 : 1;
+        F().draw(c, `${g.name}${g.own ? ' (OG)' : ''} ${g.min}'`, W / 2 + side * 60, y, '#c8d4ff', { align: 'center' });
+        y += 9;
+      }
+      if (this.rec) F().draw(c, `YOUR RECORD  W${this.rec.w} D${this.rec.d} L${this.rec.l}`, W / 2, H - G.safe.b - 30, '#8fe08f', { align: 'center', shadow: '#000' });
+      if (t > 1 && blink(0.5)) F().draw(c, I().touchSeen ? 'TAP TO CONTINUE' : 'PRESS FIRE', W / 2, H - G.safe.b - 20, '#ffd23a', { align: 'center', shadow: '#000' });
+    },
+  };
+})();

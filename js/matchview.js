@@ -1,0 +1,573 @@
+'use strict';
+/* Match rendering: stadium, snow, sprites, HUD, radar, touch controls */
+(function () {
+  const G = window.G;
+  const P = () => G.PITCH;
+  const MX = 58, MT = 70, MB = 66; // world margins around the pitch
+  const SM = 16; // snow margin
+  const LM = 4; // lines canvas margin
+
+  // ---------- pixel circle helpers ----------
+  const discCache = new Map();
+  G.pixelDisc = function (r, fill, ring) {
+    const key = r + '|' + fill + '|' + ring;
+    let c = discCache.get(key);
+    if (c) return c;
+    const [cv, x] = G.makeCanvas(r * 2 + 1, r * 2 + 1);
+    for (let yy = -r; yy <= r; yy++) {
+      for (let xx = -r; xx <= r; xx++) {
+        const d = Math.hypot(xx, yy);
+        if (d <= r + 0.3) {
+          const edge = d > r - 1.2;
+          const col = edge && ring ? ring : fill;
+          if (!col) continue;
+          x.fillStyle = col;
+          x.fillRect(xx + r, yy + r, 1, 1);
+        }
+      }
+    }
+    discCache.set(key, cv);
+    return cv;
+  };
+
+  function pixelCircle(c, cx, cy, r, filter) {
+    let x = r, y = 0, err = 1 - r;
+    const pts = [];
+    while (x >= y) {
+      pts.push([x, y], [y, x], [-y, x], [-x, y], [-x, -y], [-y, -x], [y, -x], [x, -y]);
+      y++;
+      if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
+    }
+    for (const [dx, dy] of pts) if (!filter || filter(dx, dy)) c.fillRect(Math.round(cx + dx), Math.round(cy + dy), 1, 1);
+  }
+
+  function valueNoise(w, h, cell, rnd) {
+    const gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2;
+    const g = new Float32Array(gw * gh);
+    for (let i = 0; i < g.length; i++) g[i] = rnd();
+    const sm = (t) => t * t * (3 - 2 * t);
+    return (x, y) => {
+      const fx = x / cell, fy = y / cell;
+      const ix = Math.floor(fx), iy = Math.floor(fy);
+      const tx = sm(fx - ix), ty = sm(fy - iy);
+      const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1];
+      return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+    };
+  }
+
+  G.createMatchView = function (M) {
+    const { PW, PH, CY, GOAL_HW, GOAL_D, BAR, BOX_D, BOX_HW, SIX_D, SIX_HW, SPOT, CIRCLE } = P();
+    const V = { cam: { x: G.PITCH.PW / 2, y: G.PITCH.CY }, flakes: [], last: performance.now() / 1000, crowdFrame: 0, crowdT: 0 };
+    const rnd = G.seeded(G.hash(M.teams[0].def.id + M.teams[1].def.id));
+    const cover = M.weather.cover;
+    const snowy = cover > 0.5;
+
+    // ---------- background (stands, boards, grass) ----------
+    const BW = PW + MX * 2, BH = PH + MT + MB;
+    function buildBg(bob) {
+      const [cv, c] = G.makeCanvas(BW, BH);
+      const r = G.seeded(77);
+      const rb = G.seeded(5);
+      const r2 = G.seeded(99);
+      // grass
+      c.fillStyle = '#2b5f26';
+      c.fillRect(0, 0, BW, BH);
+      for (let i = 0; i * 35 < PW + 28; i++) {
+        c.fillStyle = i % 2 ? '#3a8333' : '#347a2e';
+        c.fillRect(MX - 14 + i * 35, MT - 14, 35, PH + 28);
+      }
+      for (let i = 0; i < 6000; i++) {
+        c.fillStyle = r2() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.05)';
+        c.fillRect(Math.floor(r2() * BW), Math.floor(r2() * BH), 1, 1);
+      }
+      // snow beyond the pitch surround
+      c.fillStyle = `rgba(232,236,246,${Math.min(0.95, cover * 0.95)})`;
+      c.fillRect(0, MT - 30, BW, 16);
+      c.fillRect(0, MT + PH + 14, BW, 16);
+      c.fillRect(MX - 40, MT - 14, 26, PH + 28);
+      c.fillRect(MX + PW + 14, MT - 14, 26, PH + 28);
+      // stands
+      const coats = ['#1b1b22', '#2a2a36', '#3a2f28', '#4b4b55', '#20304a', '#5a1c1c', '#1d3b26', '#6a6a72', '#8a1e1e'];
+      const teamCols = [M.teams[0].kit.shirt, M.teams[0].kit.shirt2, M.teams[1].kit.shirt, M.teams[1].kit.shirt2];
+      const skins = ['#f1c7a3', '#e3b08a', '#c98d64', '#9a6541'];
+      const stand = (x0, y0, w, h) => {
+        c.fillStyle = '#3a3a40';
+        c.fillRect(x0, y0, w, h);
+        for (let y = y0; y < y0 + h - 2; y += 5) {
+          c.fillStyle = '#55555c';
+          c.fillRect(x0, y + 4, w, 1);
+          for (let x = x0; x < x0 + w; x += 2) {
+            if (r() < 0.1) continue;
+            const by = bob && rb() < 0.35 ? -1 : 0;
+            const tc = teamCols[Math.floor(r() * teamCols.length)];
+            c.fillStyle = r() < 0.22 ? tc : coats[Math.floor(r() * coats.length)];
+            c.fillRect(x, y + 2 + by, 2, 2);
+            c.fillStyle = r() < 0.15 ? '#cc2222' : skins[Math.floor(r() * skins.length)];
+            c.fillRect(x, y + 1 + by, 1, 1);
+          }
+        }
+      };
+      stand(0, 0, BW, MT - 34);
+      stand(0, MT + PH + 34, BW, MB - 34);
+      stand(0, MT - 34, MX - 42, PH + 68);
+      stand(MX + PW + 42, MT - 34, MX - 42, PH + 68);
+      // snow on the stand roofs edge
+      c.fillStyle = 'rgba(240,244,252,0.9)';
+      c.fillRect(0, 0, BW, 2);
+      // adverts
+      const boards = (y, seed) => {
+        let x = MX - 30;
+        let k = seed;
+        while (x < MX + PW + 30) {
+          const ad = G.ADVERTS[k % G.ADVERTS.length];
+          const w = G.font.width(ad.text) + 12;
+          c.fillStyle = ad.bg;
+          c.fillRect(x, y, w, 9);
+          c.fillStyle = 'rgba(0,0,0,0.35)';
+          c.fillRect(x, y + 8, w, 1);
+          G.font.draw(c, ad.text, x + 6, y + 1, ad.fg);
+          c.fillStyle = 'rgba(255,255,255,0.8)';
+          c.fillRect(x, y, w, 1);
+          x += w + 1;
+          k++;
+        }
+      };
+      boards(MT - 30, 0);
+      boards(MT + PH + 22, 4);
+      return cv;
+    }
+    const bgA = buildBg(false), bgB = buildBg(true);
+
+    // ---------- snow layer ----------
+    const SW = PW + SM * 2, SH = PH + SM * 2;
+    const [snowCv, snowCtx] = G.makeCanvas(SW, SH);
+    (function initSnow() {
+      if (cover <= 0) return;
+      const img = snowCtx.createImageData(SW, SH);
+      const d = img.data;
+      const n1 = valueNoise(SW, SH, 46, rnd), n2 = valueNoise(SW, SH, 11, rnd);
+      for (let y = 0; y < SH; y++) {
+        for (let x = 0; x < SW; x++) {
+          const n = 0.68 * n1(x, y) + 0.32 * n2(x, y);
+          let a = G.clamp((cover - n) / 0.07 + 0.5, 0, 1);
+          if (cover >= 0.97) a = Math.max(a, 0.92);
+          const i = (y * SW + x) * 4;
+          const v = 232 + Math.floor(rnd() * 14);
+          d[i] = v - 4; d[i + 1] = v; d[i + 2] = Math.min(255, v + 10);
+          d[i + 3] = Math.floor(a * 255 * (0.88 + rnd() * 0.12));
+        }
+      }
+      snowCtx.putImageData(img, 0, 0);
+    })();
+
+    function applyWear(dt) {
+      const w = M.wear;
+      if (w.length) {
+        snowCtx.globalCompositeOperation = 'destination-out';
+        for (let i = 0; i < w.length; i += 3) {
+          const s = w[i + 2];
+          snowCtx.fillStyle = s > 1 ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.06)';
+          snowCtx.fillRect(Math.round(w[i] + SM) - s, Math.round(w[i + 1] + SM) - 1, 1 + s * 2, s > 1 ? 3 : 2);
+        }
+        snowCtx.globalCompositeOperation = 'source-over';
+        w.length = 0;
+      }
+      const ref = M.weather.refill;
+      if (ref > 0) {
+        V.refAcc = (V.refAcc || 0) + ref * dt * 12;
+        snowCtx.fillStyle = 'rgba(240,244,252,0.28)';
+        while (V.refAcc >= 1) {
+          V.refAcc -= 1;
+          snowCtx.fillRect(Math.floor(Math.random() * SW), Math.floor(Math.random() * SH), 1 + (Math.random() < 0.3 ? 1 : 0), 1);
+        }
+      }
+    }
+
+    // ---------- lines ----------
+    const LW = PW + LM * 2 + 1, LH = PH + LM * 2 + 1;
+    const [linesCv, lc] = G.makeCanvas(LW, LH);
+    (function drawLines() {
+      lc.fillStyle = snowy ? '#4f74da' : '#f2f2f2';
+      const o = LM;
+      const R = (x, y, w, h) => lc.fillRect(Math.round(x + o), Math.round(y + o), w, h);
+      R(0, 0, PW + 1, 1); R(0, PH, PW + 1, 1); R(0, 0, 1, PH); R(PW, 0, 1, PH + 1);
+      R(PW / 2, 0, 1, PH);
+      const C = (cx, cy, r, f) => pixelCircle(lc, cx + o, cy + o, r, f);
+      C(PW / 2, CY, CIRCLE);
+      R(PW / 2 - 1, CY - 1, 3, 2);
+      for (const side of [0, 1]) {
+        const gx = side ? PW : 0, s = side ? -1 : 1;
+        const bx = side ? PW - BOX_D : 0;
+        R(bx, CY - BOX_HW, BOX_D + 1, 1); R(bx, CY + BOX_HW, BOX_D + 1, 1); R(gx + s * BOX_D, CY - BOX_HW, 1, BOX_HW * 2 + 1);
+        const sx = side ? PW - SIX_D : 0;
+        R(sx, CY - SIX_HW, SIX_D + 1, 1); R(sx, CY + SIX_HW, SIX_D + 1, 1); R(gx + s * SIX_D, CY - SIX_HW, 1, SIX_HW * 2 + 1);
+        R(gx + s * SPOT - 1, CY - 1, 2, 2);
+        C(gx + s * SPOT, CY, CIRCLE, (dx) => s * dx > BOX_D - SPOT);
+      }
+      C(0, 0, 7, (dx, dy) => dx >= 0 && dy >= 0);
+      C(PW, 0, 7, (dx, dy) => dx <= 0 && dy >= 0);
+      C(0, PH, 7, (dx, dy) => dx >= 0 && dy <= 0);
+      C(PW, PH, 7, (dx, dy) => dx <= 0 && dy <= 0);
+    })();
+
+    // ---------- snowflakes ----------
+    function resetFlakes() {
+      const n = Math.round(M.weather.fall * (G.W * G.H) / (384 * 216));
+      V.flakes = [];
+      for (let i = 0; i < n; i++) {
+        V.flakes.push({ x: Math.random() * G.W, y: Math.random() * G.H, z: 0.5 + Math.random() * 1.3, ph: Math.random() * 6.28 });
+      }
+      V.flakesFor = G.W + 'x' + G.H;
+    }
+
+    // ---------- camera ----------
+    function updateCamera(dt, snap) {
+      const b = M.ball;
+      let tx = b.x, ty = b.y - b.z * 0.5;
+      if (M.state === 'play') { tx += G.clamp(b.vx * 0.3, -60, 60); ty += G.clamp(b.vy * 0.25, -40, 40); }
+      const k = snap ? 1 : 1 - Math.exp(-dt * 4.2);
+      V.cam.x += (tx - V.cam.x) * k;
+      V.cam.y += (ty - V.cam.y) * k;
+      const W = G.W, H = G.H;
+      const minX = -MX + W / 2, maxX = PW + MX - W / 2;
+      const minY = -MT + H / 2, maxY = PH + MB - H / 2;
+      V.cam.x = minX > maxX ? PW / 2 : G.clamp(V.cam.x, minX, maxX);
+      V.cam.y = minY > maxY ? CY : G.clamp(V.cam.y, minY, maxY);
+    }
+    V.snapCamera = () => updateCamera(0, true);
+
+    // ---------- goal drawing ----------
+    function drawGoal(c, gx, ox, oy) {
+      const out = gx === 0 ? -1 : 1;
+      const x0 = Math.round(gx + ox), yT = Math.round(CY - GOAL_HW + oy), yB = Math.round(CY + GOAL_HW + oy);
+      const back = x0 + out * GOAL_D;
+      const topOff = BAR;
+      // net (back panel + roof) mesh
+      c.fillStyle = 'rgba(235,240,250,0.18)';
+      const left = Math.min(x0, back), wdt = Math.abs(back - x0);
+      c.fillRect(left, yT - topOff, wdt + 1, yB - yT + topOff);
+      c.fillStyle = 'rgba(235,240,250,0.45)';
+      for (let y = yT - topOff; y <= yB; y += 3) c.fillRect(left, y, wdt + 1, 1);
+      for (let x = 0; x <= GOAL_D; x += 3) c.fillRect(x0 + out * x, yT - topOff, 1, yB - yT + topOff);
+      // frame
+      c.fillStyle = '#ffffff';
+      c.fillRect(back, yT - Math.round(topOff * 0.7), 1, yB - yT + Math.round(topOff * 0.7));
+      c.fillRect(left, yT, wdt + 1, 1);
+      c.fillRect(left, yB, wdt + 1, 1);
+      c.fillRect(Math.min(x0, x0 + out), yT - topOff, 2, yB - yT + topOff + 1);
+      // post shading at the base so posts read as uprights
+      c.fillStyle = '#c8ccd8';
+      c.fillRect(Math.min(x0, x0 + out), yT, 2, 1);
+      c.fillRect(Math.min(x0, x0 + out), yB, 2, 1);
+    }
+
+    // ---------- sprites ----------
+    function playerSprite(p) {
+      let kind = 'run', view, frame = 0;
+      switch (p.state) {
+        case 'slide': kind = 'slide'; view = Math.cos(p.slideDir == null ? p.dir : p.slideDir) > 0 ? 'l' : 'r'; break;
+        case 'lie': case 'getup': kind = 'lie'; view = (p.lieH || 1) > 0 ? 'r' : 'l'; break;
+        case 'dive': kind = 'dive'; view = p.diveUp ? 'u' : 'd'; break;
+        case 'celebrate': kind = 'celebrate'; view = 'd'; frame = p.moving ? Math.floor(p.animT) % 4 : 0; break;
+        default:
+          view = G.sprites.viewFor(p.dir);
+          frame = p.moving ? Math.floor(p.animT) % 4 : 0;
+          if (p.kickAnim > 0) frame = 1;
+      }
+      return G.sprites.get(p.look, kind, view, frame);
+    }
+
+    function drawBall(c, b, ox, oy) {
+      const bx = Math.round(b.x + ox), by = Math.round(b.y + oy), bz = Math.round(b.z);
+      const cy = by - 1 - bz;
+      if (bz > 16) {
+        c.fillStyle = '#c2500c'; c.fillRect(bx - 2, cy - 1, 4, 2); c.fillRect(bx - 1, cy - 2, 2, 4);
+        c.fillStyle = '#ff7a1a'; c.fillRect(bx - 1, cy - 1, 3, 3);
+        c.fillStyle = '#ffd0a0'; c.fillRect(bx - 1, cy - 1, 1, 1);
+      } else {
+        c.fillStyle = '#b8480a'; c.fillRect(bx - 1, cy - 1, 3, 3);
+        c.fillStyle = '#ff7a1a'; c.fillRect(bx - 1, cy, 3, 1); c.fillRect(bx, cy - 1, 1, 3);
+        c.fillStyle = '#ffd0a0'; c.fillRect(bx, cy - 1, 1, 1);
+      }
+    }
+
+    // ---------- HUD ----------
+    function teamCol(t) {
+      const s = t.kit.shirt;
+      return G.colorDist(s, '#151515') < 60 ? '#9a9aa4' : s;
+    }
+
+    function drawScore(c) {
+      const t0 = M.teams[0], t1 = M.teams[1];
+      const x = G.safe.l + 3, y = G.safe.t + 3;
+      const txt = `${t0.def.id} ${t0.score}-${t1.score} ${t1.def.id}`;
+      const w = G.font.width(txt) + 26;
+      c.fillStyle = 'rgba(0,0,0,0.6)';
+      c.fillRect(x, y, w, 11);
+      c.drawImage(G.sprites.shirtIcon(t0.kit), x + 2, y + 1);
+      G.font.draw(c, txt, x + 13, y + 2, '#ffffff');
+      c.drawImage(G.sprites.shirtIcon(t1.kit), x + w - 11, y + 1);
+      // clock
+      const min = M.minute();
+      const inj = M.clock > M.halfLen;
+      const ct = inj ? `${M.half * 45}+` : `${min}'`;
+      const cw = G.font.width(ct) + 6;
+      c.fillStyle = 'rgba(0,0,0,0.6)';
+      c.fillRect(x, y + 12, cw, 10);
+      G.font.draw(c, ct, x + 3, y + 13, inj ? '#ff8a6a' : '#ffe14a');
+      return w;
+    }
+
+    function drawRadar(c) {
+      const rw = Math.min(64, Math.floor(G.W * 0.18)), rh = Math.round((rw * PH) / PW);
+      const x = Math.round(G.W / 2 - rw / 2), y = G.safe.t + 3;
+      c.fillStyle = 'rgba(10,40,12,0.42)';
+      c.fillRect(x - 1, y - 1, rw + 2, rh + 2);
+      c.fillStyle = 'rgba(255,255,255,0.35)';
+      c.fillRect(x + Math.round(rw / 2), y, 1, rh);
+      const sx = rw / PW, sy = rh / PH;
+      for (const t of M.teams) {
+        const col = teamCol(t);
+        for (const p of t.players) {
+          const px = Math.round(x + p.x * sx), py = Math.round(y + p.y * sy);
+          if (px < x - 1 || px > x + rw || py < y - 1 || py > y + rh) continue;
+          c.fillStyle = col;
+          c.fillRect(px, py, 2, 2);
+          if (t.human >= 0 && t.controlled === p) {
+            c.fillStyle = t.human === 0 ? '#ffe14a' : '#5ef0ff';
+            c.fillRect(px - 1, py - 1, 4, 1);
+          }
+        }
+      }
+      if ((G.frame >> 3) & 1) {
+        c.fillStyle = '#ffffff';
+        c.fillRect(Math.round(x + M.ball.x * sx), Math.round(y + M.ball.y * sy), 1, 1);
+      }
+    }
+
+    function drawPauseIcon(c) {
+      const x = G.W - G.safe.r - 15, y = G.safe.t + 3;
+      c.fillStyle = 'rgba(0,0,0,0.55)';
+      c.fillRect(x, y, 12, 12);
+      c.fillStyle = '#ffffff';
+      c.fillRect(x + 3, y + 3, 2, 6);
+      c.fillRect(x + 7, y + 3, 2, 6);
+      V.pauseRect = { x: x - 8, y: 0, w: 30, h: y + 20 };
+    }
+
+    V.buttons = function () {
+      const W = G.W, H = G.H, r = G.safe.r, b = G.safe.b;
+      return {
+        A: { x: W - r - 66, y: H - b - 24, r: 15 },
+        B: { x: W - r - 28, y: H - b - 40, r: 18 },
+      };
+    };
+
+    V.touchLayout = function (x, y) {
+      if (M.paused) return null;
+      const pr = V.pauseRect;
+      if (pr && x >= pr.x && y <= pr.y + pr.h) return null;
+      if (x < G.W * 0.45) return 'stick';
+      const bt = V.buttons();
+      const dA = Math.hypot(x - bt.A.x, y - bt.A.y), dB = Math.hypot(x - bt.B.x, y - bt.B.y);
+      if (y > G.H * 0.3 || Math.min(dA, dB) < 34) return dA < dB ? 'A' : 'B';
+      return null;
+    };
+
+    function drawTouch(c) {
+      const humanTeam = M.teams.find((t) => t.human === 0);
+      if (!humanTeam) return;
+      const st = G.input.stick;
+      if (st) {
+        c.globalAlpha = 0.55;
+        c.drawImage(G.pixelDisc(22, null, '#ffffff'), Math.round(st.bx - 22), Math.round(st.by - 22));
+        c.globalAlpha = 0.75;
+        c.drawImage(G.pixelDisc(8, '#ffffff', '#c8d0ff'), Math.round(st.x - 8), Math.round(st.y - 8));
+        c.globalAlpha = 1;
+      } else {
+        c.globalAlpha = 0.25;
+        const hx = G.safe.l + 42, hy = G.H - G.safe.b - 40;
+        c.drawImage(G.pixelDisc(22, null, '#ffffff'), hx - 22, hy - 22);
+        c.drawImage(G.pixelDisc(8, '#ffffff', null), hx - 8, hy - 8);
+        c.globalAlpha = 1;
+      }
+      const bt = V.buttons();
+      const p = humanTeam.controlled;
+      const own = p && M.ball.owner === p;
+      const labels = own || M.state === 'restart' ? ['PASS', 'SHOOT'] : ['SWAP', 'SLIDE'];
+      const pad = G.input.pads[0];
+      const draw = (B, lab, down, col) => {
+        c.globalAlpha = down ? 0.85 : 0.5;
+        c.drawImage(G.pixelDisc(B.r, down ? '#ffffff' : col, '#ffffff'), B.x - B.r, B.y - B.r);
+        c.globalAlpha = 1;
+        G.font.draw(c, lab, B.x, B.y - 3, down ? '#000000' : '#ffffff', { align: 'center' });
+      };
+      draw(bt.A, labels[0], pad.a, '#2a6ad8');
+      draw(bt.B, labels[1], pad.b, '#d83a2a');
+    }
+
+    function drawMessages(c) {
+      const W = G.W, H = G.H;
+      if (M.msg) {
+        const m = M.msg;
+        if (m.big) {
+          const t = performance.now() / 1000;
+          const cols = ['#ff4040', '#ffd23a', '#40ff70', '#40c8ff', '#ff70ff'];
+          G.font.draw(c, m.text, W / 2, H * 0.3, (i) => cols[(i + Math.floor(t * 10)) % cols.length], {
+            scale: 4, align: 'center', shadow: '#000000', wave: (i) => Math.round(Math.sin(t * 8 + i * 0.8) * 3),
+          });
+        } else {
+          const w = G.font.width(m.text) + 10;
+          c.fillStyle = 'rgba(0,0,0,0.6)';
+          c.fillRect(Math.round(W / 2 - w / 2), Math.round(H * 0.27) - 2, w, 11);
+          G.font.draw(c, m.text, W / 2, H * 0.27, m.color, { align: 'center' });
+        }
+      }
+      if (M.card) {
+        const txt = 'BOOKED: ' + M.card.name;
+        const w = G.font.width(txt) + 16;
+        const x = Math.round(W / 2 - w / 2), y = Math.round(H * 0.36);
+        c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x, y - 2, w, 12);
+        c.fillStyle = '#ffd400'; c.fillRect(x + 3, y - 1, 6, 9);
+        G.font.draw(c, txt, x + 12, y, '#ffffff');
+      }
+    }
+
+    function drawOwnerName(c) {
+      let p = M.ball.owner;
+      if (!p) return;
+      const txt = p.num + ' ' + p.name;
+      const w = G.font.width(txt) + 8;
+      const x = Math.round(G.W / 2 - w / 2), y = G.H - G.safe.b - 13;
+      c.fillStyle = 'rgba(0,0,0,0.55)';
+      c.fillRect(x, y, w, 10);
+      G.font.draw(c, txt, G.W / 2, y + 2, teamCol(p.team) === '#f4f4f4' ? '#ffffff' : G.shade(teamCol(p.team), 0.35), { align: 'center' });
+    }
+
+    function drawRestartHint(c) {
+      const R = M.restart;
+      if (M.state !== 'restart' || !R || R.phase !== 'ready' || !R.taker) return;
+      const t = R.team;
+      if (t.human < 0 || t.controlled !== R.taker) return;
+      const touch = G.input.lastDevice === 'touch';
+      let txt;
+      if (R.type === 'kickoff') txt = touch ? 'PASS TO KICK OFF' : 'PASS (X) TO KICK OFF';
+      else if (R.type === 'penalty') txt = 'AIM UP/DOWN - SHOOT!';
+      else txt = touch ? 'PASS: SHORT   SHOOT: LONG' : 'X: SHORT   C: LONG';
+      if ((G.frame >> 4) & 1 || R.type === 'penalty') {
+        const w = G.font.width(txt) + 8;
+        c.fillStyle = 'rgba(0,0,0,0.55)';
+        c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.68) - 2, w, 11);
+        G.font.draw(c, txt, G.W / 2, G.H * 0.68, '#ffe14a', { align: 'center' });
+      }
+    }
+
+    // ---------- main render ----------
+    V.render = function (c) {
+      const now = performance.now() / 1000;
+      const dt = Math.min(0.1, now - V.last);
+      V.last = now;
+      if (V.flakesFor !== G.W + 'x' + G.H) resetFlakes();
+      applyWear(dt);
+      const prevCx = V.cam.x, prevCy = V.cam.y;
+      updateCamera(dt, false);
+      const W = G.W, H = G.H;
+      const ox = Math.round(W / 2 - V.cam.x), oy = Math.round(H / 2 - V.cam.y);
+
+      // stands (bob when excited)
+      V.crowdT -= dt;
+      if (V.crowdT <= 0) {
+        const hot = M.state === 'goal' || M.excite > 0.75;
+        V.crowdT = hot ? 0.14 : 0.6;
+        V.crowdFrame = hot ? 1 - V.crowdFrame : 0;
+      }
+      c.fillStyle = '#000';
+      c.fillRect(0, 0, W, H);
+      c.drawImage(V.crowdFrame ? bgB : bgA, ox - MX, oy - MT);
+      c.drawImage(snowCv, ox - SM, oy - SM);
+      c.drawImage(linesCv, ox - LM, oy - LM);
+
+      // goals (behind players)
+      drawGoal(c, 0, ox, oy);
+      drawGoal(c, PW, ox, oy);
+
+      // shadows
+      c.fillStyle = 'rgba(10,20,50,0.28)';
+      for (const p of M.players) {
+        const x = Math.round(p.x + ox), y = Math.round(p.y + oy);
+        if (x < -20 || x > W + 20 || y < -20 || y > H + 30) continue;
+        if (p.state === 'lie' || p.state === 'slide' || p.state === 'getup') c.fillRect(x - 6, y - 1, 13, 2);
+        else c.fillRect(x - 3 + 1, y - 1, 6, 2);
+      }
+      const b = M.ball;
+      const bsx = Math.round(b.x + ox), bsy = Math.round(b.y + oy);
+      c.fillStyle = 'rgba(10,20,50,0.35)';
+      c.fillRect(bsx - 1, bsy, 3, 1);
+
+      // sprites, y-sorted
+      const list = M.players.slice();
+      list.sort((a, b2) => a.y - b2.y);
+      let ballDrawn = false;
+      const ballY = b.y + (b.owner && b.owner.state === 'hold' ? 1 : 0);
+      for (const p of list) {
+        if (!ballDrawn && ballY < p.y) { drawBall(c, b, ox, oy); ballDrawn = true; }
+        const x = Math.round(p.x + ox), y = Math.round(p.y + oy);
+        if (x < -20 || x > W + 20 || y < -10 || y > H + 30) continue;
+        c.drawImage(playerSprite(p), x - G.sprites.AX, y - G.sprites.AY);
+      }
+      if (!ballDrawn) drawBall(c, b, ox, oy);
+
+      // markers for human-controlled players
+      for (const t of M.teams) {
+        if (t.human < 0 || !t.controlled || M.state === 'replay') continue;
+        const p = t.controlled;
+        const x = Math.round(p.x + ox), y = Math.round(p.y + oy);
+        c.fillStyle = t.human === 0 ? '#ffe14a' : '#5ef0ff';
+        const my = y - (p.state === 'lie' || p.state === 'slide' ? 8 : 19);
+        c.fillRect(x - 2, my, 5, 1); c.fillRect(x - 1, my + 1, 3, 1); c.fillRect(x, my + 2, 1, 1);
+        if (p.charging) {
+          const f = Math.min(1, p.charge / 0.55);
+          c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(x - 7, my - 5, 14, 4);
+          c.fillStyle = f < 0.5 ? '#40e060' : f < 0.85 ? '#ffd23a' : '#ff4030';
+          c.fillRect(x - 6, my - 4, Math.max(1, Math.round(12 * f)), 2);
+        }
+      }
+
+      // snowfall (screen space, parallax)
+      if (V.flakes.length) {
+        const cdx = V.cam.x - prevCx, cdy = V.cam.y - prevCy;
+        const wind = M.weather.wind * (M.windDir || 1);
+        c.fillStyle = 'rgba(250,252,255,0.85)';
+        for (const f of V.flakes) {
+          f.y += (14 + 16 * f.z) * dt - cdy * f.z * 0.35;
+          f.x += (wind * f.z * 0.6 + Math.sin(now * 1.6 + f.ph) * 5) * dt - cdx * f.z * 0.35;
+          if (f.y > H) { f.y -= H + 2; f.x = Math.random() * W; }
+          if (f.y < -2) f.y += H + 2;
+          if (f.x > W) f.x -= W; if (f.x < 0) f.x += W;
+          const s = f.z > 1.35 ? 2 : 1;
+          c.fillRect(Math.round(f.x), Math.round(f.y), s, s);
+        }
+        if (M.weather.fall > 300) { c.fillStyle = 'rgba(225,230,240,0.13)'; c.fillRect(0, 0, W, H); }
+      }
+
+      // HUD
+      if (M.state === 'replay') {
+        c.fillStyle = 'rgba(0,0,0,0.12)';
+        for (let y = 0; y < H; y += 2) c.fillRect(0, y, W, 1);
+        if ((G.frame >> 4) & 1) G.font.draw(c, 'REPLAY', W - G.safe.r - 8, G.safe.t + 6, '#ff4040', { align: 'right', scale: 2, shadow: '#000' });
+        G.font.draw(c, G.input.touchSeen ? 'TAP TO SKIP' : 'PRESS FIRE TO SKIP', W / 2, H - G.safe.b - 12, '#ffffff', { align: 'center', shadow: '#000' });
+        return;
+      }
+      drawScore(c);
+      if (W >= 280) drawRadar(c);
+      if (!M.demo) drawPauseIcon(c);
+      drawMessages(c);
+      drawOwnerName(c);
+      drawRestartHint(c);
+      if (G.input.touchSeen && !M.demo && M.state !== 'halftime' && M.state !== 'fulltime') drawTouch(c);
+    };
+
+    V.snapCamera();
+    return V;
+  };
+})();
