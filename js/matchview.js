@@ -166,6 +166,11 @@
         snowCtx.globalCompositeOperation = 'destination-out';
         for (let i = 0; i < w.length; i += 3) {
           const s = w[i + 2];
+          if (s === 0) {
+            snowCtx.fillStyle = 'rgba(0,0,0,0.09)';
+            snowCtx.fillRect(Math.round(w[i] + SM), Math.round(w[i + 1] + SM), 1, 1);
+            continue;
+          }
           snowCtx.fillStyle = s > 1 ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.06)';
           snowCtx.fillRect(Math.round(w[i] + SM) - s, Math.round(w[i + 1] + SM) - 1, 1 + s * 2, s > 1 ? 3 : 2);
         }
@@ -495,6 +500,69 @@
       }
     }
 
+    // ---------- dusk, floodlights and camera flashes ----------
+    const TOWERS = [[-MX + 9, 34], [PW + MX - 9, 34], [-MX + 9, PH - 4], [PW + MX - 9, PH - 4]];
+    function darkRect(c, x0, y0, x1, y1) {
+      x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(G.W, x1); y1 = Math.min(G.H, y1);
+      if (x1 > x0 && y1 > y0) c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    function drawLighting(c, ox, oy, now) {
+      const W = G.W, H = G.H;
+      const dark = M.dark ? M.dark() : 0;
+      const on = M.lightsOn && M.lightsOn();
+      if (on && !V.lightsAt) V.lightsAt = now;
+      const flicker = on && now - V.lightsAt < 1.4;
+      const lampsOn = on && (!flicker || Math.random() < 0.55);
+      if (dark > 0.01) {
+        if (lampsOn) {
+          const px = ox - 26, py = oy - 26, pw = PW + 52, ph = PH + 52;
+          c.fillStyle = `rgba(6,10,36,${Math.min(0.8, dark * 1.55)})`;
+          darkRect(c, 0, 0, W, py);
+          darkRect(c, 0, py + ph, W, H);
+          darkRect(c, 0, py, px, py + ph);
+          darkRect(c, px + pw, py, W, py + ph);
+          c.fillStyle = `rgba(6,10,36,${dark * 0.28})`;
+          darkRect(c, px, py, px + pw, py + ph);
+        } else {
+          c.fillStyle = `rgba(6,10,36,${dark})`;
+          c.fillRect(0, 0, W, H);
+        }
+      }
+      // pylons
+      for (const [tx, ty] of TOWERS) {
+        const x = Math.round(tx + ox), y = Math.round(ty + oy);
+        if (x < -30 || x > W + 30 || y < -10 || y > H + 50) continue;
+        c.fillStyle = '#22242e';
+        c.fillRect(x - 1, y - 30, 2, 30);
+        c.fillStyle = '#34363f';
+        c.fillRect(x - 8, y - 39, 16, 9);
+        for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) {
+          c.fillStyle = lampsOn ? '#fffbe0' : '#6c6c76';
+          c.fillRect(x - 7 + k * 4, y - 38 + r * 4, 3, 3);
+        }
+        if (lampsOn) {
+          c.globalCompositeOperation = 'lighter';
+          const g = c.createRadialGradient(x, y - 34, 2, x, y - 34, 34);
+          g.addColorStop(0, 'rgba(255,245,200,0.35)');
+          g.addColorStop(1, 'rgba(255,245,200,0)');
+          c.fillStyle = g;
+          c.fillRect(x - 34, y - 68, 68, 68);
+          c.globalCompositeOperation = 'source-over';
+        }
+      }
+      // camera flashes in the stands after a goal
+      if (M.state === 'goal' && M.stateT < 3.5) {
+        c.fillStyle = '#ffffff';
+        for (let i = 0; i < 9; i++) {
+          const top = Math.random() < 0.5;
+          const wx = -MX + Math.random() * (PW + MX * 2);
+          const wy = top ? -MT + Math.random() * (MT - 36) : PH + 36 + Math.random() * (MB - 36);
+          const x = Math.round(wx + ox), y = Math.round(wy + oy);
+          if (x >= 0 && x < W && y >= 0 && y < H) c.fillRect(x, y, Math.random() < 0.3 ? 2 : 1, 1);
+        }
+      }
+    }
+
     // ---------- main render ----------
     V.render = function (c) {
       const now = performance.now() / 1000;
@@ -518,19 +586,25 @@
       c.fillRect(0, 0, W, H);
       c.drawImage(V.crowdFrame ? bgB : bgA, ox - MX, oy - MT);
       c.drawImage(snowCv, ox - SM, oy - SM);
+      c.globalAlpha = M.lineVis == null ? 1 : M.lineVis;
       c.drawImage(linesCv, ox - LM, oy - LM);
+      c.globalAlpha = 1;
 
       // goals (behind players)
       drawGoal(c, 0, ox, oy);
       drawGoal(c, PW, ox, oy);
 
-      // shadows
-      c.fillStyle = 'rgba(10,20,50,0.28)';
+      // shadows (four faint ones under floodlights)
+      const lit = M.lightsOn && M.lightsOn();
+      c.fillStyle = lit ? 'rgba(10,20,50,0.14)' : 'rgba(10,20,50,0.28)';
       for (const p of M.players) {
         const x = Math.round(p.x + ox), y = Math.round(p.y + oy);
         if (x < -20 || x > W + 20 || y < -20 || y > H + 30) continue;
         if (p.state === 'lie' || p.state === 'slide' || p.state === 'getup') c.fillRect(x - 6, y - 1, 13, 2);
-        else c.fillRect(x - 3 + 1, y - 1, 6, 2);
+        else if (lit) {
+          c.fillRect(x - 5, y - 2, 4, 1); c.fillRect(x + 2, y - 2, 4, 1);
+          c.fillRect(x - 5, y, 4, 1); c.fillRect(x + 2, y, 4, 1);
+        } else c.fillRect(x - 3 + 1, y - 1, 6, 2);
       }
       const b = M.ball;
       const bsx = Math.round(b.x + ox), bsy = Math.round(b.y + oy);
@@ -582,6 +656,8 @@
         }
         if (M.weather.fall > 300) { c.fillStyle = 'rgba(225,230,240,0.13)'; c.fillRect(0, 0, W, H); }
       }
+
+      drawLighting(c, ox, oy, now);
 
       // HUD
       if (M.state === 'replay') {

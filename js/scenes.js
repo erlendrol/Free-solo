@@ -268,6 +268,11 @@
       const y0 = Math.round(H * 0.07 + lh + 26);
       drawMenu(c, this, its, y0, this.t, Math.min(16, Math.floor((H - y0 - 16) / its.length)));
       F().draw(c, 'V' + G.VERSION, W - G.safe.r - 4, H - 9, '#8090b8', { align: 'right' });
+      const rec = G.store.get('record', null), cups = G.store.get('cupsWon', 0);
+      if (rec || cups) {
+        const txt = (rec ? `W${rec.w} D${rec.d} L${rec.l}` : '') + (cups ? `${rec ? '  ' : ''}CUPS ${cups}` : '');
+        F().draw(c, txt, G.safe.l + 4, H - 9, '#5a6a98');
+      }
     },
   };
 
@@ -641,6 +646,10 @@
         if (g0[i]) F().draw(c, `${g0[i].name}${g0[i].own ? ' OG' : ''} ${g0[i].min}'`, W / 2 - 14, ly, '#c8d4ff', { align: 'right' });
         if (g1[i]) F().draw(c, `${g1[i].name}${g1[i].own ? ' OG' : ''} ${g1[i].min}'`, W / 2 + 14, ly, '#c8d4ff');
         ly += 9;
+      }
+      if (title === 'HALF TIME') {
+        const note = M.lineVis < 0.85 ? 'GROUNDSTAFF SWEEP THE LINES' : 'FLOODLIGHTS ON FOR THE 2ND HALF';
+        F().draw(c, note, W / 2, y + bh - 22, '#8fe08f', { align: 'center' });
       }
       if (M.stateT > 1.5 && blink(0.5) && !this.p.demo) F().draw(c, I().touchSeen ? 'TAP TO CONTINUE' : 'PRESS FIRE', W / 2, y + bh - 12, '#ffffff', { align: 'center' });
     },

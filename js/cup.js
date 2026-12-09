@@ -105,7 +105,7 @@
       this.t = 0;
       this.c = G.cup.load();
       if (!this.c) { G.setScene('menu'); return; }
-      if (G.audio.currentSong !== G.music.jingle || !G.audio.seq) G.audio.playSong(G.music.jingle);
+      if (G.audio.currentSong !== G.music.wish || !G.audio.seq) G.audio.playSong(G.music.wish);
     },
     update(dt) {
       this.t += dt;
@@ -209,7 +209,7 @@
     },
     update(dt) {
       this.t += dt;
-      if (this.t > 2.6 && !this.music2) { this.music2 = true; G.audio.playSong(G.music.jingle); }
+      if (this.t > 2.6 && !this.music2) { this.music2 = true; G.audio.playSong(G.music.wish); }
       const W = G.W;
       for (let i = 0; i < 3; i++) {
         const k = this.team.kit;

@@ -1119,6 +1119,7 @@
         if (sp > 0) {
           const ns = Math.max(0, sp - (ROLL_A + ROLL_B * sp) * M.weather.drag * dt);
           b.vx *= ns / sp; b.vy *= ns / sp;
+          if (sp > 30 && Math.random() < 0.6) M.wear.push(b.x, b.y, 0);
         }
       }
       b.x += b.vx * dt; b.y += b.vy * dt;
@@ -1386,6 +1387,7 @@
         case 'play': {
           if (M.so) { soPlay(dt); break; }
           M.clock += dt;
+          M.lineVis = Math.max(0.3, M.lineVis - M.weather.refill * dt * 0.00012);
           if (ball.owner) M.stats.poss[ball.owner.team.i] += dt;
           simulate(dt, { control: true, possession: true });
           if (M.state === 'play') checkRules();
@@ -1537,12 +1539,21 @@
 
     M.startSecondHalf = function () {
       M.half = 2; M.clock = 0;
+      M.lineVis = 1;
       for (const t of M.teams) t.side = 1 - t.side;
       placeKickoff(1 - M.firstKick);
       G.audio.whistle('short');
     };
 
     M.kickoffWhistle = function () { G.audio.whistle('short'); };
+
+    // ---------------- light: a 3pm kick-off on 26 December gets dark ----------------
+    M.lineVis = 1;
+    M.dark = function () {
+      const g = ((M.half - 1) * M.halfLen + Math.min(M.clock, M.halfLen)) / (2 * M.halfLen);
+      return 0.04 + clamp(g, 0, 1) * 0.42 + (M.so ? 0.06 : 0);
+    };
+    M.lightsOn = () => M.half === 2 || !!M.so;
 
     // ---------------- start ----------------
     M.windDir = Math.random() < 0.5 ? -1 : 1;

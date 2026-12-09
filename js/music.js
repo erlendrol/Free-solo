@@ -15,14 +15,14 @@
   const CHORDS = {
     C: [36, [0, 4, 7]], F: [41, [0, 4, 7]], G: [43, [0, 4, 7]], G7: [43, [0, 4, 7, 10]],
     D7: [38, [0, 4, 7, 10]], Am: [45, [0, 3, 7]], Dm: [38, [0, 3, 7]], E7: [40, [0, 4, 7, 10]],
-    A7: [45, [0, 4, 7, 10]], Em: [40, [0, 3, 7]],
+    A7: [45, [0, 4, 7, 10]], Em: [40, [0, 3, 7]], D: [38, [0, 4, 7]], B7: [47, [0, 4, 7, 10]],
   };
 
   /**
    * def: { bpm, bars, channels: [ {name, wave, vol, ..., seq:'E5:4 r:2 ...'} | {drums:'k...s...'} ] }
    */
   function compile(def) {
-    const length = def.bars * 16;
+    const length = def.bars * (def.barSteps || 16);
     const events = Array.from({ length }, () => []);
     for (const ch of def.channels) {
       if (ch.drums) {
@@ -118,9 +118,35 @@
     ],
   };
 
+  // ---------------- We Wish You a Merry Christmas (traditional), waltz time ----------------
+  const wishBars = [
+    'G4:4 G4:2 A4:2 G4:2 F#4:2', 'E4:4 E4:4 E4:4', 'A4:4 A4:2 B4:2 A4:2 G4:2', 'F#4:4 D4:4 D4:4',
+    'B4:4 B4:2 C5:2 B4:2 A4:2', 'G4:4 E4:4 D4:2 D4:2', 'E4:4 A4:4 F#4:4', 'G4:8 D4:4',
+  ];
+  const wishCh = ['G', 'C', 'A7', 'D', 'B7', 'Em', 'D7', 'G'];
+  const name = (m) => midiName(m);
+  const waltzBass = (chs) => chs.map((c) => `${name(CHORDS[c][0])}:4 r:8`).join(' ');
+  const waltzPah = (chs, idx) => chs.map((c) => {
+    const [r, iv] = CHORDS[c];
+    const n = name(r + 12 + iv[Math.min(idx, iv.length - 1)]);
+    return `r:4 ${n}:3 r:1 ${n}:3 r:1`;
+  }).join(' ');
+  const wishAll = [...wishCh, ...wishCh];
+  const wishDef = {
+    name: 'wish', bpm: 132, bars: 16, barSteps: 12,
+    channels: [
+      { name: 'lead', wave: 'p25', vol: 0.11, sustain: 0.6, decay: 0.15, echo: true, vib: true, transpose: 12, seq: [...wishBars, ...wishBars].join(' ') },
+      { name: 'bass', wave: 'triangle', vol: 0.34, sustain: 0.8, decay: 0.2, seq: waltzBass(wishAll) },
+      { name: 'pah1', wave: 'p50', vol: 0.035, sustain: 0.4, decay: 0.06, seq: waltzPah(wishAll, 1) },
+      { name: 'pah2', wave: 'p50', vol: 0.03, sustain: 0.4, decay: 0.06, seq: waltzPah(wishAll, 2) },
+      { name: 'drums', vol: 0.7, drums: 'k...h...h...'.repeat(8) + 'k...s...s...'.repeat(7) + 'k...s.s.ssss' },
+    ],
+  };
+
   G.music = {
     compile,
     jingle: compile(jingleDef),
     fanfare: compile(fanfareDef),
+    wish: compile(wishDef),
   };
 })();

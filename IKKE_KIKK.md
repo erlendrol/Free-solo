@@ -65,6 +65,17 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
   - `G.AI_BASE`: egen AI-profil for demo-kamper og for menneskelagets datastyrte lagkamerater (bedre hjelp).
   - Bot-test nå: JUNIOR 67-1, EASY 11-3, NORMAL 12-9, HARD 0-51.
 
+- 2026-12-09 (sen kveld, økt 3, «fortsett»):
+  - Multi-touch verifisert via CDP på Pixel 7-profil (stikke + knapp samtidig).
+  - Ytelse: ~3 ms per frame med 6x CPU-struping → 60 fps med god margin.
+  - **Skumring og flomlys**: kampen starter 15:00 og det mørkner gjennom kampen; flomlysene slås på
+    (med flimmer) i 2. omgang, fire svake skygger per spiller, lysmaster med glød på endetribunene.
+  - **Linjene snør gradvis igjen** (raskere i tung snø/storm); banemannskapet koster dem i pausen.
+  - Ballen lager spor i snøen når den ruller. Blitzer fra publikum ved mål.
+  - **Ny melodi**: «We Wish You a Merry Christmas» (trad.) i 3/4-takt, brukes i cupen og på pokal-skjermen.
+    Sekvenseren støtter nå `barSteps`. Offline-rendret: topp ~0.56, RMS ~-19 til -22 dBFS (ingen klipping).
+  - Meny viser rekord (W/D/L) og antall cuper vunnet.
+
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
 - `node tools/bot.js .` — enkel bot-spiller mot hvert nivå
