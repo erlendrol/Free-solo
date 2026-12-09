@@ -108,11 +108,13 @@
 
     // ---------------- kick functions ----------------
     function kick(p, vx, vy, vz, power, human) {
+      const spotKick = M.restart && M.restart.type === 'penalty';
       ball.owner = null;
       ball.vx = vx; ball.vy = vy; ball.vz = vz;
       ball.z = Math.max(ball.z, vz > 0 ? 0.5 : 0);
       ball.last = p;
-      ball.after = human ? { pad: padOf(p.team), t: 0.42 } : null;
+      const kp = human ? padOf(p.team) : null;
+      ball.after = human && !spotKick ? { pad: kp, t: 0.42, x0: kp.x, y0: kp.y } : null;
       p.kickCd = M.so ? 99 : 0.3;
       p.charging = false;
       p.kickAnim = 0.18;
@@ -160,7 +162,8 @@
       const d0 = hyp(gx - p.x, CY - p.y);
       const spread = (1 - acc) * 20 + d0 / 55;
       const ty = CY + aimY * (GOAL_HW - 5) + rand(-1, 1) * spread;
-      const dx = gx - p.x, dy = ty - p.y, d = Math.max(1, hyp(dx, dy));
+      const bx = ball.owner === p ? ball.x : p.x, by = ball.owner === p ? ball.y : p.y;
+      const dx = gx - bx, dy = ty - by, d = Math.max(1, hyp(dx, dy));
       const speed = 195 + power * 150;
       const T = d / speed;
       let h = power < 0.22 ? 0.5 : 2 + power * 9 + rand(0, 5) * (1.2 - acc) + (d > 220 ? 4 : 0);
@@ -370,9 +373,28 @@
     function keeperHome(k) {
       const t = k.team, gx = ownX(t), iv = into(t);
       const bd = hyp(ball.x - gx, ball.y - CY);
-      const ty = clamp(CY + (ball.y - CY) * 0.33, CY - GOAL_HW + 4, CY + GOAL_HW - 4);
+      // tight angle near the byline: hug the near post
+      if (depth(t, ball.x) * PW < 90 && Math.abs(ball.y - CY) > GOAL_HW) {
+        return { x: gx + iv * 3, y: CY + Math.sign(ball.y - CY) * (GOAL_HW - 3) };
+      }
+      const ty = clamp(CY + (ball.y - CY) * 0.25, CY - GOAL_HW + 4, CY + GOAL_HW - 4);
       const out = 5 + clamp((260 - bd) / 260, 0, 1) * 15;
       return { x: gx + iv * out, y: ty };
+    }
+
+    /** predicted crossing of team t's goal line (time, y, height), from the shared ball prediction */
+    function goalThreat(t) {
+      if (ball.owner || hyp(ball.vx, ball.vy) < 80) return null;
+      const P = M.pred;
+      for (let k = 1; k < P.length; k++) {
+        const a = P[k - 1], b = P[k];
+        const da = depth(t, a.x), db = depth(t, b.x);
+        if (da >= 0 && db < 0) {
+          const f = da / (da - db);
+          return { tc: (k - 1 + f) * 0.05, yc: a.y + (b.y - a.y) * f, zc: a.z + (b.z - a.z) * f };
+        }
+      }
+      return null;
     }
 
     function moveTo(p, tx, ty, speed, arrive = 14) {
@@ -485,12 +507,63 @@
       return hyp(pad.x, pad.y) > 0.3 ? Math.atan2(pad.y, pad.x) : p.dir;
     }
 
+    function penAim(pad) {
+      return Math.abs(pad.y) > 0.25 ? clamp(pad.y, -1, 1) * 0.7 : rand(-0.6, 0.6);
+    }
+    /** in 2-player games the other human chooses the keeper's dive */
+    function humanKeeperGuess(o) {
+      if (o.human < 0 || !M.penalty) return;
+      const pad = padOf(o);
+      M.penalty.guess = pad.y < -0.3 ? -1 : pad.y > 0.3 ? 1 : 0;
+    }
+
+    function nearestMate(p, maxD = 400) {
+      let best = null, bd = maxD;
+      for (const q of p.team.players) {
+        if (q === p || q.role === 'GK' || q.state !== 'run') continue;
+        const d = dist(p, q);
+        if (d < bd) { bd = d; best = q; }
+      }
+      return best;
+    }
+    function safestMate(p, maxD) {
+      let best = null, bs = -1e9;
+      for (const q of p.team.players) {
+        if (q === p || q.role === 'GK' || q.state !== 'run') continue;
+        const d = dist(p, q);
+        if (d < 12 || d > maxD) continue;
+        const s = Math.min(60, nearestOpp(q).d) / 25 - laneRisk(p, q.x, q.y) * 2 - d / 220 + (depth(p.team, q.x) - depth(p.team, p.x)) * 0.8;
+        if (s > bs) { bs = s; best = q; }
+      }
+      return best;
+    }
+    function boxTarget(p, dir) {
+      const t = p.team;
+      const inside = t.players.filter((q) => q !== p && q.role !== 'GK' && q.state === 'run' && inBox(t.opp, q.x, q.y, 10));
+      if (!inside.length) return null;
+      let best = null, bs = -1e9;
+      for (const q of inside) {
+        const dx = q.x - p.x, dy = q.y - p.y, d = hyp(dx, dy) || 1;
+        const s = ((dx * Math.cos(dir) + dy * Math.sin(dir)) / d) + Math.min(60, nearestOpp(q).d) / 40;
+        if (s > bs) { bs = s; best = q; }
+      }
+      return best;
+    }
+
     function humanPass(p, pad) {
+      const R = M.restart;
       const dir = stickDir(p, pad);
-      let q = bestPassTarget(p, dir, { allowGK: depth(p.team, p.x) < 0.3 });
+      if (R && R.type === 'corner') {
+        const q = boxTarget(p, dir) || nearestMate(p);
+        if (q) { passTo(p, q, inBox(p.team.opp, q.x, q.y, 10), true); return; }
+      }
+      const neutral = hyp(pad.x, pad.y) < 0.3;
+      let q = R && neutral && R.type !== 'penalty' ? safestMate(p, R.type === 'throwin' ? 140 : 220) : null;
+      if (!q) q = bestPassTarget(p, dir, { allowGK: depth(p.team, p.x) < 0.3 });
       if (!q) q = bestPassTarget(p, dir, { minCos: 0.25, allowGK: false });
-      if (q) passTo(p, q, false, true);
-      else kickDir(p, dir, M.restart && M.restart.type === 'throwin' ? 110 : 150, 0, true);
+      if (!q && R) q = nearestMate(p, R.type === 'throwin' ? 140 : 400);
+      if (q) passTo(p, q, R && R.type === 'throwin' ? dist(p, q) > 70 : false, true);
+      else kickDir(p, dir, R && R.type === 'throwin' ? 110 : 150, 0, true);
     }
 
     function humanKick(p, power, pad) {
@@ -500,6 +573,14 @@
       const toGoal = Math.atan2(CY - p.y, gx - p.x);
       const dG = hyp(gx - p.x, CY - p.y);
       const R = M.restart;
+      if (R && R.type === 'corner') {
+        // a big cross towards the far post area
+        const gx = attackX(t), iv = into(t);
+        const far = R.y < CY ? 1 : -1;
+        const tx = gx - iv * (SPOT - 10 + (1 - power) * 20), ty = CY + far * (18 + power * 22);
+        loftDir(p, Math.atan2(ty - p.y, tx - p.x), hyp(tx - p.x, ty - p.y), true);
+        return;
+      }
       if (R && R.type === 'throwin') {
         const q = bestPassTarget(p, dir, { minCos: 0.5, maxD: 130 });
         if (q) passTo(p, q, true, true); else loftDir(p, dir, 50 + power * 70, true);
@@ -535,7 +616,7 @@
       if (M.so && !(R && R.taker === p)) { p.dvx = p.dvy = 0; return; }
       if (locked && R && R.taker === p) {
         p.dvx = p.dvy = 0;
-        if (m > 0.3) p.dir = Math.atan2(pad.y, pad.x);
+        if (m > 0.3 && R.type !== 'penalty') p.dir = Math.atan2(pad.y, pad.x);
         if (R.phase !== 'ready' || R.readyT < 0.25) return;
         if (R.type === 'kickoff' && !(pad.aP || pad.bP || p.charging)) return;
       } else if (locked && R && R.type === 'kickoff') {
@@ -555,7 +636,7 @@
       if (own) {
         if (p.state === 'hold') return;
         if (pad.aP) {
-          if (R && R.type === 'penalty') { shoot(p, 0.45, Math.abs(pad.y) > 0.25 ? clamp(pad.y, -1, 1) : rand(-0.6, 0.6), 0.9, true); M.penalty.kicked = true; return; }
+          if (R && R.type === 'penalty') { shoot(p, 0.45, penAim(pad), 0.9, true); M.penalty.kicked = true; humanKeeperGuess(p.team.opp); return; }
           humanPass(p, pad); return;
         }
         if (pad.bP) { p.charging = true; p.charge = 0; }
@@ -564,8 +645,9 @@
           if (!pad.b || p.charge >= 0.55) {
             const power = Math.min(1, p.charge / 0.55);
             if (R && R.type === 'penalty') {
-              shoot(p, 0.4 + power * 0.6, Math.abs(pad.y) > 0.25 ? clamp(pad.y, -1, 1) : rand(-0.6, 0.6), 0.85, true);
+              shoot(p, 0.4 + power * 0.6, penAim(pad), 0.88, true);
               M.penalty.kicked = true;
+              humanKeeperGuess(p.team.opp);
             } else humanKick(p, power, pad);
             p.charging = false;
           }
@@ -573,12 +655,12 @@
       } else {
         p.charging = false;
         if (locked) return;
-        if (pad.aP) manualSwitch(p.team);
-        else if (pad.bP && p.state === 'run') {
+        const arriving = M.pass && M.pass.target === p && hyp(ball.x - p.x, ball.y - p.y) < 40;
+        if (arriving && pad.b) p.volleyT = M.t; // first-time shot when the ball arrives
+        else if (pad.aP) manualSwitch(p.team);
+        else if (pad.bP && p.state === 'run' && !(M.pass && M.pass.target === p)) {
           startSlide(p, m > 0.3 ? Math.atan2(pad.y, pad.x) : p.dir);
         }
-        // queue a first-time shot when the ball is arriving
-        if (pad.b && M.pass && M.pass.target === p && hyp(ball.x - p.x, ball.y - p.y) < 40) p.volleyT = M.t;
       }
     }
 
@@ -697,13 +779,12 @@
         if (M.penalty.guess !== 0) { startDive(k, gx + iv * 2, CY + M.penalty.guess * (GOAL_HW - 4)); return; }
       }
       if (M.state === 'restart' && M.restart && M.restart.type === 'penalty') { moveTo(k, gx + iv * 2, CY, k.maxSpeed); return; }
+      if (M.penalty && M.penalty.kicked && !M.penalty.done) { k.dvx = k.dvy = 0; return; } // no time to react: the guess decides
 
-      const toward = -ball.vx * iv;
-      if (!ball.owner && toward > 60 && M.state === 'play') {
-        const tc = (ball.x - gx) / -ball.vx;
+      const th = M.state === 'play' ? goalThreat(t) : null;
+      if (th) {
+        const tc = th.tc, yc = th.yc, zc = th.zc;
         if (tc > 0 && tc < 1.6) {
-          const yc = ball.y + ball.vy * tc;
-          const zc = ball.z > 0 || ball.vz > 0 ? ball.z + ball.vz * tc - 0.5 * GRAV * tc * tc : 0;
           if (Math.abs(yc - CY) < GOAL_HW + 10 && zc < BAR + 8) {
             const ix = gx + iv * 3, iy = clamp(yc, CY - GOAL_HW, CY + GOAL_HW);
             const d = hyp(ix - k.x, iy - k.y);
@@ -711,7 +792,7 @@
             k.reactT = (k.reactT || 0) + dt;
             const delay = 0.12 / (cpuFactor(t).keeper || 1);
             if (k.reactT > delay) {
-              if (d > reach - 3 && d < 36 && tc < 0.6) { startDive(k, ix, iy); return; }
+              if (d > reach - 3 && d < 46 && tc < 0.65) { startDive(k, ix, iy); return; }
               moveTo(k, ix, iy, k.maxSpeed * 1.15, 4);
               return;
             }
@@ -755,11 +836,11 @@
       const s = hyp(ball.vx, ball.vy);
       k.saveCd = 0.35;
       if (s < 95 && ball.z < 10) { keeperHold(k); return true; }
-      let p = clamp(1.18 - s / 360, 0.18, 0.95);
+      let p = clamp(1.25 - s / 420, 0.25, 0.95);
       if (M.lastShot && M.t - M.lastShot.t < 2 && ball.last && ball.last.team !== t) p += clamp((M.lastShot.d - 110) / 260, 0, 0.42);
       p = Math.min(0.97, p) * skill;
       if (ball.z > 12) p *= 0.85;
-      if (M.penalty && M.penalty.kicked) p = k.state === 'dive' ? Math.min(Math.max(p, 0.4), 0.5) : Math.max(p * 0.7, d < 4 ? 0.6 : 0);
+      if (M.penalty && M.penalty.kicked) p = k.state === 'dive' ? 0.66 : Math.max(p * 0.7, d < 4 ? 0.6 : 0);
       const r = Math.random();
       if (r < p * 0.55) { keeperHold(k); G.audio.cheer(0.4); M.stats.saves[t.i]++; k.stat.sv++; return true; }
       if (r < p) {
@@ -1065,12 +1146,24 @@
       }
     }
 
-    function goalFrame(prevX) {
+    function goalFrame(prevX, prevY) {
       for (const gx of [0, PW]) {
         for (const py of [CY - GOAL_HW, CY + GOAL_HW]) {
           if (ball.z > BAR + 1) continue;
-          const dx = ball.x - gx, dy = ball.y - py, d = hyp(dx, dy);
-          if (d < 2.6 && d > 0.001) {
+          // where this frame's path first touches the post (no tunnelling at shot speed)
+          const R = 2.6;
+          const sx = ball.x - prevX, sy = ball.y - prevY;
+          const fx = prevX - gx, fy = prevY - py;
+          const a = sx * sx + sy * sy, bq = 2 * (fx * sx + fy * sy), cq = fx * fx + fy * fy - R * R;
+          let u = -1;
+          if (cq <= 0) u = 0;
+          else if (a > 1e-9) {
+            const disc = bq * bq - 4 * a * cq;
+            if (disc >= 0) { const u1 = (-bq - Math.sqrt(disc)) / (2 * a); if (u1 >= 0 && u1 <= 1) u = u1; }
+          }
+          const cx = prevX + sx * Math.max(0, u), cy = prevY + sy * Math.max(0, u);
+          const dx = cx - gx, dy = cy - py, d = hyp(dx, dy);
+          if (u >= 0 && d > 0.001) {
             const nx = dx / d, ny = dy / d;
             const vn = ball.vx * nx + ball.vy * ny;
             if (vn < 0) {
@@ -1120,11 +1213,12 @@
         const sp = hyp(b.vx, b.vy), pad = b.after.pad;
         if (sp > 40) {
           const nx = -b.vy / sp, ny = b.vx / sp;
-          const side = pad.x * nx + pad.y * ny;
-          b.vx += nx * side * 240 * dt; b.vy += ny * side * 240 * dt;
+          // compare with the stick at the moment of the kick: holding the aim doesn't curl it
+          const side = (pad.x - b.after.x0) * nx + (pad.y - b.after.y0) * ny;
+          b.vx += nx * side * 200 * dt; b.vy += ny * side * 200 * dt;
         }
       }
-      const prevX = b.x;
+      const prevX = b.x, prevY = b.y;
       if (b.z > 0 || b.vz > 0) {
         b.vz -= GRAV * dt; b.z += b.vz * dt;
         const dr = 1 - 0.1 * dt;
@@ -1144,7 +1238,7 @@
         }
       }
       b.x += b.vx * dt; b.y += b.vy * dt;
-      goalFrame(prevX);
+      goalFrame(prevX, prevY);
       // advertising boards and terraces stop the ball
       if (b.z < 9) {
         if (b.y < -22) { b.y = -22; b.vy = Math.abs(b.vy) * 0.3; }
@@ -1189,7 +1283,12 @@
         // first-time shot if fire was pressed as the ball arrived
         if (wasPassTarget && p.volleyT && M.t - p.volleyT < 0.35) {
           p.volleyT = 0;
-          humanKick(p, 0.85, padOf(p.team));
+          const pad = padOf(p.team);
+          const gx = attackX(p.team);
+          if (hyp(gx - p.x, CY - p.y) < 320 && hyp(pad.x, pad.y) < 0.3) {
+            shoot(p, 0.85, -Math.sign(p.y - CY || 1) * rand(0.2, 0.6), 0.85, true);
+            M.say('VOLLEY!', 0.8);
+          } else humanKick(p, 0.85, pad);
         }
       }
     }
