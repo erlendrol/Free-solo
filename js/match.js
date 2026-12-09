@@ -58,6 +58,7 @@
       excite: 0,
       wear: [],
       replayBuf: [],
+      fx: [],
       rep: null,
       paused: false,
       demo: !!o.demo,
@@ -116,6 +117,7 @@
       p.charging = false;
       p.kickAnim = 0.18;
       G.audio.kick(power == null ? 0.5 : power);
+      M.fx.push({ kind: 'kick', x: ball.x, y: ball.y, n: power > 0.6 ? 7 : 3, a: Math.atan2(-vy, -vx) });
       if (human) G.vibrate(power > 0.6 ? 18 : 8);
       if (M.state === 'restart') { M.state = 'play'; M.restart = null; }
     }
@@ -167,6 +169,7 @@
       kick(p, (dx / d) * speed, (dy / d) * speed, vz, 0.6 + power * 0.4, human);
       M.pass = null;
       M.stats.shots[t.i]++;
+      p.stat.sh++;
       M.lastShot = { team: t, t: M.t, ty, h, d: d0 };
       if (Math.abs(ty - CY) < GOAL_HW && h < BAR) M.stats.onTarget[t.i]++;
     }
@@ -194,7 +197,7 @@
           state: 'run', stateT: 0, animT: r() * 4, kickCd: 0, saveCd: 0, skill,
           speedBase: BASE_SPEED * (0.95 + def.rating * 0.015 + r() * 0.04),
           maxSpeed: BASE_SPEED, tx: 0, ty: 0, jx: 0, jy: 0, jitT: 0, runT: 0, charge: 0, charging: false,
-          ownT: 0, thinkT: r() * 0.3, kickAnim: 0,
+          ownT: 0, thinkT: r() * 0.3, kickAnim: 0, stat: { g: 0, sv: 0, tk: 0, sh: 0 },
         });
       }
       return t;
@@ -610,6 +613,7 @@
     // ---------------- slide tackles ----------------
     function startSlide(p, dir) {
       p.state = 'slide'; p.stateT = 0.46; p.slideDir = dir; p.slideSp = 118;
+      M.fx.push({ kind: 'slide', x: p.x, y: p.y, n: 6, a: dir + Math.PI });
       p.dir = dir; p.slideTouched = false; p.slideHit = [];
       p.charging = false;
       G.audio.tackle();
@@ -757,7 +761,7 @@
       if (ball.z > 12) p *= 0.85;
       if (M.penalty && M.penalty.kicked) p = k.state === 'dive' ? Math.min(Math.max(p, 0.4), 0.5) : Math.max(p * 0.7, d < 4 ? 0.6 : 0);
       const r = Math.random();
-      if (r < p * 0.55) { keeperHold(k); G.audio.cheer(0.4); M.stats.saves[t.i]++; return true; }
+      if (r < p * 0.55) { keeperHold(k); G.audio.cheer(0.4); M.stats.saves[t.i]++; k.stat.sv++; return true; }
       if (r < p) {
         // parry
         const iv = into(t);
@@ -770,6 +774,7 @@
         G.audio.ooh();
         M.say('SAVE!', 1.0, '#8fe08f');
         M.stats.saves[t.i]++;
+        k.stat.sv++;
         return true;
       }
       return false;
@@ -1089,7 +1094,7 @@
           const back = gx === 0 ? -GOAL_D + 1 : PW + GOAL_D - 1;
           if ((gx === 0 && ball.x < back) || (gx === PW && ball.x > back)) {
             ball.x = back; ball.vx *= -0.15; ball.vy *= 0.5;
-            if (!M.netT || M.t - M.netT > 1) { G.audio.net(); M.netT = M.t; }
+            if (!M.netT || M.t - M.netT > 1) { G.audio.net(); M.netT = M.t; M.netGoal = gx; M.fx.push({ kind: 'net', x: ball.x, y: ball.y, n: 6, a: gx === 0 ? 0 : Math.PI }); }
           }
           if (Math.abs(ball.y - CY) > GOAL_HW - 1) { ball.y = CY + Math.sign(ball.y - CY) * (GOAL_HW - 1); ball.vy *= -0.3; }
         }
@@ -1127,7 +1132,7 @@
         b.vx += M.weather.wind * 0.12 * dt * (M.windDir || 1);
         if (b.z <= 0) {
           b.z = 0;
-          if (b.vz < -45) { G.audio.bounce(-b.vz); b.vz = -b.vz * 0.42; b.vx *= 0.78; b.vy *= 0.78; M.wear.push(b.x, b.y, 2); }
+          if (b.vz < -45) { G.audio.bounce(-b.vz); M.fx.push({ kind: 'bounce', x: b.x, y: b.y, n: 3 }); b.vz = -b.vz * 0.42; b.vx *= 0.78; b.vy *= 0.78; M.wear.push(b.x, b.y, 2); }
           else b.vz = 0;
         }
       } else {
@@ -1212,6 +1217,7 @@
               M.pass = null;
               G.audio.tackle();
               M.stats.tackles[q.team.i]++;
+              q.stat.tk++;
               return;
             }
           }
@@ -1298,6 +1304,7 @@
       t.score++;
       const scorer = ball.last;
       const own = scorer && scorer.team !== t;
+      if (scorer && !own) scorer.stat.g++;
       M.goals.push({ team: t.i, name: scorer ? scorer.name : '?', min: M.minute(), own });
       M.state = 'goal'; M.stateT = 0;
       M.goalTeam = t;
@@ -1425,6 +1432,8 @@
 
     M.update = function (dt) {
       M.t += dt;
+      if (M.fx.length > 300) M.fx.splice(0, M.fx.length - 300);
+      if (M.wear.length > 30000) M.wear.length = 0;
       if (M.msg) { M.msg.t -= dt; if (M.msg.t <= 0) M.msg = null; }
       if (M.card) { M.card.t -= dt; if (M.card.t <= 0) M.card = null; }
       M.stateT += dt;
@@ -1586,6 +1595,15 @@
       M.restart = null; M.penalty = null;
       if (ball.owner && ball.owner.state === 'hold') ball.owner.holdT = 99;
     }
+    M.manOfMatch = function () {
+      const w = M.winner();
+      let best = null, bs = -1;
+      for (const p of M.players) {
+        const sc = p.stat.g * 3 + p.stat.sv * 0.8 + p.stat.tk * 0.5 + p.stat.sh * 0.3 + (p.team.i === w ? 0.6 : 0) + p.skill * 0.1;
+        if (sc > bs) { bs = sc; best = p; }
+      }
+      return best;
+    };
     M.pens = function () {
       if (!M.so) return null;
       return [M.so.kicks[0].filter(Boolean).length, M.so.kicks[1].filter(Boolean).length];

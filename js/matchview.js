@@ -245,7 +245,10 @@
     function drawGoal(c, gx, ox, oy) {
       const out = gx === 0 ? -1 : 1;
       const x0 = Math.round(gx + ox), yT = Math.round(CY - GOAL_HW + oy), yB = Math.round(CY + GOAL_HW + oy);
-      const back = x0 + out * GOAL_D;
+      let bulge = 0;
+      const nb = V.netBulge;
+      if (nb && nb.gx === gx && nb.t < 0.7) bulge = Math.round(Math.sin((nb.t / 0.7) * Math.PI) * 3);
+      const back = x0 + out * (GOAL_D + bulge);
       const top = yT - BAR;
       const left = Math.min(x0, back), wdt = Math.abs(back - x0);
       // shadow of the frame on the snow
@@ -256,7 +259,7 @@
       c.fillRect(left, top, wdt + 1, yB - top);
       c.fillStyle = 'rgba(40,50,90,0.42)';
       for (let y = top; y <= yB; y += 3) c.fillRect(left, y, wdt + 1, 1);
-      for (let x = 0; x <= GOAL_D; x += 3) c.fillRect(x0 + out * x, top, 1, yB - top);
+      for (let x = 0; x <= GOAL_D + bulge; x += 3) c.fillRect(x0 + out * x, top, 1, yB - top);
       // frame with a dark outline so it reads on snow
       const fx = Math.min(x0, x0 + out);
       c.fillStyle = '#1a1c2c';
@@ -369,12 +372,14 @@
     }
 
     V.buttons = function () {
-      const W = G.W, H = G.H, r = G.safe.r, b = G.safe.b;
-      return {
-        A: { x: W - r - 66, y: H - b - 24, r: 15 },
-        B: { x: W - r - 28, y: H - b - 40, r: 18 },
-      };
+      const W = G.W, H = G.H, sr = G.safe.r, sb = G.safe.b;
+      const large = G.settings.touchSize === 'large';
+      const rA = large ? 21 : 17, rB = large ? 25 : 20;
+      const B = { x: W - sr - rB - 8, y: H - sb - rB - 18, r: rB };
+      const A = { x: B.x - rB - rA - 8, y: H - sb - rA - 6, r: rA };
+      return { A, B };
     };
+    G.input.STICK_R = G.settings.touchSize === 'large' ? 28 : 24;
 
     V.touchLayout = function (x, y) {
       if (M.paused || M.state === 'halftime' || M.state === 'fulltime' || M.state === 'replay') return null;
@@ -391,17 +396,18 @@
       const humanTeam = M.teams.find((t) => t.human === 0);
       if (!humanTeam) return;
       const st = G.input.stick;
+      const SR = G.input.STICK_R, KR = Math.round(SR * 0.38);
       if (st) {
         c.globalAlpha = 0.55;
-        c.drawImage(G.pixelDisc(22, null, '#ffffff'), Math.round(st.bx - 22), Math.round(st.by - 22));
+        c.drawImage(G.pixelDisc(SR, null, '#ffffff'), Math.round(st.bx - SR), Math.round(st.by - SR));
         c.globalAlpha = 0.75;
-        c.drawImage(G.pixelDisc(8, '#ffffff', '#c8d0ff'), Math.round(st.x - 8), Math.round(st.y - 8));
+        c.drawImage(G.pixelDisc(KR, '#ffffff', '#c8d0ff'), Math.round(st.x - KR), Math.round(st.y - KR));
         c.globalAlpha = 1;
       } else {
         c.globalAlpha = 0.25;
-        const hx = G.safe.l + 42, hy = G.H - G.safe.b - 40;
-        c.drawImage(G.pixelDisc(22, null, '#ffffff'), hx - 22, hy - 22);
-        c.drawImage(G.pixelDisc(8, '#ffffff', null), hx - 8, hy - 8);
+        const hx = G.safe.l + SR + 20, hy = G.H - G.safe.b - SR - 18;
+        c.drawImage(G.pixelDisc(SR, null, '#ffffff'), hx - SR, hy - SR);
+        c.drawImage(G.pixelDisc(KR, '#ffffff', null), hx - KR, hy - KR);
         c.globalAlpha = 1;
       }
       const bt = V.buttons();
@@ -507,6 +513,42 @@
         c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.68) - 2, w, 11);
         G.font.draw(c, txt, G.W / 2, G.H * 0.68, '#ffe14a', { align: 'center' });
       }
+    }
+
+    // ---------- snow spray particles ----------
+    const parts = [];
+    function spawnFx() {
+      const snowAmt = Math.max(0.25, cover);
+      for (const e of M.fx) {
+        const n = Math.round(e.n * snowAmt);
+        for (let i = 0; i < n; i++) {
+          const a = (e.a == null ? Math.random() * Math.PI * 2 : e.a) + (Math.random() - 0.5) * 1.6;
+          const sp = 15 + Math.random() * (e.kind === 'kick' ? 45 : 30);
+          parts.push({ x: e.x, y: e.y, z: 1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, vz: 20 + Math.random() * 40, life: 0.5 + Math.random() * 0.4 });
+        }
+        if (e.kind === 'net') V.netBulge = { gx: M.netGoal, t: 0 };
+      }
+      M.fx.length = 0;
+      if (parts.length > 400) parts.splice(0, parts.length - 400);
+    }
+    function drawParts(c, ox, oy, dt) {
+      if (!parts.length) return;
+      c.fillStyle = '#f8fbff';
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const q = parts[i];
+        q.life -= dt;
+        q.vz -= 160 * dt; q.z += q.vz * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+        if (q.z < 0) { q.z = 0; q.vx *= 0.5; q.vy *= 0.5; q.vz = 0; }
+        if (q.life <= 0) { parts.splice(i, 1); continue; }
+        c.globalAlpha = Math.min(1, q.life * 2.5);
+        const px = Math.round(q.x + ox), py = Math.round(q.y + oy);
+        if (q.z > 1) { c.fillStyle = 'rgba(40,60,110,0.35)'; c.fillRect(px, py, 1, 1); }
+        c.fillStyle = '#ffffff';
+        c.fillRect(px, Math.round(py - q.z), 1, 1);
+        c.fillStyle = 'rgba(120,140,190,0.5)';
+        c.fillRect(px, Math.round(py - q.z) + 1, 1, 1);
+      }
+      c.globalAlpha = 1;
     }
 
     // ---------- corner flags & snowmen ----------
@@ -623,7 +665,7 @@
       };
       if (G.input.touchSeen) {
         const bt = V.buttons();
-        const sx = G.safe.l + 42, sy = H - G.safe.b - 40;
+        const sx = G.safe.l + G.input.STICK_R + 20, sy = H - G.safe.b - G.input.STICK_R - 18;
         label('DRAG HERE TO RUN', Math.max(52, sx + 10), sy - 34, '#ffd23a');
         c.fillStyle = '#ffd23a';
         for (let i = 0; i < 3; i++) c.fillRect(sx - 1, sy - 26 + i * 4, 2, 2);
@@ -647,6 +689,7 @@
       const now = performance.now() / 1000;
       const dt = Math.min(0.1, now - V.last);
       V.last = now;
+      if (V.netBulge) V.netBulge.t += dt;
       if (V.flakesFor !== G.W + 'x' + G.H) resetFlakes();
       applyWear(dt);
       const prevCx = V.cam.x, prevCy = V.cam.y;
@@ -708,6 +751,8 @@
         c.drawImage(playerSprite(p), x - G.sprites.AX, y - G.sprites.AY);
       }
       if (!ballDrawn) drawBall(c, b, ox, oy);
+      spawnFx();
+      drawParts(c, ox, oy, dt);
 
       // markers for human-controlled players
       for (const t of M.teams) {

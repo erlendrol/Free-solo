@@ -87,6 +87,13 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
   - Stresstester: `tools/monkey.js` (tilfeldig input i alle moduser, invarianter) og `tools/uimonkey.py`
     (900 tilfeldige trykk/taster gjennom hele UI-et) → ingen feil.
 
+- 2026-12-09 (natt, økt 5, «fortsett» — pusser i blinde, Erlend vil ikke se det før jul):
+  - Snøsprut-partikler ved spark, glidetaklinger, sprett og mål (med skygge så de synes på snø); nettet buler.
+  - Pikselert juletre med blinkende lys og pakker på hovedmenyen (2x skalert). Versjonsnr. flyttet opp til høyre.
+  - Større standard touch-knapper (17/20 px) og nytt valg **TOUCH BUTTONS: NORMAL/LARGE**; stikka skalerer med.
+  - **Man of the match** på resultatskjermen (mål, redninger, taklinger, skudd).
+  - Full regresjon grønn: monkey, bot, straffer, cupflyt, UI-monkey, multitouch.
+
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
 - `node tools/bot.js .` — enkel bot-spiller mot hvert nivå

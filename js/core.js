@@ -2,7 +2,7 @@
 /* Core: namespace, utilities, screen scaling, scene manager, main loop */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '0.5.0';
+  G.VERSION = '0.6.0';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -62,7 +62,7 @@
 
   // settings
   G.settings = Object.assign(
-    { halfLen: 150, difficulty: 1, weather: 'heavy', sfx: true, music: true, replays: true, vibrate: true },
+    { halfLen: 150, difficulty: 1, weather: 'heavy', sfx: true, music: true, replays: true, vibrate: true, touchSize: 'normal' },
     G.store.get('settings', {})
   );
   G.saveSettings = () => G.store.set('settings', G.settings);

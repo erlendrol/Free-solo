@@ -42,6 +42,40 @@
   }
   G.backdrop = backdrop;
 
+  /** a little pixel Christmas tree with blinking lights and presents */
+  function drawXmasTree(c, cx, gy, t) {
+    cx = Math.round(cx); gy = Math.round(gy);
+    const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(cx + x, gy + y, w, h); };
+    R(-2, -6, 4, 6, '#5a3218');
+    const tiers = [[-38, 12, 1, 9], [-28, 13, 4, 15], [-18, 13, 6, 21]];
+    for (const [y0, rows, w0, w1] of tiers) {
+      for (let i = 0; i < rows; i++) {
+        const w = Math.round(w0 + (w1 - w0) * (i / (rows - 1)));
+        const x = -Math.floor(w / 2);
+        R(x, y0 + i, w, 1, '#1f6b2e');
+        R(x, y0 + i, 1, 1, '#2f8f40');
+        R(x + w - 1, y0 + i, 1, 1, '#174f22');
+        if (i === rows - 1) for (let k = 0; k < w; k += 2) R(x + k, y0 + i, 1, 1, '#eef4ff');
+      }
+    }
+    // star
+    const glow = (Math.sin(t * 4) + 1) / 2;
+    R(-1, -40, 3, 1, '#ffd23a'); R(0, -41, 1, 3, '#ffd23a');
+    if (glow > 0.6) { R(-2, -40, 1, 1, '#fff6b0'); R(2, -40, 1, 1, '#fff6b0'); R(0, -42, 1, 1, '#fff6b0'); }
+    // lights
+    const cols = ['#ff4040', '#ffd23a', '#40c8ff', '#40ff70', '#ff70ff'];
+    const spots = [[0, -34], [-2, -30], [2, -28], [-4, -24], [3, -22], [-1, -20], [-6, -16], [5, -15], [0, -13], [-8, -9], [-3, -8], [7, -7], [2, -5], [-9, -6]];
+    spots.forEach(([x, y], i) => {
+      const on = (Math.floor(t * 3) + i) % 3 !== 0;
+      R(x, y, 1, 1, on ? cols[i % cols.length] : '#0f3a18');
+    });
+    // presents
+    R(-15, -5, 7, 5, '#c8102e'); R(-12, -5, 1, 5, '#ffd23a'); R(-15, -3, 7, 1, '#ffd23a'); R(-13, -7, 3, 2, '#ffd23a');
+    R(8, -4, 6, 4, '#1f4fb3'); R(10, -4, 1, 4, '#ffffff'); R(8, -2, 6, 1, '#ffffff');
+    R(14, -3, 4, 3, '#1c7a32'); R(15, -3, 1, 3, '#ff4040');
+  }
+  G.drawXmasTree = drawXmasTree;
+
   function copperBar(c, y, h, hue, alpha = 1) {
     const W = G.W;
     for (let i = 0; i < h; i++) {
@@ -267,7 +301,15 @@
       const its = this.items();
       const y0 = Math.round(H * 0.07 + lh + 26);
       drawMenu(c, this, its, y0, this.t, Math.min(16, Math.floor((H - y0 - 16) / its.length)));
-      F().draw(c, 'V' + G.VERSION, W - G.safe.r - 4, H - 9, '#8090b8', { align: 'right' });
+      if (W >= 300) {
+        if (!this.treeCv) [this.treeCv, this.treeCtx] = G.makeCanvas(48, 50);
+        const tc = this.treeCtx;
+        tc.clearRect(0, 0, 48, 50);
+        drawXmasTree(tc, 22, 49, this.t);
+        const sc = H >= 200 ? 2 : 1;
+        c.drawImage(this.treeCv, W - G.safe.r - 48 * sc - 6, H - 50 * sc - 4, 48 * sc, 50 * sc);
+      }
+      F().draw(c, 'V' + G.VERSION, W - G.safe.r - 4, 4, '#5a6a98', { align: 'right' });
       const rec = G.store.get('record', null), cups = G.store.get('cupsWon', 0);
       if (rec || cups) {
         const txt = (rec ? `W${rec.w} D${rec.d} L${rec.l}` : '') + (cups ? `${rec ? '  ' : ''}CUPS ${cups}` : '');
@@ -299,6 +341,10 @@
         { label: 'SOUND FX', value: () => (s.sfx ? 'ON' : 'OFF'), left: () => G.audio.setSfx(!s.sfx), right: () => G.audio.setSfx(!s.sfx) },
         { label: 'MUSIC', value: () => (s.music ? 'ON' : 'OFF'), left: () => G.audio.setMusic(!s.music), right: () => G.audio.setMusic(!s.music) },
       ];
+      if (I().touchSeen) {
+        const tg = () => { s.touchSize = s.touchSize === 'large' ? 'normal' : 'large'; G.saveSettings(); };
+        its.push({ label: 'TOUCH BUTTONS', value: () => (s.touchSize === 'large' ? 'LARGE' : 'NORMAL'), left: tg, right: tg });
+      }
       if (G.canVibrate()) {
         its.push({ label: 'VIBRATION', value: () => (s.vibrate ? 'ON' : 'OFF'), right: () => { s.vibrate = !s.vibrate; G.saveSettings(); if (s.vibrate) G.vibrate(30); }, left: () => { s.vibrate = !s.vibrate; G.saveSettings(); } });
       }
@@ -675,6 +721,7 @@
       this.t = 0;
       this.M = p.M;
       this.cup = !!p.cup;
+      this.motm = p.M.manOfMatch ? p.M.manOfMatch() : null;
       const M = this.M;
       const h = M.teams.find((t) => t.human === 0);
       const w = M.winner();
@@ -733,9 +780,22 @@
       }
       y += 4;
       for (const g of M.goals.slice(0, 6)) {
+        if (y > H - G.safe.b - 58) break;
         const side = g.team === 0 ? -1 : 1;
         F().draw(c, `${g.name}${g.own ? ' (OG)' : ''} ${g.min}'`, W / 2 + side * 60, y, '#c8d4ff', { align: 'center' });
         y += 9;
+      }
+      if (this.motm) {
+        const p = this.motm;
+        const my = H - G.safe.b - 44;
+        const txt = `MAN OF THE MATCH: ${p.num} ${p.name} (${p.team.def.id})`;
+        const w = F().width(txt) + 22;
+        const x = Math.round(W / 2 - w / 2);
+        c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x, my - 3, w, 13);
+        // medal
+        c.fillStyle = '#d4202a'; c.fillRect(x + 4, my - 2, 2, 4); c.fillStyle = '#1f4fb3'; c.fillRect(x + 6, my - 2, 2, 4);
+        c.fillStyle = '#ffd23a'; c.fillRect(x + 4, my + 2, 4, 4); c.fillStyle = '#fff6b0'; c.fillRect(x + 5, my + 3, 1, 1);
+        F().draw(c, txt, x + 14, my, '#ffd23a');
       }
       if (this.rec) F().draw(c, `YOUR RECORD  W${this.rec.w} D${this.rec.d} L${this.rec.l}`, W / 2, H - G.safe.b - 30, '#8fe08f', { align: 'center', shadow: '#000' });
       if (t > 1 && blink(0.5)) F().draw(c, I().touchSeen ? 'TAP TO CONTINUE' : 'PRESS FIRE', W / 2, H - G.safe.b - 20, '#ffd23a', { align: 'center', shadow: '#000' });
