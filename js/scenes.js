@@ -241,6 +241,11 @@
     items() {
       const its = [
         { label: 'FRIENDLY MATCH', action: () => startFriendly(false) },
+        (() => {
+          const c = G.cup.load();
+          const live = c && c.status === 'playing';
+          return { label: live ? 'CONTINUE CUP' : 'BOXING DAY CUP', action: () => (c ? G.setScene('cup') : G.setScene('teams', { mode: 'cup' })) };
+        })(),
         { label: '2 PLAYERS', action: () => startFriendly(true), disabled: I().lastDevice === 'touch' && !hasPads() },
         { label: 'WATCH A MATCH', action: () => G.setScene('match', demoParams('menu')) },
         { label: 'OPTIONS', action: () => G.setScene('options') },
@@ -352,6 +357,7 @@
       this.cursor = Math.max(0, G.TEAMS.findIndex((t) => t.id === last));
     },
     title() {
+      if (this.mode === 'cup') return 'CUP - CHOOSE YOUR TEAM';
       if (this.mode === '2p') return this.step === 0 ? 'PLAYER 1 TEAM' : 'PLAYER 2 TEAM';
       return this.step === 0 ? 'CHOOSE YOUR TEAM' : 'CHOOSE OPPONENT';
     },
@@ -361,6 +367,7 @@
       G.audio.select();
       this.picks.push(team);
       if (this.step === 0) G.store.set('lastTeam', team.id);
+      if (this.mode === 'cup') { G.cup.create(team.id); G.setScene('cup'); return; }
       this.step++;
       if (this.step >= 2) {
         G.setScene('prematch', { home: this.picks[0], away: this.picks[1], mode: this.mode });
@@ -450,7 +457,7 @@
     enter(p) {
       this.t = 0;
       this.p = p;
-      this.weather = weatherFor(G.settings.weather);
+      this.weather = p.mode === 'cup' ? p.weather : weatherFor(G.settings.weather);
       this.att = 18000 + Math.floor(Math.random() * 24000);
       const kits = G.chooseKits(p.home, p.away);
       this.kits = kits;
@@ -460,22 +467,29 @@
     update(dt) {
       this.t += dt;
       if (this.t < 0.4) return;
-      if (I().menu.back || (this.backRect && tapIn(this.backRect))) { G.audio.back(); G.setScene('teams', { mode: this.p.mode }); return; }
+      if (I().menu.back || (this.backRect && tapIn(this.backRect))) {
+        G.audio.back();
+        if (this.p.mode === 'cup') G.setScene('cup'); else G.setScene('teams', { mode: this.p.mode });
+        return;
+      }
       if (I().menu.ok || anyTap()) {
         G.audio.select();
+        const cup = this.p.mode === 'cup';
         G.setScene('match', {
           home: this.p.home, away: this.p.away,
           humanHome: 0, humanAway: this.p.mode === '2p' ? 1 : -1,
           twoPlayer: this.p.mode === '2p',
           weather: this.weather, halfLen: G.settings.halfLen, difficulty: G.settings.difficulty,
+          cup, needWinner: cup,
         });
       }
     },
     render(c) {
       const W = G.W, H = G.H, t = this.t;
       backdrop(c, t);
-      F().draw(c, 'BOXING DAY', W / 2, 5, LOGO_GRAD, { scale: 2, align: 'center', shadow: '#000' });
-      F().draw(c, 'THURSDAY 26 DECEMBER 1991 - KO 3.00PM', W / 2, 22, '#c8d4ff', { align: 'center' });
+      const cupMode = this.p.mode === 'cup';
+      F().draw(c, cupMode ? G.cup.ROUNDS[this.p.round] : 'BOXING DAY', W / 2, 5, LOGO_GRAD, { scale: 2, align: 'center', shadow: '#000' });
+      F().draw(c, cupMode ? 'BOXING DAY CUP - 26 DECEMBER 1991' : 'THURSDAY 26 DECEMBER 1991 - KO 3.00PM', W / 2, 22, '#c8d4ff', { align: 'center' });
       // team banners
       const h = this.p.home, a = this.p.away;
       const midY = 40;
@@ -575,11 +589,16 @@
         if (M.stateT > 1.2 && (inp.menu.ok || anyTap() || M.stateT > 8 || this.p.demo)) M.startSecondHalf();
         return;
       }
+      if (M.state === 'prepens') {
+        M.update(dt);
+        if (M.stateT > 1.5 && (inp.menu.ok || anyTap() || M.stateT > 4)) M.startShootout();
+        return;
+      }
       if (M.state === 'fulltime') {
         M.update(dt);
         if (M.stateT > 1.5 && (inp.menu.ok || anyTap() || M.stateT > 10 || (this.p.demo && M.stateT > 3))) {
           if (this.p.demo) G.setScene(this.p.from === 'intro' ? 'intro' : 'menu');
-          else G.setScene('result', { M });
+          else G.setScene('result', { M, cup: this.p.cup });
         }
         return;
       }
@@ -613,7 +632,9 @@
       F().draw(c, t0.def.name, W / 2 - 14, y + 30, '#ffffff', { align: 'right' });
       F().draw(c, t1.def.name, W / 2 + 14, y + 30, '#ffffff');
       F().draw(c, `${t0.score}-${t1.score}`, W / 2, y + 30, '#ffd23a', { align: 'center' });
-      let ly = y + 44;
+      const pens = M.pens();
+      if (pens && M.so.done) F().draw(c, `PENALTIES ${pens[0]}-${pens[1]}`, W / 2, y + 40, '#40ff70', { align: 'center' });
+      let ly = y + (pens ? 52 : 44);
       const g0 = M.goals.filter((g) => g.team === 0), g1 = M.goals.filter((g) => g.team === 1);
       const rows = Math.max(g0.length, g1.length);
       for (let i = 0; i < Math.min(rows, 6); i++) {
@@ -630,10 +651,16 @@
     enter(p) {
       this.t = 0;
       this.M = p.M;
+      this.cup = !!p.cup;
       const M = this.M;
       const h = M.teams.find((t) => t.human === 0);
-      this.won = h && h.score > h.opp.score;
-      this.drew = h && h.score === h.opp.score;
+      const w = M.winner();
+      this.won = h && w === h.i;
+      this.drew = h && w === -1;
+      if (this.cup) {
+        const c = G.cup.load();
+        if (c && c.status === 'playing') this.cupState = G.cup.record(c, M);
+      }
       if (this.won) G.audio.playSong(G.music.fanfare);
       if (h) {
         const rec = G.store.get('record', { w: 0, d: 0, l: 0 });
@@ -644,12 +671,18 @@
     },
     update(dt) {
       this.t += dt;
-      if (this.t > 1 && (I().menu.ok || anyTap() || I().menu.back)) { G.audio.select(); G.audio.stopSong(); G.setScene('menu'); }
+      if (this.t > 1 && (I().menu.ok || anyTap() || I().menu.back)) {
+        G.audio.select();
+        if (this.cupState && this.cupState.status === 'won') { G.setScene('trophy', { id: this.cupState.my }); return; }
+        G.audio.stopSong();
+        G.setScene(this.cup ? 'cup' : 'menu');
+      }
     },
     render(c) {
       const M = this.M, W = G.W, H = G.H, t = this.t;
       backdrop(c, t);
-      const head = this.won ? 'YOU WIN!' : this.drew ? 'A DRAW' : M.teams.some((x) => x.human === 0) ? 'YOU LOSE' : 'FULL TIME';
+      let head = this.won ? 'YOU WIN!' : this.drew ? 'A DRAW' : M.teams.some((x) => x.human === 0) ? 'YOU LOSE' : 'FULL TIME';
+      if (this.cupState) head = this.cupState.status === 'out' ? 'KNOCKED OUT' : this.cupState.status === 'won' ? 'CUP WINNERS!' : 'THROUGH!';
       F().draw(c, head, W / 2, 6, LOGO_GRAD, { scale: 3, align: 'center', shadow: '#000', wave: this.won ? (i) => Math.round(Math.sin(t * 6 + i) * 2) : null });
       const t0 = M.teams[0], t1 = M.teams[1];
       c.drawImage(G.sprites.shirtIcon(t0.kit, 2), W / 2 - 112, 33);
@@ -657,6 +690,8 @@
       F().draw(c, t0.def.id, W / 2 - 62, 36, '#ffffff', { align: 'center', scale: 2 });
       F().draw(c, t1.def.id, W / 2 + 62, 36, '#ffffff', { align: 'center', scale: 2 });
       F().draw(c, `${t0.score} - ${t1.score}`, W / 2, 36, '#ffd23a', { align: 'center', scale: 2 });
+      const pens = M.pens();
+      if (pens && M.so.done) F().draw(c, `PENALTIES ${pens[0]}-${pens[1]}`, W / 2, 52, '#40ff70', { align: 'center' });
       const tot = M.stats.poss[0] + M.stats.poss[1] || 1;
       const p0 = Math.round((M.stats.poss[0] / tot) * 100);
       const rows = [
@@ -666,7 +701,7 @@
         ['CORNERS', M.stats.corners[0], M.stats.corners[1]],
         ['FOULS', M.stats.fouls[0], M.stats.fouls[1]],
       ];
-      let y = 60;
+      let y = pens ? 64 : 60;
       for (const r of rows) {
         F().draw(c, String(r[1]), W / 2 - 60, y, '#ffffff', { align: 'center' });
         F().draw(c, r[0], W / 2, y, '#9fb0e0', { align: 'center' });

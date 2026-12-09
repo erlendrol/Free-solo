@@ -1,9 +1,9 @@
 /* Service worker: network-first with offline fallback */
-const CACHE = 'bd91-v3';
+const CACHE = 'bd91-v4';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/core.js', './js/input.js', './js/font.js', './js/audio.js', './js/music.js', './js/data.js',
-  './js/sprites.js', './js/match.js', './js/matchview.js', './js/scenes.js', './js/main.js',
+  './js/sprites.js', './js/match.js', './js/matchview.js', './js/scenes.js', './js/cup.js', './js/main.js',
   './icons/icon-192.png', './icons/icon-512.png',
 ];
 

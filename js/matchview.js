@@ -452,10 +452,35 @@
       G.font.draw(c, txt, G.W / 2, y + 2, teamCol(p.team) === '#f4f4f4' ? '#ffffff' : G.shade(teamCol(p.team), 0.35), { align: 'center' });
     }
 
+    function drawShootout(c) {
+      const so = M.so;
+      const rows = M.teams.map((t, i) => ({ t, k: so.kicks[i] }));
+      const n = Math.max(5, so.kicks[0].length, so.kicks[1].length);
+      const w = 30 + n * 7, x = Math.round(G.W / 2 - w / 2), y = G.safe.t + 3;
+      c.fillStyle = 'rgba(0,0,0,0.6)';
+      c.fillRect(x, y, w, 22);
+      rows.forEach((r, i) => {
+        G.font.draw(c, r.t.def.id, x + 3, y + 2 + i * 10, '#ffffff');
+        for (let j = 0; j < n; j++) {
+          const v = r.k[j];
+          c.fillStyle = v === true ? '#40e060' : v === false ? '#e04030' : 'rgba(255,255,255,0.25)';
+          c.fillRect(x + 25 + j * 7, y + 3 + i * 10, 5, 5);
+        }
+      });
+    }
+
     function drawRestartHint(c) {
       const R = M.restart;
       if (M.state !== 'restart' || !R || R.phase !== 'ready' || !R.taker) return;
       const t = R.team;
+      if (R.type === 'penalty' && t.human < 0 && t.opp.human >= 0) {
+        const txt = 'KEEPER: HOLD UP OR DOWN TO DIVE';
+        const w = G.font.width(txt) + 8;
+        c.fillStyle = 'rgba(0,0,0,0.55)';
+        c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.68) - 2, w, 11);
+        G.font.draw(c, txt, G.W / 2, G.H * 0.68, '#5ef0ff', { align: 'center' });
+        return;
+      }
       if (t.human < 0 || t.controlled !== R.taker) return;
       const touch = G.input.lastDevice === 'touch';
       let txt;
@@ -567,7 +592,8 @@
         return;
       }
       drawScore(c);
-      if (W >= 280) drawRadar(c);
+      if (M.so) drawShootout(c);
+      else if (W >= 280) drawRadar(c);
       if (!M.demo) drawPauseIcon(c);
       drawMessages(c);
       drawOwnerName(c);

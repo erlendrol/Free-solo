@@ -56,10 +56,20 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
   - Nivåer etter bot-test (enkel bot rett på mål, 5 kamper à 5 min):
     JUNIOR 65-0, EASY 14-5, NORMAL 3-16, HARD 3-47 (ekte menneske er bedre enn boten).
 
+- 2026-12-09 (kveld, økt 2): Erlend spurte «er du ferdig allerede?» — nei, fortsatte:
+  - **BOXING DAY CUP** (`js/cup.js`): 8 lag, kvartfinale → semifinale → finale, været forverres per runde
+    (lett snø → tung snø → snøstorm), øvrige kamper simuleres på rating, lagres i localStorage, brakett-skjerm,
+    pokal-skjerm med konfetti og fanfare, «cups won»-teller.
+  - **Straffekonk** i kampmotoren (cup-kamper som ender uavgjort): 5 hver + sudden death, menneske skyter
+    (sikt opp/ned) og velger keeperstup med stikka, HUD med prikker. ~77 % scoringsprosent (realistisk).
+  - `G.AI_BASE`: egen AI-profil for demo-kamper og for menneskelagets datastyrte lagkamerater (bedre hjelp).
+  - Bot-test nå: JUNIOR 67-1, EASY 11-3, NORMAL 12-9, HARD 0-51.
+
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
 - `node tools/bot.js .` — enkel bot-spiller mot hvert nivå
 - `node tools/shoottest.js . [avstand] [frames-ladet] [nivå]` — skuddtreff-test
+- `node tools/pens.js . [antall]` — straffekonk-test
 
 ## Spørsmål stilt / svar
 - Plattform: nettbrett/mobil først, PC nice to have. Frist: innen lille julaften.
@@ -69,7 +79,6 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 - Mulig bonus senere: TWA/APK via GitHub Actions (som Julelandsby) hvis Play-butikk blir aktuelt.
 
 ## Ideer videre
-- BOXING DAY CUP (8 lag, utslag, snøen tetner per runde, straffekonk ved uavgjort)
 - Attract mode (CPU vs CPU på tittel)
 - Gule kort, skader, kommentatortekst
 - Spillerredigering (navn), favorittlag

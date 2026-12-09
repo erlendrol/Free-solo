@@ -101,7 +101,7 @@
       ball.z = Math.max(ball.z, vz > 0 ? 0.5 : 0);
       ball.last = p;
       ball.after = human ? { pad: padOf(p.team), t: 0.42 } : null;
-      p.kickCd = 0.3;
+      p.kickCd = M.so ? 99 : 0.3;
       p.charging = false;
       p.kickAnim = 0.18;
       G.audio.kick(power == null ? 0.5 : power);
@@ -192,7 +192,7 @@
     function cpuFactor(t) {
       // difficulty only handicaps CPU sides when a human is playing
       const humanPlaying = M.teams.some((x) => x.human >= 0);
-      return t.human < 0 && humanPlaying ? M.diff : G.DIFFICULTY[2];
+      return t.human < 0 && humanPlaying ? M.diff : G.AI_BASE;
     }
 
     function setControlled(t, p) {
@@ -518,6 +518,7 @@
       const R = M.restart;
       const locked = M.state === 'restart';
       const m = hyp(pad.x, pad.y);
+      if (M.so && !(R && R.taker === p)) { p.dvx = p.dvy = 0; return; }
       if (locked && R && R.taker === p) {
         p.dvx = p.dvy = 0;
         if (m > 0.3) p.dir = Math.atan2(pad.y, pad.x);
@@ -742,7 +743,7 @@
       if (M.lastShot && M.t - M.lastShot.t < 2 && ball.last && ball.last.team !== t) p += clamp((M.lastShot.d - 110) / 260, 0, 0.42);
       p = Math.min(0.97, p) * skill;
       if (ball.z > 12) p *= 0.85;
-      if (M.penalty && M.penalty.kicked) p *= 0.75;
+      if (M.penalty && M.penalty.kicked) p = k.state === 'dive' ? Math.min(Math.max(p, 0.4), 0.5) : Math.max(p * 0.7, d < 4 ? 0.6 : 0);
       const r = Math.random();
       if (r < p * 0.55) { keeperHold(k); G.audio.cheer(0.4); M.stats.saves[t.i]++; return true; }
       if (r < p) {
@@ -868,6 +869,11 @@
         const aim = G.pick([-0.85, -0.6, 0.6, 0.85, 0]);
         shoot(p, rand(0.55, 0.95), aim, 0.92, false);
         M.penalty.kicked = true;
+        const o = t.opp;
+        if (o.human >= 0) {
+          const pad = padOf(o);
+          M.penalty.guess = pad.y < -0.3 ? -1 : pad.y > 0.3 ? 1 : 0;
+        }
         return;
       }
       if (R.type === 'kickoff') {
@@ -946,6 +952,13 @@
 
     function aiControl(p, dt) {
       const t = p.team;
+      if (M.so) {
+        const kt = M.teams[M.so.turn];
+        if (p === kt.opp.players[0]) keeperControl(p, dt);
+        else if (ball.owner === p) cpuOwner(p, dt);
+        else { p.dvx = p.dvy = 0; }
+        return;
+      }
       if (p.role === 'GK') { keeperControl(p, dt); return; }
       if (ball.owner === p) { cpuOwner(p, dt); return; }
       if (M.state === 'restart') {
@@ -1371,6 +1384,7 @@
           break;
         }
         case 'play': {
+          if (M.so) { soPlay(dt); break; }
           M.clock += dt;
           if (ball.owner) M.stats.poss[ball.owner.team.i] += dt;
           simulate(dt, { control: true, possession: true });
@@ -1405,8 +1419,16 @@
           if (R.i >= n - 1 + 40) afterGoal();
           break;
         }
+        case 'soresult':
+          simulate(dt, { control: true, possession: false });
+          if (M.stateT > 1.8) {
+            if (M.so.done) { G.audio.whistle('end'); M.state = 'fulltime'; M.stateT = 0; }
+            else soSetup();
+          }
+          break;
         case 'halftime':
         case 'fulltime':
+        case 'prepens':
           for (const p of M.players) { p.dvx = p.dvy = 0; }
           for (const p of M.players) movePlayer(p, dt);
           ballPhysics(dt);
@@ -1431,12 +1453,87 @@
       if (M.half === 1) {
         G.audio.whistle('long');
         M.state = 'halftime'; M.stateT = 0;
+      } else if (M.opts.needWinner && M.teams[0].score === M.teams[1].score) {
+        G.audio.whistle('end');
+        M.state = 'prepens'; M.stateT = 0;
+        M.say('PENALTIES!', 3, '#ffd23a', true);
       } else {
         G.audio.whistle('end');
         M.state = 'fulltime'; M.stateT = 0;
       }
       for (const p of M.players) p.charging = false;
     }
+
+    // ---------------- penalty shootout ----------------
+    M.so = null;
+    M.startShootout = function () {
+      M.so = { kicks: [[], []], turn: M.firstKick, order: [0, 0], done: false, winner: -1 };
+      M.msg = null;
+      soSetup();
+    };
+    function soSetup() {
+      const so = M.so, t = M.teams[so.turn], o = t.opp;
+      t.side = 0; o.side = 1; // always shoot at the right-hand goal
+      const takers = t.players.filter((p) => p.role !== 'GK').sort((a, b) => b.skill - a.skill);
+      const taker = takers[so.order[t.i] % takers.length];
+      so.order[t.i]++;
+      const k = o.players[0];
+      const idle = [0, 0];
+      for (const p of M.players) {
+        p.state = 'run'; p.vx = p.vy = p.dvx = p.dvy = 0; p.charging = false; p.kickCd = 0; p.saveCd = 0; p.reactT = 0;
+        if (p === taker || p === k) continue;
+        const n = idle[p.team.i]++;
+        p.x = PW / 2 + (p.team.i ? 7 : -7); p.y = CY - 92 + n * 17 + (p.team.i ? 8 : 0); p.dir = 0;
+      }
+      const sx = PW - SPOT;
+      ball.x = sx; ball.y = CY; ball.z = 0; ball.vx = ball.vy = ball.vz = 0; ball.after = null;
+      taker.x = sx - 4; taker.y = CY; taker.dir = 0;
+      k.x = PW - 2; k.y = CY; k.dir = Math.PI;
+      ball.owner = taker; ball.last = taker;
+      M.pass = null;
+      M.restart = { type: 'penalty', team: t, taker, t: 0, phase: 'ready', readyT: 0, x: sx, y: CY };
+      M.penalty = { t: 0, guess: G.pick([-1, -1, 0, 1, 1]), kicked: false };
+      M.state = 'restart'; M.stateT = 0;
+      M.soKickT = 0;
+      for (const tt of M.teams) if (tt.human >= 0) setControlled(tt, tt === t ? taker : tt.players[9]);
+    }
+    function soPlay(dt) {
+      M.soKickT += dt;
+      simulate(dt, { control: true, possession: true });
+      const so = M.so, t = M.teams[so.turn], k = t.opp.players[0];
+      if (ball.x > PW + 1.5 && Math.abs(ball.y - CY) < GOAL_HW && ball.z < BAR) return soResult(true, false);
+      if (ball.x > PW + 1.5 || ball.y < 0 || ball.y > PH) return soResult(false, ball.last === k);
+      if (ball.owner === k) return soResult(false, true);
+      if (M.soKickT > 2.6) return soResult(false, ball.last === k);
+    }
+    function soResult(scored, saved) {
+      const so = M.so, t = M.teams[so.turn];
+      so.kicks[t.i].push(scored);
+      if (scored) { G.audio.cheer(1); M.say('SCORED!', 1.7, '#40ff70'); if (t.human >= 0) G.vibrate([30, 40, 60]); }
+      else { G.audio.ooh(); M.say(saved ? 'SAVED!' : 'MISSED!', 1.7, '#ff6a50'); }
+      const a = so.kicks[0], b = so.kicks[1];
+      const ga = a.filter(Boolean).length, gb = b.filter(Boolean).length;
+      if (a.length <= 5 && b.length <= 5) {
+        if (ga + (5 - a.length) < gb || gb + (5 - b.length) < ga) so.done = true;
+      } else if (a.length === b.length && ga !== gb) so.done = true;
+      if (!so.done && a.length === 5 && b.length === 5 && ga !== gb) so.done = true;
+      if (so.done) so.winner = ga > gb ? 0 : 1;
+      so.turn = 1 - so.turn;
+      M.state = 'soresult'; M.stateT = 0;
+      M.restart = null; M.penalty = null;
+      if (ball.owner && ball.owner.state === 'hold') ball.owner.holdT = 99;
+    }
+    M.pens = function () {
+      if (!M.so) return null;
+      return [M.so.kicks[0].filter(Boolean).length, M.so.kicks[1].filter(Boolean).length];
+    };
+    /** index of the winning team, -1 for a draw */
+    M.winner = function () {
+      const a = M.teams[0].score, b = M.teams[1].score;
+      if (a !== b) return a > b ? 0 : 1;
+      if (M.so && M.so.done) return M.so.winner;
+      return -1;
+    };
 
     M.startSecondHalf = function () {
       M.half = 2; M.clock = 0;

@@ -121,6 +121,9 @@
   };
   G.WEATHER_ORDER = ['frost', 'light', 'heavy', 'blizzard'];
 
+  // AI used for CPU-v-CPU matches and for the human side's computer-controlled team-mates
+  G.AI_BASE = { name: 'BASE', speed: 0.95, think: 0.22, tackle: 0.85, shoot: 0.9, keeper: 0.9, slide: 0.6, dribble: 0.9, shotRate: 1.1 };
+
   G.DIFFICULTY = [
     { name: 'JUNIOR', speed: 0.7, think: 0.55, tackle: 0.25, shoot: 0.45, keeper: 0.5, slide: 0.0, dribble: 0.72, shotRate: 0.45 },
     { name: 'EASY', speed: 0.8, think: 0.42, tackle: 0.4, shoot: 0.65, keeper: 0.68, slide: 0.15, dribble: 0.8, shotRate: 0.6 },
