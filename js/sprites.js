@@ -131,6 +131,18 @@
       for (const s of [-1, 1]) { set(s, Y(12), skin); set(s * (s < 0 ? 2 : 1), Y(13), k.socks); set(s * 2, Y(14), BOOT); }
     }
 
+    // Father Christmas: hat, pom-pom and beard
+    if (look.santa && (kind === 'run' || kind === 'celebrate')) {
+      const RED = '#c8102e', WH = '#ffffff';
+      for (let dx = -1; dx <= 1; dx++) { set(dx, -13, WH); set(dx, -14, RED); }
+      set(0, -15, RED);
+      const tip = view === 'l' ? -1 : 1;
+      set(tip, -16, WH);
+      set(tip, -15, RED);
+      if (view === 'd') { for (let dx = -1; dx <= 1; dx++) set(dx, -11, WH); set(0, -10, WH); set(-1, -12, G.shade(look.skin, -0.45)); set(1, -12, G.shade(look.skin, -0.45)); }
+      else if (view === 'l' || view === 'r') { const d = view === 'r' ? 1 : -1; set(0, -11, WH); set(d, -11, WH); set(d, -10, WH); set(2 * d, -11, WH); }
+    }
+
     // render with outline
     const [cv, cx] = G.makeCanvas(SW, SH);
     const img = cx.createImageData(SW, SH);
@@ -156,7 +168,7 @@
     AX, AY,
     lookKey(look) {
       const k = look.kit;
-      return [k.shirt, k.shirt2, k.pattern, k.shorts, k.socks, look.skin, look.hair, look.keeper ? 1 : 0].join(',');
+      return [k.shirt, k.shirt2, k.pattern, k.shorts, k.socks, look.skin, look.hair, look.keeper ? 1 : 0, look.santa ? 'S' : ''].join(',');
     },
     get(look, kind, view, frame) {
       if (!look._key) look._key = this.lookKey(look);

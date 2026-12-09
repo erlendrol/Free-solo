@@ -76,11 +76,24 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
     Sekvenseren støtter nå `barSteps`. Offline-rendret: topp ~0.56, RMS ~-19 til -22 dBFS (ingen klipping).
   - Meny viser rekord (W/D/L) og antall cuper vunnet.
 
+- 2026-12-09 (natt, økt 4, «kjør på»):
+  - **Dommer** som følger spillet diagonalt, viser tegn ved frispark/mål — og i desember er han
+    **julenissen** (rød drakt, lue med dusk, hvitt skjegg). Med i replay.
+  - Cornerflagg som vaier, to snømenn på endetribunene med skjerf i lagfargene.
+  - Målinfo under «GOAL!» (nummer, navn, minutt / OWN GOAL).
+  - **Førstegangsveiledning** (første 3 kamper): touch-etiketter ved stikke/knapper/pause, tastaturpanel på PC.
+    Tilfeldige tips på før-kamp-skjermen.
+  - Reklameskiltene stopper ballen. Død ball i 2P → datastyrt lagkamerat henter den etter 2,5 s.
+  - Stresstester: `tools/monkey.js` (tilfeldig input i alle moduser, invarianter) og `tools/uimonkey.py`
+    (900 tilfeldige trykk/taster gjennom hele UI-et) → ingen feil.
+
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
 - `node tools/bot.js .` — enkel bot-spiller mot hvert nivå
 - `node tools/shoottest.js . [avstand] [frames-ladet] [nivå]` — skuddtreff-test
 - `node tools/pens.js . [antall]` — straffekonk-test
+- `node tools/monkey.js . [kamper] [halvtid-sek]` — tilfeldig-input stresstest
+- `python3 tools/uimonkey.py` / `tools/guide.py` — nettleser-tester (krever `python3 -m http.server 8091`)
 
 ## Spørsmål stilt / svar
 - Plattform: nettbrett/mobil først, PC nice to have. Frist: innen lille julaften.

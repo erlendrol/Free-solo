@@ -458,9 +458,22 @@
     return setting;
   }
 
+  const TIPS = [
+    'TIP: HOLD SHOOT LONGER FOR A HARDER SHOT',
+    'TIP: STEER RIGHT AFTER A KICK TO CURL IT',
+    'TIP: SHOOT AWAY FROM GOAL TO CROSS',
+    'TIP: HOLD SHOOT AS A PASS ARRIVES TO VOLLEY',
+    'TIP: AIM UP OR DOWN WHEN YOU SHOOT',
+    'TIP: SLIDE FROM THE FRONT, NOT FROM BEHIND',
+    'TIP: KEEPERS HATE LOW SHOTS TO THE CORNERS',
+    'TIP: THE LINES DISAPPEAR UNDER HEAVY SNOW',
+    'TIP: JUNIOR LEVEL IS PERFECT FOR SMALL HANDS',
+  ];
+
   S.prematch = {
     enter(p) {
       this.t = 0;
+      this.tip = G.pick(TIPS);
       this.p = p;
       this.weather = p.mode === 'cup' ? p.weather : weatherFor(G.settings.weather);
       this.att = 18000 + Math.floor(Math.random() * 24000);
@@ -509,7 +522,7 @@
       F().draw(c, 'V', W / 2, midY + 12, '#ffd23a', { align: 'center', scale: 3, shadow: '#000' });
       // squads (if room)
       const ly = midY + 52;
-      const lines = Math.min(11, Math.floor((H - ly - 40) / 8));
+      const lines = Math.min(11, Math.floor((H - ly - 52) / 8));
       if (lines >= 6) {
         for (let i = 0; i < lines; i++) {
           const idx = [0, 1, 4, 2, 3, 5, 6, 7, 8, 9, 10][i];
@@ -518,7 +531,8 @@
           F().draw(c, `${num} ${this.awayNames[idx]}`, W * 0.75, ly + i * 8, '#9fb0e0', { align: 'center' });
         }
       }
-      const iy = H - G.safe.b - 36;
+      const iy = H - G.safe.b - 46;
+      F().draw(c, this.tip, W / 2, H - G.safe.b - 12, '#8fe08f', { align: 'center', shadow: '#000' });
       F().draw(c, `WEATHER: ${G.WEATHER[this.weather].name}`, W / 2, iy, '#ffffff', { align: 'center', shadow: '#000' });
       F().draw(c, `ATTENDANCE: ${this.att.toLocaleString('en-GB')}`, W / 2, iy + 9, '#c8d4ff', { align: 'center', shadow: '#000' });
       if (blink(0.5)) F().draw(c, I().touchSeen ? 'TAP TO KICK OFF' : 'PRESS FIRE TO KICK OFF', W / 2, iy + 21, '#ffd23a', { align: 'center', shadow: '#000' });

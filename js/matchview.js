@@ -436,6 +436,15 @@
           G.font.draw(c, m.text, W / 2, H * 0.27, m.color, { align: 'center' });
         }
       }
+      if (M.state === 'goal' && M.goals.length && M.stateT > 0.4) {
+        const g = M.goals[M.goals.length - 1];
+        const sc = M.scorer;
+        const txt = g.own ? `OWN GOAL - ${g.name} ${g.min}'` : `${sc ? sc.num + ' ' : ''}${g.name} ${g.min}'`;
+        const w = G.font.width(txt, 2) + 12;
+        c.fillStyle = 'rgba(0,0,0,0.55)';
+        c.fillRect(Math.round(W / 2 - w / 2), Math.round(H * 0.3 + 34), w, 18);
+        G.font.draw(c, txt, W / 2, Math.round(H * 0.3 + 36), '#ffffff', { align: 'center', scale: 2, shadow: '#000' });
+      }
       if (M.card) {
         const txt = 'BOOKED: ' + M.card.name;
         const w = G.font.width(txt) + 16;
@@ -498,6 +507,37 @@
         c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.68) - 2, w, 11);
         G.font.draw(c, txt, G.W / 2, G.H * 0.68, '#ffe14a', { align: 'center' });
       }
+    }
+
+    // ---------- corner flags & snowmen ----------
+    function drawCornerFlags(c, ox, oy, t) {
+      for (const [fx, fy] of [[0, 0], [PW, 0], [0, PH], [PW, PH]]) {
+        const x = Math.round(fx + ox), y = Math.round(fy + oy);
+        if (x < -12 || x > G.W + 12 || y < -2 || y > G.H + 14) continue;
+        c.fillStyle = '#1a1c2c'; c.fillRect(x - 1, y - 11, 3, 12);
+        c.fillStyle = '#f4f4f4'; c.fillRect(x, y - 10, 1, 11);
+        const wave = Math.floor(t * 5 + fx * 0.01) % 2;
+        c.fillStyle = '#1a1c2c'; c.fillRect(x + 1, y - 11, 5, 5);
+        c.fillStyle = '#ffd23a'; c.fillRect(x + 1, y - 10, 4 - wave, 3);
+        c.fillStyle = '#d4202a'; c.fillRect(x + 1, y - 10, 2, 1); c.fillRect(x + 3 - wave, y - 9, 2, 1);
+      }
+    }
+    const scarfOf = (k) => (G.colorDist(k.shirt, '#ffffff') > 90 ? k.shirt : G.colorDist(k.shirt2, '#ffffff') > 90 ? k.shirt2 : k.shorts !== k.shirt && G.colorDist(k.shorts, '#ffffff') > 90 ? k.shorts : '#d4202a');
+    const SNOWMEN = [[-28, PH * 0.16, scarfOf(M.teams[0].kit)], [PW + 28, PH * 0.84, scarfOf(M.teams[1].kit)]];
+    function drawSnowman(c, x, y, scarf) {
+      x = Math.round(x); y = Math.round(y);
+      if (x < -12 || x > G.W + 12 || y < -2 || y > G.H + 22) return;
+      const R = (dx, dy, w, h, col) => { c.fillStyle = col; c.fillRect(x + dx, y + dy, w, h); };
+      R(-5, -6, 11, 7, '#1a1c2c'); R(-4, -13, 9, 8, '#1a1c2c'); R(-3, -18, 7, 6, '#1a1c2c');
+      R(-4, -5, 9, 5, '#f4f8ff'); R(-3, -6, 7, 1, '#f4f8ff');
+      R(-3, -12, 7, 7, '#f4f8ff');
+      R(-2, -17, 5, 5, '#f4f8ff');
+      R(-1, -15, 1, 1, '#111'); R(1, -15, 1, 1, '#111'); R(0, -14, 2, 1, '#f07d1a');
+      R(-3, -12, 7, 2, scarf); R(2, -10, 2, 3, scarf);
+      R(0, -9, 1, 1, '#111'); R(0, -7, 1, 1, '#111');
+      R(-3, -19, 7, 1, '#111'); R(-2, -22, 5, 3, '#111');
+      R(-6, -11, 2, 1, '#6a4020'); R(-7, -12, 1, 1, '#6a4020'); R(5, -11, 2, 1, '#6a4020'); R(7, -12, 1, 1, '#6a4020');
+      c.fillStyle = 'rgba(10,20,50,0.25)'; c.fillRect(x - 4, y, 10, 1);
     }
 
     // ---------- dusk, floodlights and camera flashes ----------
@@ -563,6 +603,45 @@
       }
     }
 
+    // ---------- first-time controls guide ----------
+    V.guide = !M.demo && M.teams[0].human === 0 && G.store.get('guideSeen', 0) < 3;
+    if (V.guide) G.store.set('guideSeen', G.store.get('guideSeen', 0) + 1);
+    V.guideT = 0;
+    function drawGuide(c, dt) {
+      if (!V.guide) return;
+      V.guideT += dt;
+      const kicked = M.state === 'play' && M.teams[0].controlled && M.t > 2;
+      if (V.guideT > 9 || (kicked && V.guideT > 4)) { V.guideFade = (V.guideFade || 0) + dt * 2; if (V.guideFade >= 1) { V.guide = false; return; } }
+      const a = 1 - (V.guideFade || 0);
+      const W = G.W, H = G.H;
+      c.globalAlpha = a;
+      const label = (txt, x, y, col = '#ffffff') => {
+        const w = G.font.width(txt) + 8;
+        c.fillStyle = 'rgba(0,0,30,0.75)';
+        c.fillRect(Math.round(x - w / 2), Math.round(y - 2), w, 11);
+        G.font.draw(c, txt, x, y, col, { align: 'center' });
+      };
+      if (G.input.touchSeen) {
+        const bt = V.buttons();
+        const sx = G.safe.l + 42, sy = H - G.safe.b - 40;
+        label('DRAG HERE TO RUN', Math.max(52, sx + 10), sy - 34, '#ffd23a');
+        c.fillStyle = '#ffd23a';
+        for (let i = 0; i < 3; i++) c.fillRect(sx - 1, sy - 26 + i * 4, 2, 2);
+        const wA = G.font.width('PASS / SWAP') + 8, wB = G.font.width('SHOOT: HOLD = HARDER') + 8;
+        label('PASS / SWAP', bt.A.x - bt.A.r - 6 - wA / 2, bt.A.y - 4, '#8fc8ff');
+        label('SHOOT: HOLD = HARDER', Math.min(bt.B.x, W - G.safe.r - wB / 2 - 2), bt.B.y - bt.B.r - 13, '#ff9a8a');
+        label('PAUSE', W - G.safe.r - 28, G.safe.t + 18);
+      } else {
+        const lines = ['ARROWS / WASD: RUN', 'X: PASS  (NO BALL: SWAP)', 'C: SHOOT - HOLD FOR POWER', 'C WITHOUT BALL: SLIDE TACKLE', 'STEER AFTER THE KICK = CURL', 'P / ESC: PAUSE'];
+        const w = 170, h = lines.length * 10 + 10;
+        const x = Math.round(W / 2 - w / 2), y = Math.round(H * 0.55);
+        c.fillStyle = 'rgba(0,0,30,0.78)';
+        c.fillRect(x, y, w, h);
+        lines.forEach((l, i) => G.font.draw(c, l, W / 2, y + 6 + i * 10, i === 0 ? '#ffd23a' : '#ffffff', { align: 'center' }));
+      }
+      c.globalAlpha = 1;
+    }
+
     // ---------- main render ----------
     V.render = function (c) {
       const now = performance.now() / 1000;
@@ -590,9 +669,11 @@
       c.drawImage(linesCv, ox - LM, oy - LM);
       c.globalAlpha = 1;
 
-      // goals (behind players)
+      // goals (behind players), corner flags and snowmen
       drawGoal(c, 0, ox, oy);
       drawGoal(c, PW, ox, oy);
+      drawCornerFlags(c, ox, oy, now);
+      for (const sm of SNOWMEN) drawSnowman(c, sm[0] + ox, sm[1] + oy, sm[2]);
 
       // shadows (four faint ones under floodlights)
       const lit = M.lightsOn && M.lightsOn();
@@ -611,8 +692,12 @@
       c.fillStyle = 'rgba(10,20,50,0.35)';
       c.fillRect(bsx - 1, bsy, 3, 1);
 
+      // the referee's shadow
+      if (M.ref) { c.fillStyle = 'rgba(10,20,50,0.25)'; c.fillRect(Math.round(M.ref.x + ox) - 2, Math.round(M.ref.y + oy) - 1, 6, 2); }
+
       // sprites, y-sorted
       const list = M.players.slice();
+      if (M.ref) list.push(M.ref);
       list.sort((a, b2) => a.y - b2.y);
       let ballDrawn = false;
       const ballY = b.y + (b.owner && b.owner.state === 'hold' ? 1 : 0);
@@ -675,6 +760,7 @@
       drawOwnerName(c);
       drawRestartHint(c);
       if (G.input.touchSeen && !M.demo && M.state !== 'halftime' && M.state !== 'fulltime') drawTouch(c);
+      drawGuide(c, dt);
     };
 
     V.snapCamera();

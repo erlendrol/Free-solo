@@ -72,6 +72,17 @@
     M.teams[1].opp = M.teams[0];
     M.players = M.teams[0].players.concat(M.teams[1].players);
     M.ball = { x: PW / 2, y: CY, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, after: null };
+    // the referee (in December he dresses for the occasion)
+    M.santa = o.santa != null ? o.santa : new Date().getMonth() === 11;
+    M.ref = {
+      x: PW / 2 - 30, y: CY - 50, vx: 0, vy: 0, dvx: 0, dvy: 0, dir: 0, animT: 0, moving: false, state: 'run', signal: 0, name: 'REF',
+      look: {
+        kit: M.santa
+          ? { shirt: '#c8102e', shirt2: '#ffffff', pattern: 'trim', shorts: '#c8102e', socks: '#151515' }
+          : { shirt: '#151515', shirt2: '#e8e8e8', pattern: 'trim', shorts: '#151515', socks: '#151515' },
+        skin: G.SKINS[1], hair: G.HAIRS[6], keeper: false, santa: M.santa,
+      },
+    };
     M.firstKick = Math.random() < 0.5 ? 0 : 1;
     M.pred = [];
 
@@ -637,6 +648,7 @@
 
     function foul(p, q) {
       const t = q.team;
+      M.refSignal(1.1);
       M.stats.fouls[p.team.i]++;
       G.audio.whistle('double');
       const pen = inBox(p.team, q.x, q.y) && Math.abs(q.y - CY) < BOX_HW;
@@ -925,6 +937,10 @@
         if (!ball.owner && c && list[0].p !== c) {
           const ct = intercept(c).t;
           if (list[0].it < ct * 0.55 && list[0].it < 0.9) t.chaser = list[0].p;
+        }
+        if (!ball.owner && !t.chaser && M.deadT > 2.5) {
+          const help = list.find((x) => x.p !== c);
+          if (help) t.chaser = help.p;
         } else if (ball.owner && ball.owner.team === opp) {
           // goal-side cover: meet the carrier on his way to our goal
           const gx = ownX(t);
@@ -1124,6 +1140,15 @@
       }
       b.x += b.vx * dt; b.y += b.vy * dt;
       goalFrame(prevX);
+      // advertising boards and terraces stop the ball
+      if (b.z < 9) {
+        if (b.y < -22) { b.y = -22; b.vy = Math.abs(b.vy) * 0.3; }
+        if (b.y > PH + 22) { b.y = PH + 22; b.vy = -Math.abs(b.vy) * 0.3; }
+      }
+      if (b.y < -60) { b.y = -60; b.vy = Math.abs(b.vy) * 0.2; }
+      if (b.y > PH + 60) { b.y = PH + 60; b.vy = -Math.abs(b.vy) * 0.2; }
+      if (b.x < -40) { b.x = -40; b.vx = Math.abs(b.vx) * 0.3; }
+      if (b.x > PW + 40) { b.x = PW + 40; b.vx = -Math.abs(b.vx) * 0.3; }
     }
 
     function header(p) {
@@ -1282,6 +1307,7 @@
       ball.owner = null; ball.after = null;
       for (const p of M.players) { p.charging = false; if (p.state === 'hold') p.state = 'run'; }
       G.audio.cheer(1.4);
+      M.refSignal(1.0);
       if (M.teams.some((x) => x.human >= 0)) G.vibrate(t.human >= 0 ? [40, 60, 40, 60, 140] : [120]);
       M.say('GOAL!', 3, '#ffd23a', true);
       if (M.scorer) M.scorer.state = 'celebrate';
@@ -1291,8 +1317,10 @@
     const PSTRIDE = 7;
     function record() {
       const P = M.players;
-      const f = new Float32Array(3 + P.length * PSTRIDE);
+      const f = new Float32Array(3 + P.length * PSTRIDE + 5);
       f[0] = ball.x; f[1] = ball.y; f[2] = ball.z;
+      const ro = 3 + P.length * PSTRIDE, r = M.ref;
+      f[ro] = r.x; f[ro + 1] = r.y; f[ro + 2] = r.dir; f[ro + 3] = r.animT; f[ro + 4] = r.moving ? 1 : 0;
       for (let i = 0; i < P.length; i++) {
         const p = P[i], o = 3 + i * PSTRIDE;
         f[o] = p.x; f[o + 1] = p.y; f[o + 2] = p.dir; f[o + 3] = p.animT;
@@ -1305,6 +1333,8 @@
     function applyFrame(f) {
       const P = M.players;
       ball.x = f[0]; ball.y = f[1]; ball.z = f[2];
+      const ro = 3 + P.length * PSTRIDE, r = M.ref;
+      r.x = f[ro]; r.y = f[ro + 1]; r.dir = f[ro + 2]; r.animT = f[ro + 3]; r.moving = f[ro + 4] > 0; r.state = 'run';
       for (let i = 0; i < P.length; i++) {
         const p = P[i], o = 3 + i * PSTRIDE;
         p.x = f[o]; p.y = f[o + 1]; p.dir = f[o + 2]; p.animT = f[o + 3];
@@ -1312,6 +1342,35 @@
         if (p.state === 'dive') p.diveUp = f[o + 6] > 0; else p.lieH = f[o + 6];
       }
     }
+
+    // ---------------- referee ----------------
+    function updateRef(dt) {
+      const r = M.ref;
+      let tx, ty;
+      if (M.state === 'goal' || (M.state === 'restart' && M.restart && M.restart.type === 'kickoff')) { tx = PW / 2 + 24; ty = CY - 44; }
+      else if (M.so) { tx = PW - SPOT + 10; ty = CY - BOX_HW + 20; }
+      else {
+        const ax = PW / 2 - ball.x, ay = CY - ball.y, ad = hyp(ax, ay) || 1;
+        tx = ball.x + (ax / ad) * 34 + 14; ty = ball.y + (ay / ad) * 26 - 18;
+      }
+      tx = clamp(tx, 8, PW - 8); ty = clamp(ty, 6, PH - 6);
+      // never stand on the ball
+      const bd = hyp(r.x - ball.x, r.y - ball.y);
+      if (bd < 12 && bd > 0.1) { tx = r.x + ((r.x - ball.x) / bd) * 20; ty = r.y + ((r.y - ball.y) / bd) * 20; }
+      const dx = tx - r.x, dy = ty - r.y, d = hyp(dx, dy);
+      const sp = d > 60 ? 58 : d > 14 ? 40 : 0;
+      r.dvx = d > 1 ? (dx / d) * sp : 0; r.dvy = d > 1 ? (dy / d) * sp : 0;
+      const k = Math.min(1, 5 * dt);
+      r.vx += (r.dvx - r.vx) * k; r.vy += (r.dvy - r.vy) * k;
+      r.x += r.vx * dt; r.y += r.vy * dt;
+      const v = hyp(r.vx, r.vy);
+      r.moving = v > 6;
+      if (v > 8) { r.animT += dt * v * 0.11; r.dir = Math.atan2(r.vy, r.vx); }
+      else r.dir += angDiff(r.dir, Math.atan2(ball.y - r.y, ball.x - r.x)) * Math.min(1, dt * 3);
+      r.signal -= dt;
+      r.state = r.signal > 0 ? 'celebrate' : 'run';
+    }
+    M.refSignal = (t = 1) => { M.ref.signal = t; };
 
     // ---------------- main update ----------------
     function simulate(dt, opts) {
@@ -1339,6 +1398,8 @@
       ballPhysics(dt);
       if (opts.possession) possession();
       separate();
+      updateRef(dt);
+      M.deadT = !ball.owner && hyp(ball.vx, ball.vy) < 5 && M.state === 'play' ? (M.deadT || 0) + dt : 0;
       if (M.pass) { M.pass.t += dt; if (M.pass.t > 3) M.pass = null; }
     }
 

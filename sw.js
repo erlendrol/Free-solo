@@ -1,5 +1,5 @@
 /* Service worker: network-first with offline fallback */
-const CACHE = 'bd91-v5';
+const CACHE = 'bd91-v6';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/core.js', './js/input.js', './js/font.js', './js/audio.js', './js/music.js', './js/data.js',
