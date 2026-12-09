@@ -647,10 +647,10 @@
       const head = this.won ? 'YOU WIN!' : this.drew ? 'A DRAW' : M.teams.some((x) => x.human === 0) ? 'YOU LOSE' : 'FULL TIME';
       F().draw(c, head, W / 2, 6, LOGO_GRAD, { scale: 3, align: 'center', shadow: '#000', wave: this.won ? (i) => Math.round(Math.sin(t * 6 + i) * 2) : null });
       const t0 = M.teams[0], t1 = M.teams[1];
-      c.drawImage(G.sprites.shirtIcon(t0.kit, 2), W / 2 - 100, 34);
-      c.drawImage(G.sprites.shirtIcon(t1.kit, 2), W / 2 + 82, 34);
-      F().draw(c, t0.def.id, W / 2 - 50, 36, '#ffffff', { align: 'center', scale: 2 });
-      F().draw(c, t1.def.id, W / 2 + 50, 36, '#ffffff', { align: 'center', scale: 2 });
+      c.drawImage(G.sprites.shirtIcon(t0.kit, 2), W / 2 - 112, 33);
+      c.drawImage(G.sprites.shirtIcon(t1.kit, 2), W / 2 + 94, 33);
+      F().draw(c, t0.def.id, W / 2 - 62, 36, '#ffffff', { align: 'center', scale: 2 });
+      F().draw(c, t1.def.id, W / 2 + 62, 36, '#ffffff', { align: 'center', scale: 2 });
       F().draw(c, `${t0.score} - ${t1.score}`, W / 2, 36, '#ffd23a', { align: 'center', scale: 2 });
       const tot = M.stats.poss[0] + M.stats.poss[1] || 1;
       const p0 = Math.round((M.stats.poss[0] / tot) * 100);

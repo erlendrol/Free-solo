@@ -44,7 +44,27 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 - Gamepad: standard (A=pass, B/X=skudd).
 
 ## Status / logg
-- 2026-12-09: Økt 1 — grunnmur, kampmotor, cracktro, menyer.
+- 2026-12-09: Økt 1 — alt grunnleggende på plass og spillbart:
+  - Boot («INSERT DISK» + decrunch), cracktro (logo-wobble, copper bars, sinusscroller, Jingle Bells chiptune),
+    meny, options (lengde/nivå/vær/replays/lyd/musikk/fullskjerm), how-to, lagvalg (22 lag), før-kamp, resultat.
+  - Kampmotor: 11v11 4-4-2, ballfysikk m/ snøfriksjon, aftertouch, volley, headere, takling (stående + gli),
+    frispark/straffe/gult kort (flavour), innkast/corner/utspark, keeper (dykk, redning, retur, tilbakepasning-plukk),
+    pause/halvtid/fulltid, replay med slow-mo, statistikk.
+  - Visuelt: snølag som slites ned der spillerne løper og fylles opp igjen av snøfall, blå linjer, mål med nett,
+    publikum som hopper ved scoring, reklameskilt med påskeegg, radar, touch-kontroller.
+  - Balansering med headless-verktøy i `tools/` (se under). Fikset bug der baller like innenfor mållinja ble utspark.
+  - Nivåer etter bot-test (enkel bot rett på mål, 5 kamper à 5 min):
+    JUNIOR 65-0, EASY 14-5, NORMAL 3-16, HARD 3-47 (ekte menneske er bedre enn boten).
+
+## Verktøy (headless, node)
+- `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
+- `node tools/bot.js .` — enkel bot-spiller mot hvert nivå
+- `node tools/shoottest.js . [avstand] [frames-ladet] [nivå]` — skuddtreff-test
+
+## Spørsmål stilt / svar
+- Plattform: nettbrett/mobil først, PC nice to have. Frist: innen lille julaften.
+- Hosting: valgt Netlify.
+- Spurt: iPad/iPhone eller Android? (påvirker fullskjerm/PWA)
 
 ## Ideer videre
 - BOXING DAY CUP (8 lag, utslag, snøen tetner per runde, straffekonk ved uavgjort)

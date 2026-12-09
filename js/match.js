@@ -144,7 +144,7 @@
       const t = p.team;
       const gx = attackX(t);
       const d0 = hyp(gx - p.x, CY - p.y);
-      const spread = (1 - acc) * 22 + d0 / 45;
+      const spread = (1 - acc) * 20 + d0 / 55;
       const ty = CY + aimY * (GOAL_HW - 5) + rand(-1, 1) * spread;
       const dx = gx - p.x, dy = ty - p.y, d = Math.max(1, hyp(dx, dy));
       const speed = 195 + power * 150;
@@ -155,7 +155,7 @@
       kick(p, (dx / d) * speed, (dy / d) * speed, vz, 0.6 + power * 0.4, human);
       M.pass = null;
       M.stats.shots[t.i]++;
-      M.lastShot = { team: t, t: M.t, ty, h };
+      M.lastShot = { team: t, t: M.t, ty, h, d: d0 };
       if (Math.abs(ty - CY) < GOAL_HW && h < BAR) M.stats.onTarget[t.i]++;
     }
 
@@ -491,7 +491,8 @@
         return;
       }
       if (dG < 300 && Math.abs(angDiff(dir, toGoal)) < 1.15) {
-        let aimY = Math.abs(pad.y) > 0.25 ? clamp(pad.y * 1.1, -1, 1) : rand(-0.4, 0.4);
+        // no up/down given: aim for the far post area
+        let aimY = Math.abs(pad.y) > 0.25 ? clamp(pad.y * 1.1, -1, 1) : -Math.sign(p.y - CY || 1) * rand(0.15, 0.65);
         const accuracy = M.diff.name === 'JUNIOR' && t.human >= 0 ? 1 : 0.85;
         shoot(p, power, aimY, accuracy, true);
         return;
@@ -735,7 +736,9 @@
       const s = hyp(ball.vx, ball.vy);
       k.saveCd = 0.35;
       if (s < 95 && ball.z < 10) { keeperHold(k); return true; }
-      let p = clamp(1.18 - s / 360, 0.18, 0.95) * skill;
+      let p = clamp(1.18 - s / 360, 0.18, 0.95);
+      if (M.lastShot && M.t - M.lastShot.t < 2 && ball.last && ball.last.team !== t) p += clamp((M.lastShot.d - 110) / 260, 0, 0.42);
+      p = Math.min(0.97, p) * skill;
       if (ball.z > 12) p *= 0.85;
       if (M.penalty && M.penalty.kicked) p *= 0.75;
       const r = Math.random();
@@ -807,6 +810,7 @@
           let block = laneRisk(p, gx, CY);
           let prob = dG < 110 ? 0.9 : dG < 170 ? 0.5 : dG < 210 ? 0.22 : 0.1;
           if (ang > 1.0) prob *= 0.3;
+          prob *= f.shotRate || 1;
           if (block > 0.8) prob *= 0.5;
           if (Math.random() < prob) {
             const aimY = (Math.random() < 0.5 ? -1 : 1) * rand(0.35, 0.95);
@@ -851,7 +855,7 @@
       }
       if (p.y < 30) dy += 0.6; if (p.y > PH - 30) dy -= 0.6;
       d = hyp(dx, dy) || 1;
-      const sp = p.maxSpeed * 0.9;
+      const sp = p.maxSpeed * (f.dribble || 0.9);
       p.dvx = (dx / d) * sp; p.dvy = (dy / d) * sp;
     }
 
@@ -908,12 +912,29 @@
       list.sort((a, b) => a.it - b.it);
       if (!list.length) return;
       if (t.human >= 0) {
-        // a human team only gets AI help on loose balls when the human player is far away
+        // a human team gets AI help: loose balls far from the human, and pressing the opposition carrier
         const c = t.controlled;
         if (!ball.owner && c && list[0].p !== c) {
           const ct = intercept(c).t;
           if (list[0].it < ct * 0.55 && list[0].it < 0.9) t.chaser = list[0].p;
+        } else if (ball.owner && ball.owner.team === opp) {
+          // goal-side cover: meet the carrier on his way to our goal
+          const gx = ownX(t);
+          const dx = gx - ball.x, dy = CY - ball.y, dd = hyp(dx, dy) || 1;
+          const k = Math.min(30, dd * 0.3);
+          const px = ball.x + (dx / dd) * k, py = ball.y + (dy / dd) * k;
+          let best = null, bd = 1e9;
+          for (const p of t.players) {
+            if (p === c || p.role === 'GK' || p.state !== 'run') continue;
+            const d = hyp(p.x - px, p.y - py);
+            if (d < bd) { bd = d; best = p; }
+          }
+          const prev = t.prevChaser;
+          if (prev && prev !== c && prev.state === 'run' && hyp(prev.x - px, prev.y - py) < bd * 1.3 + 6) best = prev;
+          const cDist = c ? hyp(c.x - ball.x, c.y - ball.y) : 999;
+          if (best && (depth(t, ball.x) < 0.6 || cDist > 70)) { t.chaser = best; t.coverPt = { x: px, y: py }; }
         }
+        t.prevChaser = t.chaser;
         return;
       }
       t.chaser = list[0].p;
@@ -938,19 +959,27 @@
       }
       if (t.chaser === p) {
         let tx, ty;
+        if (ball.owner && t.human >= 0 && t.coverPt) {
+          const gx = ownX(t);
+          const goalSide = (p.x - ball.x) * (gx - ball.x) + (p.y - ball.y) * (CY - ball.y) > 0;
+          if (!goalSide || hyp(ball.x - p.x, ball.y - p.y) > 45) {
+            moveTo(p, t.coverPt.x, t.coverPt.y, p.maxSpeed * 0.95, 6);
+            return;
+          }
+        }
         if (ball.owner) {
           const o = ball.owner;
           tx = ball.x + o.vx * 0.15; ty = ball.y + o.vy * 0.15;
           const d = hyp(ball.x - p.x, ball.y - p.y);
           const f = cpuFactor(t);
-          if (d < 15 && d > 5 && Math.random() < f.slide * 0.35 * dt && p.kickCd <= 0) {
+          if (t.human < 0 && d < 15 && d > 5 && Math.random() < f.slide * 0.35 * dt && p.kickCd <= 0) {
             startSlide(p, Math.atan2(ball.y - p.y, ball.x - p.x));
             return;
           }
         } else {
           const ic = intercept(p); tx = ic.x; ty = ic.y;
         }
-        moveTo(p, tx, ty, p.maxSpeed, 3);
+        moveTo(p, tx, ty, p.maxSpeed * (t.human >= 0 ? 0.88 : 1), 3);
         return;
       }
       if (t.presser === p) {
@@ -1128,8 +1157,8 @@
         if (o.state !== 'run') { b.owner = null; return; }
         for (const q of o.team.opp.players) {
           if (q.state !== 'run' || q.kickCd > 0 || q.role === 'GK') continue;
-          const d = hyp(q.x - b.x, q.y - b.y);
-          if (d < 6) {
+          const d = Math.min(hyp(q.x - b.x, q.y - b.y), hyp(q.x - o.x, q.y - o.y) + 1.5);
+          if (d < 7) {
             const tq = q.team.human >= 0 && isHuman(q) ? 1.0 : cpuFactor(q.team).tackle;
             const dr = isHuman(o) ? 1.25 : 1.0;
             const prob = (0.055 * tq * q.skill) / (o.skill * dr);
@@ -1206,6 +1235,7 @@
       }
       // goal line
       if (b.x < 0 || b.x > PW) {
+        if (Math.abs(b.y - CY) < GOAL_HW && b.z < BAR + 3) return; // in the goal mouth: let it cross
         const defending = M.teams.find((t) => ownX(t) === (b.x < 0 ? 0 : PW));
         const attacking = defending.opp;
         if (M.lastShot && M.t - M.lastShot.t < 2 && Math.abs(b.y - CY) < GOAL_HW + 45) G.audio.ooh();

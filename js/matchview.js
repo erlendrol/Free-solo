@@ -145,7 +145,7 @@
       if (cover <= 0) return;
       const img = snowCtx.createImageData(SW, SH);
       const d = img.data;
-      const n1 = valueNoise(SW, SH, 46, rnd), n2 = valueNoise(SW, SH, 11, rnd);
+      const n1 = valueNoise(SW, SH, 30, rnd), n2 = valueNoise(SW, SH, 7, rnd);
       for (let y = 0; y < SH; y++) {
         for (let x = 0; x < SW; x++) {
           const n = 0.68 * n1(x, y) + 0.32 * n2(x, y);
@@ -241,24 +241,32 @@
       const out = gx === 0 ? -1 : 1;
       const x0 = Math.round(gx + ox), yT = Math.round(CY - GOAL_HW + oy), yB = Math.round(CY + GOAL_HW + oy);
       const back = x0 + out * GOAL_D;
-      const topOff = BAR;
-      // net (back panel + roof) mesh
-      c.fillStyle = 'rgba(235,240,250,0.18)';
+      const top = yT - BAR;
       const left = Math.min(x0, back), wdt = Math.abs(back - x0);
-      c.fillRect(left, yT - topOff, wdt + 1, yB - yT + topOff);
-      c.fillStyle = 'rgba(235,240,250,0.45)';
-      for (let y = yT - topOff; y <= yB; y += 3) c.fillRect(left, y, wdt + 1, 1);
-      for (let x = 0; x <= GOAL_D; x += 3) c.fillRect(x0 + out * x, yT - topOff, 1, yB - yT + topOff);
-      // frame
+      // shadow of the frame on the snow
+      c.fillStyle = 'rgba(20,30,60,0.18)';
+      c.fillRect(left, yT, wdt + 1, yB - yT + 2);
+      // net
+      c.fillStyle = 'rgba(25,35,70,0.10)';
+      c.fillRect(left, top, wdt + 1, yB - top);
+      c.fillStyle = 'rgba(40,50,90,0.42)';
+      for (let y = top; y <= yB; y += 3) c.fillRect(left, y, wdt + 1, 1);
+      for (let x = 0; x <= GOAL_D; x += 3) c.fillRect(x0 + out * x, top, 1, yB - top);
+      // frame with a dark outline so it reads on snow
+      const fx = Math.min(x0, x0 + out);
+      c.fillStyle = '#1a1c2c';
+      c.fillRect(fx - 1, top - 1, 4, yB - top + 3);
+      c.fillRect(back - 1, yT - Math.round(BAR * 0.7) - 1, 3, yB - yT + Math.round(BAR * 0.7) + 2);
+      c.fillRect(left, yT - 1, wdt + 1, 3);
+      c.fillRect(left, yB - 1, wdt + 1, 3);
       c.fillStyle = '#ffffff';
-      c.fillRect(back, yT - Math.round(topOff * 0.7), 1, yB - yT + Math.round(topOff * 0.7));
+      c.fillRect(back, yT - Math.round(BAR * 0.7), 1, yB - yT + Math.round(BAR * 0.7));
       c.fillRect(left, yT, wdt + 1, 1);
       c.fillRect(left, yB, wdt + 1, 1);
-      c.fillRect(Math.min(x0, x0 + out), yT - topOff, 2, yB - yT + topOff + 1);
-      // post shading at the base so posts read as uprights
-      c.fillStyle = '#c8ccd8';
-      c.fillRect(Math.min(x0, x0 + out), yT, 2, 1);
-      c.fillRect(Math.min(x0, x0 + out), yB, 2, 1);
+      c.fillRect(fx, top, 2, yB - top + 1);
+      c.fillStyle = '#b8bccc';
+      c.fillRect(fx, yT, 2, 1);
+      c.fillRect(fx, yB, 2, 1);
     }
 
     // ---------- sprites ----------
@@ -364,7 +372,7 @@
     };
 
     V.touchLayout = function (x, y) {
-      if (M.paused) return null;
+      if (M.paused || M.state === 'halftime' || M.state === 'fulltime' || M.state === 'replay') return null;
       const pr = V.pauseRect;
       if (pr && x >= pr.x && y <= pr.y + pr.h) return null;
       if (x < G.W * 0.45) return 'stick';
@@ -414,7 +422,7 @@
           const t = performance.now() / 1000;
           const cols = ['#ff4040', '#ffd23a', '#40ff70', '#40c8ff', '#ff70ff'];
           G.font.draw(c, m.text, W / 2, H * 0.3, (i) => cols[(i + Math.floor(t * 10)) % cols.length], {
-            scale: 4, align: 'center', shadow: '#000000', wave: (i) => Math.round(Math.sin(t * 8 + i * 0.8) * 3),
+            scale: 4, align: 'center', shadow: '#14143a', wave: (i) => Math.round(Math.sin(t * 8 + i * 0.8) * 3),
           });
         } else {
           const w = G.font.width(m.text) + 10;

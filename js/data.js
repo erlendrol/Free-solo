@@ -114,17 +114,17 @@
   ];
 
   G.WEATHER = {
-    frost: { name: 'FROST', fall: 0, cover: 0.28, refill: 0, drag: 1.0, wind: 0 },
-    light: { name: 'LIGHT SNOW', fall: 70, cover: 0.62, refill: 6, drag: 1.06, wind: 5 },
+    frost: { name: 'FROST', fall: 0, cover: 0.4, refill: 0, drag: 1.0, wind: 0 },
+    light: { name: 'LIGHT SNOW', fall: 70, cover: 0.74, refill: 6, drag: 1.06, wind: 5 },
     heavy: { name: 'HEAVY SNOW', fall: 170, cover: 0.97, refill: 22, drag: 1.14, wind: 10 },
     blizzard: { name: 'BLIZZARD', fall: 420, cover: 1, refill: 55, drag: 1.24, wind: 48 },
   };
   G.WEATHER_ORDER = ['frost', 'light', 'heavy', 'blizzard'];
 
   G.DIFFICULTY = [
-    { name: 'JUNIOR', speed: 0.7, think: 0.55, tackle: 0.25, shoot: 0.45, keeper: 0.5, slide: 0.0 },
-    { name: 'EASY', speed: 0.86, think: 0.36, tackle: 0.55, shoot: 0.7, keeper: 0.75, slide: 0.3 },
-    { name: 'NORMAL', speed: 0.96, think: 0.22, tackle: 0.9, shoot: 0.9, keeper: 0.92, slide: 0.7 },
-    { name: 'HARD', speed: 1.03, think: 0.14, tackle: 1.2, shoot: 1.0, keeper: 1.0, slide: 1.0 },
+    { name: 'JUNIOR', speed: 0.7, think: 0.55, tackle: 0.25, shoot: 0.45, keeper: 0.5, slide: 0.0, dribble: 0.72, shotRate: 0.45 },
+    { name: 'EASY', speed: 0.8, think: 0.42, tackle: 0.4, shoot: 0.65, keeper: 0.68, slide: 0.15, dribble: 0.8, shotRate: 0.6 },
+    { name: 'NORMAL', speed: 0.86, think: 0.32, tackle: 0.55, shoot: 0.78, keeper: 0.82, slide: 0.4, dribble: 0.84, shotRate: 0.75 },
+    { name: 'HARD', speed: 0.95, think: 0.2, tackle: 0.85, shoot: 0.92, keeper: 0.94, slide: 0.8, dribble: 0.9, shotRate: 0.95 },
   ];
 })();
