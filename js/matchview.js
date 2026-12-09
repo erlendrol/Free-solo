@@ -294,6 +294,7 @@
     }
 
     function drawBall(c, b, ox, oy) {
+      if (G.eggs && G.eggs.drawBall(c, b, ox, oy)) return; // hook: js/eggs.js may draw a jingle bell instead
       const bx = Math.round(b.x + ox), by = Math.round(b.y + oy), bz = Math.round(b.z);
       const cy = by - 1 - bz;
       if (bz > 16) {
