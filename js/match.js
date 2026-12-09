@@ -105,6 +105,7 @@
       p.charging = false;
       p.kickAnim = 0.18;
       G.audio.kick(power == null ? 0.5 : power);
+      if (human) G.vibrate(power > 0.6 ? 18 : 8);
       if (M.state === 'restart') { M.state = 'play'; M.restart = null; }
     }
 
@@ -600,6 +601,7 @@
       p.dir = dir; p.slideTouched = false; p.slideHit = [];
       p.charging = false;
       G.audio.tackle();
+      if (isHuman(p)) G.vibrate(15);
     }
 
     function updateSlide(p, dt) {
@@ -1266,6 +1268,7 @@
       ball.owner = null; ball.after = null;
       for (const p of M.players) { p.charging = false; if (p.state === 'hold') p.state = 'run'; }
       G.audio.cheer(1.4);
+      if (M.teams.some((x) => x.human >= 0)) G.vibrate(t.human >= 0 ? [40, 60, 40, 60, 140] : [120]);
       M.say('GOAL!', 3, '#ffd23a', true);
       if (M.scorer) M.scorer.state = 'celebrate';
     }

@@ -2,7 +2,7 @@
 /* Core: namespace, utilities, screen scaling, scene manager, main loop */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '0.2.0';
+  G.VERSION = '0.2.1';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -62,7 +62,7 @@
 
   // settings
   G.settings = Object.assign(
-    { halfLen: 150, difficulty: 1, weather: 'heavy', sfx: true, music: true, replays: true },
+    { halfLen: 150, difficulty: 1, weather: 'heavy', sfx: true, music: true, replays: true, vibrate: true },
     G.store.get('settings', {})
   );
   G.saveSettings = () => G.store.set('settings', G.settings);
@@ -122,6 +122,35 @@
       else lock();
     } catch (e) { /* ignore */ }
   };
+  // ---------- Android niceties: wake lock + haptics ----------
+  let wakeSentinel = null, wakeWanted = false;
+  G.wakeLock = {
+    async acquire() {
+      wakeWanted = true;
+      try {
+        if (navigator.wakeLock && !wakeSentinel) {
+          wakeSentinel = await navigator.wakeLock.request('screen');
+          wakeSentinel.addEventListener('release', () => { wakeSentinel = null; });
+        }
+      } catch (e) { wakeSentinel = null; }
+    },
+    release() {
+      wakeWanted = false;
+      try { if (wakeSentinel) wakeSentinel.release(); } catch (e) { /* ignore */ }
+      wakeSentinel = null;
+    },
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && wakeWanted) G.wakeLock.acquire();
+    });
+  }
+  G.canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  G.vibrate = function (pattern) {
+    if (!G.settings.vibrate || !G.canVibrate()) return;
+    try { navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+  };
+
   G.isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   G.exitFullscreen = function () {
     try {

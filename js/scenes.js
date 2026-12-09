@@ -289,6 +289,9 @@
         { label: 'SOUND FX', value: () => (s.sfx ? 'ON' : 'OFF'), left: () => G.audio.setSfx(!s.sfx), right: () => G.audio.setSfx(!s.sfx) },
         { label: 'MUSIC', value: () => (s.music ? 'ON' : 'OFF'), left: () => G.audio.setMusic(!s.music), right: () => G.audio.setMusic(!s.music) },
       ];
+      if (G.canVibrate()) {
+        its.push({ label: 'VIBRATION', value: () => (s.vibrate ? 'ON' : 'OFF'), right: () => { s.vibrate = !s.vibrate; G.saveSettings(); if (s.vibrate) G.vibrate(30); }, left: () => { s.vibrate = !s.vibrate; G.saveSettings(); } });
+      }
       if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
         its.push({ label: 'FULLSCREEN', value: () => (G.isFullscreen() ? 'ON' : 'OFF'), right: () => (G.isFullscreen() ? G.exitFullscreen() : G.goFullscreen()), left: () => (G.isFullscreen() ? G.exitFullscreen() : G.goFullscreen()) });
       }
@@ -522,6 +525,7 @@
       G.input.touchLayout = p.demo ? null : this.V.touchLayout;
       G.audio.fadeOutSong(1.2);
       G.audio.crowdStart();
+      G.wakeLock.acquire();
       this.whistled = false;
       this.paused = false;
       this.psel = 0;
@@ -530,6 +534,7 @@
       G.input.touchLayout = null;
       G.input.twoPlayer = false;
       G.audio.crowdStop();
+      G.wakeLock.release();
     },
     onPortrait() {
       if (!this.p.demo && this.M.state !== 'halftime' && this.M.state !== 'fulltime') this.paused = true;

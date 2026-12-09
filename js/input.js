@@ -225,6 +225,7 @@
   };
 
   I.held = (code) => !!keys[code];
+  I.injectBack = () => keyPressed.add('Escape');
   I.clearTouches = function () {
     for (const ptr of pointers.values()) ptr.role = ptr.role === 'stick' || ptr.role === 'A' || ptr.role === 'B' ? 'dead' : ptr.role;
   };

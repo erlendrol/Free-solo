@@ -64,7 +64,9 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 ## Spørsmål stilt / svar
 - Plattform: nettbrett/mobil først, PC nice to have. Frist: innen lille julaften.
 - Hosting: valgt Netlify.
-- Spurt: iPad/iPhone eller Android? (påvirker fullskjerm/PWA)
+- Enhet: **Android** (svar 9.12). Lagt til: wake lock under kamp, vibrasjon (av/på i options),
+  tilbakeknapp = pause/tilbake i spillet (avslutter kun fra tittelskjermen), fullskjerm + landskapslås.
+- Mulig bonus senere: TWA/APK via GitHub Actions (som Julelandsby) hvis Play-butikk blir aktuelt.
 
 ## Ideer videre
 - BOXING DAY CUP (8 lag, utslag, snøen tetner per runde, straffekonk ved uavgjort)
