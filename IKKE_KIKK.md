@@ -94,6 +94,24 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
   - **Man of the match** på resultatskjermen (mål, redninger, taklinger, skudd).
   - Full regresjon grønn: monkey, bot, straffer, cupflyt, UI-monkey, multitouch.
 
+- 2026-12-09 (natt, økt 6, «fortsett, deleger kvalitetssjekk og påskeegg»):
+  - **Uavhengig QA-agent** (lesetilgang) fant bl.a.: keeper sjanseløs mot skudd fra vinkel/dødlinja,
+    straffe-hintene ga dårligere resultat enn å gjøre ingenting (aftertouch + sikte + tvunget snu),
+    avspark/innkast/corner sendte ballen til motstanderen, volley-tipset ga glidetakling, musikk forsvant
+    ved rask exit, cup uten localStorage, baller gjennom stolpene i høy fart, m.m. **Alt rettet:**
+    - Keeper reagerer på predikert krysning (M.pred), dekker første stolpe på spiss vinkel, større stuperekkevidde,
+      ny redningsformel. Straffer: ingen reaksjonsstup — gjetningen avgjør (hintet stemmer nå).
+    - Aftertouch teller bare stikke-*endring* etter sparket; ingen aftertouch på straffe; skudd regnes fra ballen.
+    - Dødballer med nøytral stikke går til tryggeste medspiller; corner = innlegg (PASS til mann i boksen,
+      SHOOT = langt innlegg mot bakre stolpe). Volley prioriteres over takling.
+    - Sveipet stolpekollisjon (sirkel/segment). Musikk: `ensureSong` + trygg fade-timer.
+    - Store fallback i minnet, auto-pause ved app-bytte, større trykkflater i menyer (to kolonner i options),
+      lesbar ballholder-navn, hint/guide flyttet så de ikke overlapper, bekreft «QUIT», 2P-resultater,
+      maskable ikon, SW med 3 s nettverkstimeout, scroller-hilsener tidligere (vises før demo, idle 75 s).
+    - QA-scenariotestene ligger nå i `tools/qa/` (`node tools/qa/t_angle.js` osv.).
+  - **Påskeegg-agent** (egen worktree, branch `eggs`, merget): se seksjonen «Påskeegg».
+  - Kjent/akseptert: med *passiv* menneskespiller vinner CPU ofte første touch etter avspark/innkast.
+
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
 - `node tools/bot.js .` — enkel bot-spiller mot hvert nivå

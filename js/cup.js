@@ -105,7 +105,7 @@
       this.t = 0;
       this.c = G.cup.load();
       if (!this.c) { G.setScene('menu'); return; }
-      if (G.audio.currentSong !== G.music.wish || !G.audio.seq) G.audio.playSong(G.music.wish);
+      G.audio.ensureSong(G.music.wish);
     },
     update(dt) {
       this.t += dt;
@@ -205,6 +205,7 @@
       this.conf = [];
       G.audio.playSong(G.music.fanfare);
       this.musicT = 0;
+      this.music2 = false;
       G.vibrate([50, 50, 50, 50, 200]);
     },
     update(dt) {
@@ -227,7 +228,7 @@
       G.backdrop(c, t);
       for (let i = 0; i < 3; i++) G.copperBar(c, H * 0.55 + Math.sin(t * 1.4 + i) * 30 - 6, 12, [45, 0, 210][i], 0.5);
       // trophy (generic silver cup)
-      const cx = Math.round(W / 2), base = Math.round(H * 0.62);
+      const cx = Math.round(W / 2), base = Math.max(Math.round(H * 0.62), 124);
       const bob = Math.round(Math.sin(t * 2) * 2);
       const px = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(cx + x, base + y + bob, w, h); };
       const k = this.team.kit;

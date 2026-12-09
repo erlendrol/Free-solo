@@ -235,6 +235,7 @@
 
     // ---------- music ----------
     playSong(song) {
+      if (this.fadeTimer) { clearTimeout(this.fadeTimer); this.fadeTimer = null; }
       this.currentSong = song;
       if (!G.settings.music) return;
       if (!this.ctx) { this.pendingSong = song; return; }
@@ -245,6 +246,10 @@
       this.musicBus.gain.setValueAtTime(0.75, this.ctx.currentTime);
       this.seqTimer = setInterval(() => this._schedule(), 25);
       this._schedule();
+    },
+    /** make sure this song is playing (restarts it if it is fading out or stopped) */
+    ensureSong(song) {
+      if (this.currentSong !== song || !this.seq || this.fadeTimer) this.playSong(song);
     },
     stopSong(keepCurrent) {
       if (this.seqTimer) clearInterval(this.seqTimer);
@@ -260,8 +265,14 @@
     fadeOutSong(sec = 1) {
       if (!this.ctx || !this.seq) { this.currentSong = null; return; }
       const t = this.ctx.currentTime;
+      const fading = this.seq;
       this.musicBus.gain.setTargetAtTime(0, t, sec / 3);
-      setTimeout(() => { this.stopSong(); if (this.ctx) this.musicBus.gain.setValueAtTime(0.75, this.ctx.currentTime); }, sec * 1000);
+      if (this.fadeTimer) clearTimeout(this.fadeTimer);
+      this.fadeTimer = setTimeout(() => {
+        this.fadeTimer = null;
+        if (this.seq === fading) this.stopSong(); // something else may have started meanwhile
+        if (this.ctx) this.musicBus.gain.setValueAtTime(0.75, this.ctx.currentTime);
+      }, sec * 1000);
     },
     _schedule() {
       const st = this.seq;

@@ -336,7 +336,7 @@
     }
 
     function drawRadar(c) {
-      const rw = Math.min(64, Math.floor(G.W * 0.18)), rh = Math.round((rw * PH) / PW);
+      const rw = Math.min(64, Math.floor(G.W * 0.18), Math.floor((G.H * 0.17 * PW) / PH)), rh = Math.round((rw * PH) / PW);
       const x = Math.round(G.W / 2 - rw / 2), y = G.safe.t + 3;
       c.fillStyle = 'rgba(10,40,12,0.42)';
       c.fillRect(x - 1, y - 1, rw + 2, rh + 2);
@@ -383,7 +383,7 @@
     G.input.STICK_R = G.settings.touchSize === 'large' ? 28 : 24;
 
     V.touchLayout = function (x, y) {
-      if (M.paused || M.state === 'halftime' || M.state === 'fulltime' || M.state === 'replay') return null;
+      if (M.paused || M.state === 'halftime' || M.state === 'fulltime' || M.state === 'replay' || M.state === 'prepens') return null;
       const pr = V.pauseRect;
       if (pr && x >= pr.x && y <= pr.y + pr.h) return null;
       if (x < G.W * 0.45) return 'stick';
@@ -466,11 +466,12 @@
       let p = M.ball.owner;
       if (!p) return;
       const txt = p.num + ' ' + p.name;
-      const w = G.font.width(txt) + 8;
+      const w = G.font.width(txt) + 18;
       const x = Math.round(G.W / 2 - w / 2), y = G.H - G.safe.b - 13;
-      c.fillStyle = 'rgba(0,0,0,0.55)';
+      c.fillStyle = 'rgba(0,0,20,0.72)';
       c.fillRect(x, y, w, 10);
-      G.font.draw(c, txt, G.W / 2, y + 2, teamCol(p.team) === '#f4f4f4' ? '#ffffff' : G.shade(teamCol(p.team), 0.35), { align: 'center' });
+      c.drawImage(G.sprites.shirtIcon(p.team.kit), x + 1, y);
+      G.font.draw(c, txt, x + 13, y + 2, '#ffffff');
     }
 
     function drawShootout(c) {
@@ -498,8 +499,8 @@
         const txt = 'KEEPER: HOLD UP OR DOWN TO DIVE';
         const w = G.font.width(txt) + 8;
         c.fillStyle = 'rgba(0,0,0,0.55)';
-        c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.68) - 2, w, 11);
-        G.font.draw(c, txt, G.W / 2, G.H * 0.68, '#5ef0ff', { align: 'center' });
+        c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.56) - 2, w, 11);
+        G.font.draw(c, txt, G.W / 2, G.H * 0.56, '#5ef0ff', { align: 'center' });
         return;
       }
       if (t.human < 0 || t.controlled !== R.taker) return;
@@ -511,8 +512,8 @@
       if ((G.frame >> 4) & 1 || R.type === 'penalty') {
         const w = G.font.width(txt) + 8;
         c.fillStyle = 'rgba(0,0,0,0.55)';
-        c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.68) - 2, w, 11);
-        G.font.draw(c, txt, G.W / 2, G.H * 0.68, '#ffe14a', { align: 'center' });
+        c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.56) - 2, w, 11);
+        G.font.draw(c, txt, G.W / 2, G.H * 0.56, '#ffe14a', { align: 'center' });
       }
     }
 
@@ -652,7 +653,7 @@
     V.guideT = 0;
     function drawGuide(c, dt) {
       if (!V.guide) return;
-      V.guideT += dt;
+      if (!M.paused) V.guideT += dt;
       const kicked = M.state === 'play' && M.teams[0].controlled && M.t > 2;
       if (V.guideT > 9 || (kicked && V.guideT > 4)) { V.guideFade = (V.guideFade || 0) + dt * 2; if (V.guideFade >= 1) { V.guide = false; return; } }
       const a = 1 - (V.guideFade || 0);
@@ -676,11 +677,11 @@
         label('PAUSE', W - G.safe.r - 28, G.safe.t + 18);
       } else {
         const lines = ['ARROWS / WASD: RUN', 'X: PASS  (NO BALL: SWAP)', 'C: SHOOT - HOLD FOR POWER', 'C WITHOUT BALL: SLIDE TACKLE', 'STEER AFTER THE KICK = CURL', 'P / ESC: PAUSE'];
-        const w = 170, h = lines.length * 10 + 10;
-        const x = Math.round(W / 2 - w / 2), y = Math.round(H * 0.55);
+        const w = 170, h = lines.length * 9 + 8;
+        const x = Math.round(W / 2 - w / 2), y = Math.round(H - G.safe.b - h - 15);
         c.fillStyle = 'rgba(0,0,30,0.78)';
         c.fillRect(x, y, w, h);
-        lines.forEach((l, i) => G.font.draw(c, l, W / 2, y + 6 + i * 10, i === 0 ? '#ffd23a' : '#ffffff', { align: 'center' }));
+        lines.forEach((l, i) => G.font.draw(c, l, W / 2, y + 5 + i * 9, i === 0 ? '#ffd23a' : '#ffffff', { align: 'center' }));
       }
       c.globalAlpha = 1;
     }

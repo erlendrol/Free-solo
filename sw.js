@@ -1,10 +1,10 @@
 /* Service worker: network-first with offline fallback */
-const CACHE = 'bd91-v7';
+const CACHE = 'bd91-v8';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/core.js', './js/input.js', './js/font.js', './js/audio.js', './js/music.js', './js/data.js',
   './js/sprites.js', './js/match.js', './js/matchview.js', './js/scenes.js', './js/cup.js', './js/eggs.js', './js/main.js',
-  './icons/icon-192.png', './icons/icon-512.png',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {
@@ -17,15 +17,24 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// network first (so updates arrive), but fall back to the cache after 3 s on a flaky connection
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(
+  e.respondWith(new Promise((resolve) => {
+    let done = false;
+    const fromCache = () => caches.match(e.request, { ignoreSearch: true });
+    const timer = setTimeout(() => {
+      fromCache().then((r) => { if (r && !done) { done = true; resolve(r); } });
+    }, 3000);
     fetch(e.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-        return res;
+        clearTimeout(timer);
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {}); }
+        if (!done) { done = true; resolve(res); }
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
+      .catch(() => {
+        clearTimeout(timer);
+        fromCache().then((r) => { if (!done) { done = true; resolve(r || Response.error()); } });
+      });
+  }));
 });

@@ -2,7 +2,7 @@
 /* Core: namespace, utilities, screen scaling, scene manager, main loop */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '0.6.0';
+  G.VERSION = '0.7.0';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -48,15 +48,19 @@
   };
 
   // localStorage wrapper (can fail in private mode / some webviews)
+  // localStorage can throw (private mode, some webviews): keep an in-memory copy as a fallback
+  const memStore = Object.create(null);
   G.store = {
     get(k, d) {
       try {
         const v = localStorage.getItem('bd91_' + k);
-        return v == null ? d : JSON.parse(v);
-      } catch (e) { return d; }
+        if (v != null) return JSON.parse(v);
+      } catch (e) { /* fall through */ }
+      return k in memStore ? JSON.parse(memStore[k]) : d;
     },
     set(k, v) {
-      try { localStorage.setItem('bd91_' + k, JSON.stringify(v)); } catch (e) { /* ignore */ }
+      memStore[k] = JSON.stringify(v);
+      try { localStorage.setItem('bd91_' + k, memStore[k]); } catch (e) { /* ignore */ }
     },
   };
 
@@ -143,6 +147,7 @@
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && wakeWanted) G.wakeLock.acquire();
+      if (document.hidden && G.scene && G.scene.onHide) G.scene.onHide();
     });
   }
   G.canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';

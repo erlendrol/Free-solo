@@ -146,16 +146,28 @@
       }
     }
   }
-  function drawMenu(c, sc, items, y0, t, lineH = 14) {
+  /** row height for menus: bigger targets for fingers */
+  function menuLineH(avail, n) {
+    return Math.max(10, Math.min(I().touchSeen ? 22 : 16, Math.floor(avail / n)));
+  }
+  function drawMenu(c, sc, items, y0, t, lineH = 14, cols = 1) {
     sc.rects = [];
     const W = G.W;
+    const rows = Math.ceil(items.length / cols);
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      const y = y0 + i * lineH;
+      const col = cols > 1 && i >= rows ? 1 : 0, row = cols > 1 ? i % rows : i;
+      const top = y0 - 4 + row * lineH;
+      const cx = cols > 1 ? (col ? W * 0.75 : W * 0.25) : W / 2;
+      const x0 = cols > 1 ? col * Math.floor(W / 2) : 0, w = cols > 1 ? Math.floor(W / 2) : W;
       const label = it.value ? `${it.label}: ${it.value()}` : it.label;
-      if (i === sc.sel) copperBar(c, y - 3, lineH - 1, (t * 40) % 360, 0.9);
-      F().draw(c, label, W / 2, y, it.disabled ? '#666677' : i === sc.sel ? '#ffffff' : '#c8d4ff', { align: 'center', shadow: '#000' });
-      sc.rects.push({ x: 0, y: y - 4, w: W, h: lineH });
+      const ty = top + Math.floor((lineH - 7) / 2);
+      if (i === sc.sel) {
+        if (cols > 1) copperBarRect(c, x0 + 2, top + 1, w - 4, lineH - 2, (t * 40) % 360);
+        else copperBar(c, top + 1, lineH - 2, (t * 40) % 360, 0.9);
+      }
+      F().draw(c, label, cx, ty, it.disabled ? '#666677' : i === sc.sel ? '#ffffff' : '#c8d4ff', { align: 'center', shadow: '#000' });
+      sc.rects.push({ x: x0, y: top, w, h: lineH });
     }
   }
 
@@ -201,25 +213,25 @@
 
   // ================= INTRO (cracktro) =================
   const SCROLL =
-    'HO HO HO!     CLAUDE IS PROUD TO PRESENT     * BOXING DAY \'91 *     THE SNOWBOUND FOOTBALL GAME THAT NEVER CAME OUT IN 1991 ... UNTIL NOW!     ' +
-    'CODED IN DECEMBER 2026 AS A CHRISTMAS PRESENT FOR ERLEND.     GOD JUL OG GODT NYTT ÅR!     ' +
-    'QUICK GUIDE: MOVE WITH THE STICK, TAP PASS, HOLD AND RELEASE SHOOT FOR POWER - THEN STEER THE BALL FOR AFTERTOUCH. ' +
-    'WITHOUT THE BALL, PASS SWITCHES PLAYER AND SHOOT IS A SLIDING TACKLE. MIND THE REF!     ' +
-    'THE ORANGE BALL IS MANDATORY IN SNOW, AS ANY 1991 REFEREE WILL TELL YOU.     ' +
+    'HO HO HO!     CLAUDE IS PROUD TO PRESENT     * BOXING DAY \'91 *     A CHRISTMAS PRESENT FOR ERLEND, CODED IN DECEMBER 2026.     ' +
     'GREETINGS FLY OUT TO:  FOOTMASTER 91 HQ  *  THE MØRKETID BREWERY  *  JULELANDSBY  *  THE COLDITZ ESCAPE COMMITTEE  *  ' +
-    'KAPITALKOMPASSET  *  THE WOOD STOVE  *  AND EVERYONE WHO EVER WAITED FOR DISK 2 ...     ' +
-    'NO SNOWMEN WERE HARMED IN THE MAKING OF THIS GAME.     LET\'S WRAP ...                    ';
+    'KAPITALKOMPASSET  *  THE WOOD STOVE  *  AND EVERYONE WHO EVER WAITED FOR DISK 2 ...     GOD JUL OG GODT NYTT ÅR!     ' +
+    'THE SNOWBOUND FOOTBALL GAME THAT NEVER CAME OUT IN 1991 ... UNTIL NOW!     ' +
+    'QUICK GUIDE: MOVE WITH THE STICK, TAP PASS, HOLD AND RELEASE SHOOT FOR POWER - THEN STEER THE BALL FOR AFTERTOUCH. ' +
+    'WITHOUT THE BALL, PASS SWITCHES PLAYER AND SHOOT IS A SLIDING TACKLE. MIND THE REF - HE HAS A BEARD THIS MONTH!     ' +
+    'THE ORANGE BALL IS MANDATORY IN SNOW, AS ANY 1991 REFEREE WILL TELL YOU.     ' +
+    'NO SNOWMEN WERE HARMED IN THE MAKING OF THIS GAME.     RUMOUR HAS IT THERE ARE SECRETS HIDDEN IN HERE ...     LET\'S WRAP ...                    ';
 
   S.intro = {
     enter() {
       this.t = 0; this.idle = 0; this.scroll = 0;
-      if (!G.audio.seq || G.audio.currentSong !== G.music.jingle) G.audio.playSong(G.music.jingle);
+      G.audio.ensureSong(G.music.jingle);
     },
     update(dt) {
       this.t += dt; this.idle += dt;
       this.scroll += dt * 62;
       if (I().anyPressed) { G.audio.unlock(); G.audio.select(); G.setScene('menu'); return; }
-      if (this.idle > 50) G.setScene('match', demoParams('intro'));
+      if (this.idle > 75) G.setScene('match', demoParams('intro'));
     },
     render(c) {
       const W = G.W, H = G.H, t = this.t;
@@ -271,8 +283,10 @@
   S.menu = {
     enter() {
       this.t = 0;
+      this.rec0 = G.store.get('record', null);
+      this.cups0 = G.store.get('cupsWon', 0);
       if (this.sel == null) this.sel = 0;
-      if (G.audio.currentSong !== G.music.jingle || !G.audio.seq) G.audio.playSong(G.music.jingle);
+      G.audio.ensureSong(G.music.jingle);
     },
     items() {
       const its = [
@@ -280,7 +294,7 @@
         (() => {
           const c = G.cup.load();
           const live = c && c.status === 'playing';
-          return { label: live ? 'CONTINUE CUP' : 'BOXING DAY CUP', action: () => (c ? G.setScene('cup') : G.setScene('teams', { mode: 'cup' })) };
+          return { label: live ? 'CONTINUE CUP' : 'BOXING DAY CUP', action: () => (live ? G.setScene('cup') : (G.cup.clear(), G.setScene('teams', { mode: 'cup' }))) };
         })(),
         { label: '2 PLAYERS', action: () => startFriendly(true), disabled: I().lastDevice === 'touch' && !hasPads() },
         { label: 'WATCH A MATCH', action: () => G.setScene('match', demoParams('menu')) },
@@ -302,19 +316,19 @@
       const lh = drawLogo(c, W / 2, Math.round(H * 0.07), this.t);
       const its = this.items();
       const y0 = Math.round(H * 0.07 + lh + 26);
-      drawMenu(c, this, its, y0, this.t, Math.min(16, Math.floor((H - y0 - 16) / its.length)));
+      drawMenu(c, this, its, y0, this.t, menuLineH(H - y0 - 16, its.length));
       this.treeBox = null; // where the tree is drawn (read by js/eggs.js: Santa hides behind it)
-      if (W >= 300) {
+      if (W >= 240) {
         if (!this.treeCv) [this.treeCv, this.treeCtx] = G.makeCanvas(48, 50);
         const tc = this.treeCtx;
         tc.clearRect(0, 0, 48, 50);
         drawXmasTree(tc, 22, 49, this.t);
-        const sc = H >= 200 ? 2 : 1;
+        const sc = H >= 200 && W >= 300 ? 2 : 1;
         this.treeBox = { x: W - G.safe.r - 48 * sc - 6, y: H - 50 * sc - 4, s: sc };
         c.drawImage(this.treeCv, this.treeBox.x, this.treeBox.y, 48 * sc, 50 * sc);
       }
       F().draw(c, 'V' + G.VERSION, W - G.safe.r - 4, 4, '#5a6a98', { align: 'right' });
-      const rec = G.store.get('record', null), cups = G.store.get('cupsWon', 0);
+      const rec = this.rec0, cups = this.cups0;
       if (rec || cups) {
         const txt = (rec ? `W${rec.w} D${rec.d} L${rec.l}` : '') + (cups ? `${rec ? '  ' : ''}CUPS ${cups}` : '');
         F().draw(c, txt, G.safe.l + 4, H - 9, '#5a6a98');
@@ -369,7 +383,9 @@
       F().draw(c, 'OPTIONS', G.W / 2, Math.round(G.H * 0.08), LOGO_GRAD, { scale: 2, align: 'center', shadow: '#000' });
       const its = this.items();
       const y0 = Math.round(G.H * 0.08 + 26);
-      drawMenu(c, this, its, y0, this.t, Math.min(16, Math.floor((G.H - y0 - 14) / its.length)));
+      const avail = G.H - y0 - 14;
+      const two = I().touchSeen && avail / its.length < 18;
+      drawMenu(c, this, its, y0, this.t, menuLineH(avail, two ? Math.ceil(its.length / 2) : its.length), two ? 2 : 1);
     },
   };
 
@@ -470,7 +486,7 @@
         else { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x, y - 1, colW - 4, rh - 1); }
         c.drawImage(G.sprites.shirtIcon(team.kit), x + 2, y + Math.floor((rh - 10) / 2));
         F().draw(c, team.name, x + 14, y + Math.floor((rh - 8) / 2), taken ? '#556' : i === this.cursor ? '#ffffff' : '#dfe6ff');
-        if (colW > 150) F().draw(c, '*'.repeat(team.rating), x + colW - 8, y + Math.floor((rh - 8) / 2), '#ffd23a', { align: 'right' });
+        if (colW > 150 && !taken) F().draw(c, '*'.repeat(team.rating), x + colW - 8, y + Math.floor((rh - 8) / 2), '#ffd23a', { align: 'right' });
         if (taken) F().draw(c, this.mode === '2p' ? 'P1' : 'YOU', x + colW - 8, y + Math.floor((rh - 8) / 2), '#40ff70', { align: 'right' });
         this.cellRects.push({ x, y: y - 1, w: colW - 4, h: rh });
       }
@@ -582,7 +598,10 @@
         }
       }
       const iy = H - G.safe.b - 46;
-      F().draw(c, this.tip, W / 2, H - G.safe.b - 12, '#8fe08f', { align: 'center', shadow: '#000' });
+      const tw = F().width(this.tip) + 10;
+      c.fillStyle = 'rgba(4,8,30,0.8)';
+      c.fillRect(Math.round(W / 2 - tw / 2), H - G.safe.b - 15, tw, 12);
+      F().draw(c, this.tip, W / 2, H - G.safe.b - 12, '#8fe08f', { align: 'center' });
       F().draw(c, `WEATHER: ${G.WEATHER[this.weather].name}`, W / 2, iy, '#ffffff', { align: 'center', shadow: '#000' });
       F().draw(c, `ATTENDANCE: ${this.att.toLocaleString('en-GB')}`, W / 2, iy + 9, '#c8d4ff', { align: 'center', shadow: '#000' });
       if (blink(0.5)) F().draw(c, I().touchSeen ? 'TAP TO KICK OFF' : 'PRESS FIRE TO KICK OFF', W / 2, iy + 21, '#ffd23a', { align: 'center', shadow: '#000' });
@@ -619,6 +638,11 @@
       G.audio.crowdStop();
       G.wakeLock.release();
     },
+    onHide() {
+      const M = this.M;
+      if (this.p.demo || !M || M.state === 'halftime' || M.state === 'fulltime') return;
+      this.paused = true; M.paused = true; this.pausedAt = this.t; this.pauseState = { sel: 0 };
+    },
     onPortrait() {
       if (!this.p.demo && this.M.state !== 'halftime' && this.M.state !== 'fulltime') this.paused = true;
     },
@@ -626,7 +650,13 @@
       return [
         { label: 'RESUME', action: () => { this.paused = false; this.M.paused = false; } },
         { label: 'SOUND FX: ' + (G.settings.sfx ? 'ON' : 'OFF'), action: () => G.audio.setSfx(!G.settings.sfx) },
-        { label: 'QUIT MATCH', action: () => { G.setScene('menu'); } },
+        {
+          label: this.quitArm && this.t - this.quitArm < 2.5 ? 'REALLY QUIT? TAP AGAIN' : 'QUIT MATCH',
+          action: () => {
+            if (this.quitArm && this.t - this.quitArm < 2.5) G.setScene('menu');
+            else this.quitArm = this.t;
+          },
+        },
       ];
     },
     update(dt) {
@@ -638,8 +668,8 @@
       }
       if (this.paused) {
         M.paused = true;
+        if (inp.menu.pause && this.t - (this.pausedAt || 0) > 0.2) { this.paused = false; M.paused = false; return; }
         runMenu(this.pauseState || (this.pauseState = {}), this.pauseItems());
-        if (inp.menu.pause && this.t - (this.pausedAt || 0) > 0.2) { this.paused = false; M.paused = false; }
         return;
       }
       if (!this.p.demo) {
@@ -678,14 +708,14 @@
       this.V.render(c);
       const W = G.W, H = G.H;
       if (this.p.demo) {
-        if (blink(0.7)) F().draw(c, 'DEMO - PRESS ANY KEY', W / 2, H - G.safe.b - 24, '#ffffff', { align: 'center', shadow: '#000' });
+        if (blink(0.7)) F().draw(c, I().touchSeen ? 'DEMO - TAP TO EXIT' : 'DEMO - PRESS ANY KEY', W / 2, H - G.safe.b - 24, '#ffffff', { align: 'center', shadow: '#000' });
       }
       if (M.state === 'halftime' || M.state === 'fulltime') this.drawScoreboard(c, M.state === 'halftime' ? 'HALF TIME' : 'FULL TIME');
       if (this.paused) {
         c.fillStyle = 'rgba(0,0,20,0.7)';
         c.fillRect(0, 0, W, H);
         F().draw(c, 'PAUSED', W / 2, H * 0.22, LOGO_GRAD, { scale: 3, align: 'center', shadow: '#000' });
-        drawMenu(c, this.pauseState || (this.pauseState = { sel: 0 }), this.pauseItems(), Math.round(H * 0.45), this.t, 16);
+        drawMenu(c, this.pauseState || (this.pauseState = { sel: 0 }), this.pauseItems(), Math.round(H * 0.42), this.t, I().touchSeen ? 22 : 16);
       }
     },
     drawScoreboard(c, title) {
@@ -727,10 +757,12 @@
       this.cup = !!p.cup;
       this.motm = p.M.manOfMatch ? p.M.manOfMatch() : null;
       const M = this.M;
-      const h = M.teams.find((t) => t.human === 0);
+      this.twoP = M.teams.every((t) => t.human >= 0);
+      const h = this.twoP ? null : M.teams.find((t) => t.human === 0);
       const w = M.winner();
       this.won = h && w === h.i;
       this.drew = h && w === -1;
+      this.winIdx = w;
       if (this.cup) {
         const c = G.cup.load();
         if (c && c.status === 'playing') this.cupState = G.cup.record(c, M);
@@ -756,6 +788,7 @@
       const M = this.M, W = G.W, H = G.H, t = this.t;
       backdrop(c, t);
       let head = this.won ? 'YOU WIN!' : this.drew ? 'A DRAW' : M.teams.some((x) => x.human === 0) ? 'YOU LOSE' : 'FULL TIME';
+      if (this.twoP) head = this.winIdx < 0 ? 'A DRAW' : `PLAYER ${this.winIdx + 1} WINS!`;
       if (this.cupState) head = this.cupState.status === 'out' ? 'KNOCKED OUT' : this.cupState.status === 'won' ? 'CUP WINNERS!' : 'THROUGH!';
       F().draw(c, head, W / 2, 6, LOGO_GRAD, { scale: 3, align: 'center', shadow: '#000', wave: this.won ? (i) => Math.round(Math.sin(t * 6 + i) * 2) : null });
       const t0 = M.teams[0], t1 = M.teams[1];
