@@ -2,7 +2,7 @@
 /* Core: namespace, utilities, screen scaling, scene manager, main loop */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '0.10.0';
+  G.VERSION = '0.11.0';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -62,14 +62,36 @@
       memStore[k] = JSON.stringify(v);
       try { localStorage.setItem('bd91_' + k, memStore[k]); } catch (e) { /* ignore */ }
     },
+    keys() {
+      const ks = new Set(Object.keys(memStore));
+      try {
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('bd91_') === 0) ks.add(k.slice(5)); }
+      } catch (e) { /* ignore */ }
+      return [...ks].sort();
+    },
+    clear() {
+      for (const k of Object.keys(memStore)) delete memStore[k];
+      try {
+        const ks = [];
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('bd91_') === 0) ks.push(k); }
+        for (const k of ks) localStorage.removeItem(k);
+      } catch (e) { /* ignore */ }
+    },
   };
 
   // settings
-  G.settings = Object.assign(
-    { halfLen: 150, difficulty: 1, weather: 'heavy', sfx: true, music: true, replays: true, vibrate: true, touchSize: 'normal', assist: false, assist2: [false, false] },
-    G.store.get('settings', {})
-  );
+  const DEFAULTS = { halfLen: 150, difficulty: 1, weather: 'heavy', sfx: true, music: true, replays: true, vibrate: true, touchSize: 'normal', assist: false, assist2: [false, false] };
+  G.defaultSettings = () => JSON.parse(JSON.stringify(DEFAULTS));
+  G.settings = Object.assign(G.defaultSettings(), G.store.get('settings', {}));
   G.saveSettings = () => G.store.set('settings', G.settings);
+
+  // ---------- short event log + frame rate (for the copyable report) ----------
+  G.logLines = [];
+  G.log = function (msg) {
+    G.logLines.push({ t: Date.now(), scene: G.sceneName || '-', msg: String(msg).slice(0, 90) });
+    if (G.logLines.length > 60) G.logLines.shift();
+  };
+  G.fpsHist = [];
 
   // ---------- screen ----------
   G.W = 320; G.H = 216; G.scale = 1;
@@ -88,7 +110,10 @@
     document.body.appendChild(probe);
     G.resize();
     window.addEventListener('resize', G.resize);
-    window.addEventListener('orientationchange', () => setTimeout(G.resize, 250));
+    window.addEventListener('orientationchange', () => {
+      try { G.log('orientation ' + (screen.orientation ? screen.orientation.type : window.orientation)); } catch (e) { /* ignore */ }
+      setTimeout(G.resize, 250);
+    });
   };
 
   G.resize = function () {
@@ -101,6 +126,10 @@
     while (scale > 1 && longSide / scale < 420) scale--;
     G.W = Math.ceil(pw / scale);
     G.H = Math.ceil(ph / scale);
+    if (G.W !== G.lastW || G.H !== G.lastH || scale !== G.lastScale) {
+      G.log(`screen ${cw}x${ch} dpr ${+dpr.toFixed(2)} -> ${G.W}x${G.H} x${scale}${G.H > G.W ? ' portrait' : ''}`);
+      G.lastW = G.W; G.lastH = G.H; G.lastScale = scale;
+    }
     G.scale = scale;
     canvas.width = G.W;
     canvas.height = G.H;
@@ -148,6 +177,7 @@
   };
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
+      G.log(document.hidden ? 'app hidden' : 'app visible');
       if (!document.hidden && wakeWanted) G.wakeLock.acquire();
       if (document.hidden && G.scene && G.scene.onHide) G.scene.onHide();
     });
@@ -189,18 +219,24 @@
     G.scene = G.scenes[name];
     G.sceneName = name;
     G.sceneTime = 0;
+    G.log('scene ' + name);
     if (G.scene.enter) G.scene.enter(params || {});
   };
 
   G.STEP = 1 / 60;
   G.frame = 0;
-  let acc = 0, last = 0;
+  let acc = 0, last = 0, fpsN = 0, fpsT0 = 0;
 
   function loop(ts) {
     requestAnimationFrame(loop);
     const t = ts / 1000;
     let dt = t - last;
     last = t;
+    fpsN++;
+    if (t - fpsT0 >= 1) {
+      if (t - fpsT0 < 2 && fpsT0 > 0) { G.fpsHist.push(fpsN / (t - fpsT0)); if (G.fpsHist.length > 10) G.fpsHist.shift(); }
+      fpsN = 0; fpsT0 = t;
+    }
     if (dt > 0.25) dt = 0.25;
     if (dt < 0) dt = 0;
     acc += dt;
@@ -217,6 +253,7 @@
     if (n >= 6) acc = 0;
     if (G.scene && G.scene.render) G.scene.render(ctx);
     if (G.portrait) G.drawRotateHint(ctx);
+    if (G.overlay) G.overlay(ctx);
   }
 
   G.drawRotateHint = function (c) {

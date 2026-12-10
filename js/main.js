@@ -11,6 +11,12 @@
   // test hook: ?scene=menu etc. (handy for development)
   try {
     const q = new URLSearchParams(location.search);
+    if (q.get('fresh') && G.startFresh) {
+      G.startFresh();
+      q.delete('fresh');
+      const qs = q.toString();
+      history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    }
     if (q.get('scene')) G.setScene(q.get('scene'));
   } catch (e) { /* ignore */ }
 

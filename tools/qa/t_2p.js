@@ -144,5 +144,19 @@ function setup(o) {
   for (let i = 0; i < 60; i++) { setPad(pad(0), { x: -1, y: 0 }); M.update(1 / 60); }
   ok(p.x < x0 - 20, 'stick overrides the assisted dribble');
 }
+{
+  // defending with the stick: aimed near the ball it is bent towards it, aimed clearly elsewhere it is left alone
+  const dirAfter = (stickAng) => {
+    const M = setup({ assist: [true, false] });
+    const t = M.teams[0], o = t.opp.players[7], c = t.players[6];
+    o.x = 400; o.y = 238; o.vx = o.vy = 0; M.ball.owner = o;
+    c.x = 300; c.y = 238; t.controlled = c; t.manualT = 9;
+    for (let i = 0; i < 6; i++) { setPad(pad(0), { x: Math.cos(stickAng), y: Math.sin(stickAng) }); M.update(1 / 60); }
+    return Math.atan2(c.dvy, c.dvx);
+  };
+  const near = dirAfter(0.6), far = dirAfter(1.5);
+  ok(Math.abs(near) < 0.4, `stick 34deg off the carrier is bent towards him (${(near * 57.3).toFixed(0)}deg)`);
+  ok(Math.abs(far - 1.5) < 0.05, `stick 86deg off is followed exactly (${(far * 57.3).toFixed(0)}deg)`);
+}
 console.log(fails ? `${fails} FAILED` : 'ALL OK');
 process.exit(fails ? 1 : 0);

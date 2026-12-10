@@ -351,7 +351,7 @@
   const LENGTHS = [90, 150, 240, 360];
   const cycle = (arr, v, d) => arr[(arr.indexOf(v) + d + arr.length) % arr.length];
   S.options = {
-    enter() { this.t = 0; this.sel = 0; },
+    enter() { this.t = 0; this.sel = 0; this.freshArm = 0; },
     items() {
       const s = G.settings;
       const lenItem = (d) => { s.halfLen = cycle(LENGTHS, LENGTHS.includes(s.halfLen) ? s.halfLen : 150, d); G.saveSettings(); };
@@ -377,7 +377,13 @@
       if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
         its.push({ label: 'FULLSCREEN', value: () => (G.isFullscreen() ? 'ON' : 'OFF'), right: () => (G.isFullscreen() ? G.exitFullscreen() : G.goFullscreen()), left: () => (G.isFullscreen() ? G.exitFullscreen() : G.goFullscreen()) });
       }
+      its.push({ label: 'COPY REPORT', action: () => G.diag && G.diag.copy() });
       its.push({ label: 'BACK', action: () => G.setScene('menu') });
+      const armed = this.freshArm && this.t - this.freshArm < 3;
+      its.push({
+        label: armed ? 'SURE? TAP AGAIN' : 'START AS NEW PLAYER',
+        action: () => { if (armed && G.startFresh) G.startFresh(); else this.freshArm = this.t; },
+      });
       for (const it of its) if (!it.action && it.right) it.action = it.right;
       return its;
     },
@@ -747,6 +753,10 @@
       if (!p.demo && p.humanHome === 0 && G.store.get('guideSeen', 0) < 3) p.humanKicksOff = true;
       this.M = G.createMatch(p);
       this.V = G.createMatchView(this.M);
+      if (!p.demo) {
+        const mode = p.twoPlayer ? (p.touch2p ? '2P-touch' : '2P-keys') : p.cup ? '1P-cup' : '1P';
+        G.log(`match ${p.home.id}-${p.away.id} ${mode} ${G.DIFFICULTY[p.difficulty == null ? 2 : p.difficulty].name} ${p.weather} assist ${(p.assist || []).map((a) => (a ? 1 : 0)).join('/') || '0'}`);
+      }
       G.input.touchLayout = p.demo ? null : this.V.touchLayout;
       G.audio.fadeOutSong(1.2);
       G.audio.crowdStart();
@@ -766,14 +776,16 @@
       const M = this.M;
       if (this.p.demo || !M || M.state === 'halftime' || M.state === 'fulltime') return;
       this.paused = true; M.paused = true; this.pausedAt = this.t; this.pauseState = { sel: 0 };
+      G.log('auto-pause (app hidden)');
     },
     onPortrait() {
-      if (!this.p.demo && this.M.state !== 'halftime' && this.M.state !== 'fulltime') this.paused = true;
+      if (!this.p.demo && this.M.state !== 'halftime' && this.M.state !== 'fulltime' && !this.paused) { this.paused = true; G.log('auto-pause (portrait)'); }
     },
     pauseItems() {
       return [
-        { label: 'RESUME', action: () => { this.paused = false; this.M.paused = false; } },
+        { label: 'RESUME', action: () => { this.paused = false; this.M.paused = false; G.log('resume'); } },
         { label: 'SOUND FX: ' + (G.settings.sfx ? 'ON' : 'OFF'), action: () => G.audio.setSfx(!G.settings.sfx) },
+        { label: 'COPY REPORT', action: () => G.diag && G.diag.copy() },
         {
           label: this.quitArm && this.t - this.quitArm < 2.5 ? 'REALLY QUIT? TAP AGAIN' : 'QUIT MATCH',
           action: () => {
@@ -792,7 +804,7 @@
       }
       if (this.paused) {
         M.paused = true;
-        if (inp.menu.pause && this.t - (this.pausedAt || 0) > 0.2) { this.paused = false; M.paused = false; return; }
+        if (inp.menu.pause && this.t - (this.pausedAt || 0) > 0.2) { this.paused = false; M.paused = false; G.log('resume'); return; }
         runMenu(this.pauseState || (this.pauseState = {}), this.pauseItems());
         return;
       }
@@ -800,6 +812,7 @@
         const pr = this.V.pauseRect;
         if (inp.menu.pause || (pr && tapIn(pr))) {
           this.paused = true; M.paused = true; this.pausedAt = this.t; this.pauseState = { sel: 0 };
+          G.log('pause');
           G.audio.blip();
           return;
         }

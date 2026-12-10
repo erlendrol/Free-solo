@@ -155,6 +155,21 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
     (1280×800 + 915×412, CDP-multitouch med 4 fingre, full flyt, straffekonk på touch, ASSIST via options).
     Regresjon grønn (monkey, straffer ~74 %, t_angle, kick_first, cupflyt, UI-monkey, multitouch, egg-test).
 
+- 2026-12-10 (økt 9): **testerverktøy** til Erlends første møte med spillet.
+  - OPTIONS har nederst **START AS NEW PLAYER** (to trykk innen 3 s: «SURE? TAP AGAIN») og `?fresh=1` i URL-en
+    (uten bekreftelse, flagget fjernes med `history.replaceState`): tømmer hele `G.store` (også minne-fallbacken),
+    innstillinger til standard, påskeegg av, og starter på «INSERT DISK» som en førstegangsoppstart.
+  - **COPY REPORT** i pausemenyen og OPTIONS (`js/diag.js`): kompakt engelsk rapport (~1,3 KB) med versjon, enhet,
+    skjerm/DPR/intern oppløsning, input, innstillinger, lagret tilstand, kampstatus, FPS (snitt/min siste 10 s),
+    feil og de siste logglinjene (ringbuffer på 60: scener, avspark, mål, dødballer, omganger, straffer, pause,
+    auto-pause, skjermendringer, synlighet, SW/cache, `onerror`/`unhandledrejection`). Kopieres med Clipboard API →
+    `execCommand('copy')` → ellers vises teksten i en markerbar boks med COPY/SHARE/CLOSE. Toast:
+    «REPORT COPIED - PASTE IT TO CLAUDE».
+  - ASSIST: stikke-input mot ballen i forsvar bøyes mot ballen (innenfor ~57°, < 140 px), ellers følges stikka
+    nøyaktig. Ustø stikke mot JUNIOR 18-7 (før 16-13), sluppet inn mot boten 31 (før 51-56); øvrige tall uendret.
+    Lengre taklingsrekkevidde ble testet, men ga ingen klar gevinst og er ikke med.
+  - Testguide skrevet (se «Avsløring»). Nye tester: `tools/testtools.py`, magnet-sjekk i `tools/qa/t_2p.js`.
+
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
 - `node tools/bot.js .` — enkel bot-spiller mot hvert nivå
@@ -163,7 +178,7 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 - `node tools/monkey.js . [kamper] [halvtid-sek]` — tilfeldig-input stresstest
 - `node tools/assist.js . [kamper] [halvtid-sek] [scenario]` — ASSIST-balanse (passiv/trykker/wobbly/bot, 1P og 2P)
 - `node tools/qa/t_2p.js` — seter, pad→lag, straffekonk-keeper, assisterte handlinger
-- `python3 tools/uimonkey.py` / `tools/guide.py` / `tools/touch2p.py` — nettleser-tester (krever `python3 -m http.server 8091`)
+- `python3 tools/uimonkey.py` / `tools/guide.py` / `tools/touch2p.py` / `tools/testtools.py` — nettleser-tester (krever `python3 -m http.server 8091`)
 
 ## Spørsmål stilt / svar
 - Plattform: nettbrett/mobil først, PC nice to have. Frist: innen lille julaften.
@@ -255,3 +270,47 @@ Headless-tester i `tools/` (se `IKKE_KIKK.md`, som nå trygt kan leses 🙂).
 «God jul, Erlend! Gaven heter BOXING DAY '91 — et snødekt fotballspill fra 1991 som aldri kom ut … før nå.
 Lenken ligger i repoet. Ta den på Android-nettbrettet, velg JUNIOR om du vil starte forsiktig,
 og hold øye med dommeren. Det skal visstnok også ligge noen hemmeligheter rundt omkring.»
+
+### Testguide (følger gaven)
+
+**BOXING DAY '91 — slik tester du den**
+
+*Installer.* Åpne lenken i Chrome på Android-nettbrettet. Velg ⋮ → «Legg til på startskjermen» / «Installer app»
+(eller **INSTALL ON HOME SCREEN** i spillets meny når den dukker opp). Start den fra ikonet: da går den i fullskjerm,
+liggende. Lyd på — musikken er halve opplevelsen.
+
+*La førstegangsflyten skje av seg selv.* «INSERT DISK» → trykk → cracktro med scroller (les den!) → meny.
+De tre første kampene viser en liten guide og lar deg ta avspark. Ikke hopp over noe første gang.
+
+*Foreslått rekkefølge*
+1. **FRIENDLY MATCH** alene på EASY (standard) eller JUNIOR. Dra på venstre side for å løpe, PASS/SHOOT til høyre.
+   Hold SHOOT for kraft, og styr etter sparket for skru.
+2. **HOW TO PLAY** — alt på én side, også tastatur og tips.
+3. **BOXING DAY CUP** — 8 lag, snøen tetner for hver runde, straffekonk ved uavgjort.
+4. **2 PLAYERS** på ett nettbrett sammen med noen: venstre spiller styrer laget som forsvarer venstre mål, knapper og
+   stikke i lagets draktfarge. Bytt plass i pausen («CHANGE ENDS - SWAP SEATS!»). Er den ene nybegynner: slå på
+   **ASSIST** under laget på før-kamp-skjermen — da løper spilleren selv, og ett trykk sender pasning eller skudd.
+5. **OPTIONS** — kamplengde, nivå, vær, store knapper (TOUCH BUTTONS: LARGE), ASSIST for enspiller, vibrasjon.
+
+*Hemmeligheter.* Det er gjemt flere. Ingen fasit her — bare: logoen er ikke bare pynt, menyen har mer enn
+menypunkter, tallene øverst i hjørnet liker ikke å bli plaget, og en kjent nr. 9 har en ambisjon. Tipsene på
+før-kamp-skjermen er ikke alltid så uskyldige som de ser ut.
+
+*Gi den videre / start på nytt.* OPTIONS → nederste punkt **START AS NEW PLAYER**, trykk to ganger innen 3 sekunder.
+Alt nullstilles (rekord, cup, innstillinger, guide, hemmeligheter) og spillet starter som første gang.
+Alternativt: legg til `?fresh=1` bak adressen i nettleseren (det forsvinner av seg selv etterpå).
+
+*Gi tilbakemelding.* Trykk **II** (pause) oppe til høyre i en kamp, eller gå til OPTIONS, og velg **COPY REPORT**.
+Lim inn teksten til Claude sammen med noen ord om hva som skjedde. Klarer ikke telefonen å kopiere, vises teksten i
+en boks du kan markere eller dele. Mest nyttig: hva som var uklart de første minuttene, om nivåene føles riktige,
+om knapper/stikke sitter godt for tomlene, feil med «hva gjorde jeg rett før», hakking, ting som overlapper på
+skjermen (skjermbilde!), og hvordan 2P og ASSIST føltes.
+
+*Kjente begrensninger*
+- Laget for Android-nettbrett/-mobil i Chrome; iPhone/iPad er ikke testet. PC funker med tastatur/gamepad.
+- 2P på én skjerm er best på nettbrett; på mobil blir det trangt.
+- ASSIST hjelper mest når stikka slippes; den som drar stikka hele tiden, får mindre hjelp — den erfarne bør
+  kanskje holde litt igjen.
+- Lyd starter først etter første trykk (nettleserregel). Alt lagres lokalt i nettleseren; sletting av nettstedsdata
+  nullstiller spillet.
+- Noen hemmeligheter krever at menyen har plass til juletreet (bred nok skjerm).
