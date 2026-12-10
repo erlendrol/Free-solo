@@ -314,3 +314,90 @@ skjermen (skjermbilde!), og hvordan 2P og ASSIST føltes.
 - Lyd starter først etter første trykk (nettleserregel). Alt lagres lokalt i nettleseren; sletting av nettstedsdata
   nullstiller spillet.
 - Noen hemmeligheter krever at menyen har plass til juletreet (bred nok skjerm).
+
+---
+
+# 🎁 Pakke 2 — NORDLYS (julepinball, branch `verksted`)
+
+> Bakgrunn: Erlend likte håndverket i BOXING DAY '91, men å styre fotballspillere med virtuell stikke på
+> nettbrett var håpløst. Pakke 2 må være touch-native, umiddelbart spillbar og ikke ligne noe han har laget.
+
+## Hva
+**NORDLYS** — et Amiga-1992-aktig flipperspill (i ånden til datidens flipperspill på Amiga, men alt er originalt:
+bord, grafikk, navn og regler) med ett julebord satt til en norsk by i mørketida: nordlys over himmelen, snø,
+hoppbakke, bryggerekke, pipe/hytte, slede. Pinball er perfekt for touch: venstre halvdel = venstre flipper,
+høyre halvdel = høyre flipper.
+
+## Rammer
+- Ligger i `pakke2/` (selvstendig: egen `index.html`, css, js, manifest, `sw.js` med scope `./`, ikoner).
+- Utvikles **kun på branch `verksted`** (Netlify deployer bare `main`, så ingenting vises før avsløring).
+- Vanilla HTML/CSS/JS, klassiske script-tags, ingen build. Lagring med prefiks `pb92_` (+ minne-fallback).
+- Kjør lokalt: `python3 -m http.server 8092` i repo-roten → `http://localhost:8092/pakke2/`.
+
+## Arkitektur (`pakke2/js/`)
+- `core.js` — namespace `G`, utils, store, innstillinger, skjermlayout (stående/liggende), scener, løkke.
+- `font.js` — 5x7-font (fra pakke 1) + ny 3x5-minifont.
+- `pix.js` — liten programvare-rasterizer for skarp pikselkunst (polygoner, kapsler, Bayer-dithering, omriss).
+- `table.js` — borddata: vegger (polylinjer), stolper, bumpere, slynger, droppmål, stand-ups, rollovers,
+  enveisporter, triggere, spinner, kickback, saucer, flippere, plunger, rampe (skihopp: tilløp → svev → wire).
+- `physics.js` — fast 480 Hz-steg + adaptive mikrosteg (≤ 1,5 px per mikrosteg), kapsel/sirkel-kollisjon,
+  Coulomb-friksjon, flippere som roterende avsmalnende kapsler med kontaktpunkthastighet, akselererende
+  slag (~0,06 s), grep under slaget, aktive bumpere/slynger, anti-tunnel-sjekk, sensorer, rampe som skinne.
+- `rules.js` — regler/poeng (headless), ball save, tilt, bonus × multiplikator, multiball, stuck-ball-redning, `Bot`.
+- `art.js` — prosedyrisk malt spillebrett (himmel, fjell, hoppbakke, Nidaros-silhuett, bryggerekke, juletre,
+  hytte med pipe, MØRKETID-plakat, liten fotballspiller), lampeinnsatser (av/på), sprites (kule, flippere, bumpere, gaver).
+- `render.js` — kamera som følger kula (holder flipperne i bildet når kula er nede), dynamiske elementer,
+  rampelag over kula, nordlysanimasjon (styrke = fremdrift), sledeanimasjon, blink, snøfall, bakglass-maleri.
+- `dmd.js` / `shows.js` — 96x24 ravfarget punktmatrise, tekst i tre størrelser, animasjoner (skihopper, slede,
+  gave ned pipa, multiball-nordlys, jackpot, bonus-telling) og attract-tekster + highscore-liste.
+- `audio.js` / `music.js` — chip-synth med 6 stereo-panorerte SFX-busser (lyd panoreres etter x på bordet),
+  ekko, sekvenser. Musikk: originalt tittelspor «Mørketid» (a-moll), «Deck the Halls» (trad.) i spill,
+  «Good King Wenceslas» (trad.) i multiball, korte jingler (ball, drain, jackpot, ekstra ball, game over, highscore).
+- `input.js` — multitouch-pekere, tastatur, gamepad, sveip opp = nudge, risting (devicemotion) = nudge.
+- `scenes.js` — tittel/attract (demo-bot spiller bak menyen), spill (+pause), initialer, highscore,
+  innstillinger, how to play, credits. `main.js` — oppstart, Android-tilbakeknapp, installering, SW.
+
+## Kontroller
+- **Touch:** venstre halvdel = venstre flipper, høyre halvdel = høyre flipper (multitouch, begge samtidig).
+  Kula i utskytningsrenna: hold hvor som helst = trekk stempelet (kraftmåler), slipp = skyt.
+  Rask sveip oppover = nudge. Risting av nettbrettet = nudge (kan slås av). Pauseknapp oppe til høyre.
+- **Tastatur:** Z / venstre Shift / ←  og  M / høyre Shift / →  = flippere; Space/Enter/↓ = stempel;
+  X/↑ = nudge; P/Esc = pause.
+- **Gamepad:** LB/LT og RB/RT = flippere, A = stempel, B/Y = nudge, Start = pause.
+- Android tilbakeknapp = pause/tilbake (avslutter kun fra tittel). Vibrasjon på flipper (innstilling).
+
+## Bordet og reglene
+- Topp-baner **J-U-L** (flipperne flytter lysene, «lane change») → fullført = bonus-multiplikator +1 (maks 6X).
+  Skill shot: blinkende bane ved utskyting (75 000).
+- **Skihopp-rampa** (venstre, «HS140»): tilløp opp, svev over byen, lander på en wire som gir kula til høyre inlane.
+  Hopplengde i meter på DMD-en og «HILL RECORD».
+- **Gaver** (3 droppmål) → «SHOOT THE CHIMNEY» → saucer i hyttepipa leverer gaven (vinduer i bryggerekka lyser opp).
+  3 gaver tenner EXTRA BALL på slede-orbiten.
+- **Slede-orbit** (venstre bane med spinner, enveisport på toppen) → SLEIGH RIDE + slede over himmelen.
+- **L-Y-S** stand-ups midt på, **K**-mål til venstre tenner kickback i venstre outlane igjen.
+- Hver hopp/orbit/gave/fullført sett tenner en bokstav i **N-O-R-D-L-Y-S** på juletreet (nordlyset på himmelen
+  blir sterkere). Alle 7 → skyt pipa → **NORDLYS MULTIBALL** (3 kuler, ball save), skihoppet gir **JACKPOT**
+  (250k, +100k hver gang), pipa/orbit tenner den igjen.
+- Ball save ved ny ball (NORMAL 10 s, EASY 25 s), kickback, tilt (NORMAL), bonus-telling, 3 kuler, highscore-tabell
+  (5 plasser, 3 bokstaver, `pb92_scores`).
+- **EASY:** lang ball save, ingen tilt, raskere jackpot-retenning.
+
+## Påskeegg / nikk (diskré)
+- MØRKETID IMPERIAL STOUT-plakat (11 %, JUL) på murveggen.
+- Tømmerhytte med pipe og krans (Julelandsby-nikk) — pipa er saucer-hullet.
+- Liten fotballspiller i rød drakt med et snømål (BOXING DAY '91-nikk).
+- Hoppbakken heter HS140 (Granåsen), hoppbakke og Nidarosdomen-silhuett i fjellet, bryggerekke à la Bakklandet.
+- Standard-highscore har ERL på 5. plass.
+
+## Verktøy (`pakke2/tools/`)
+- `node pakke2/tools/phystest.js [antall]` — tilfeldige kuler (posisjon/fart/flipper-mønstre), skudd i maks fart
+  mot alle vegger/stolper/flippere, uavhengige invarianter (ute av bordet, inne i blokker, kryssing av vegger,
+  NaN), stuck-redning (hylle + dyp kopp), skuddkart fra vugge.
+- `node pakke2/tools/soak.js [spill] [ferdighet]` — bot spiller hele spill: kulelevetid, rampe/saucer/orbit/multiball per spill.
+- `node pakke2/tools/shots.js`, `tools/trace.js` + `tools/plot.py` — skuddkart og banetegning til PNG (debug).
+- `python3 pakke2/tools/browser_test.py [mappe]` — Playwright: 1280×800 (PC + touch), 800×1280, 915×412,
+  412×915: én-trykks start, stempel hold/slipp, begge flippere samtidig (CDP multitouch), sveip-nudge,
+  pause/tilbakeknapp, multiball, full flyt drain → bonus → game over → initialer → highscore, menyer, konsollfeil,
+  frametid. `tools/shot.py` = enkelt skjermbilde.
+
+## Logg

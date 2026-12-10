@@ -621,9 +621,10 @@
       drawFrame(ctx, Attract.game, G.sceneTime);
       UI.dim(ctx, 0.82);
       const W = G.W, x = Math.round(W / 2 - Math.min(W - 16, 250) / 2), w = Math.min(W - 16, 250);
-      let y = (G.portrait ? G.L.top.h : 8) + 6;
-      const H1 = (s) => { UI.text(ctx, s, W / 2, y, '#ffd36a', 'center'); y += 11; };
-      const P = (s, c) => { UI.small(ctx, s, x, y, c || '#c8d0f0'); y += 7; };
+      const lh = G.clamp(Math.floor((G.H - 110) / 19), 7, 12);
+      let y = Math.max(8, Math.round((G.H - 40 - (lh * 16 + 70)) / 2));
+      const H1 = (s) => { UI.text(ctx, s, W / 2, y, '#ffd36a', 'center'); y += 12; };
+      const P = (s, c) => { UI.small(ctx, s, x, y, c || '#c8d0f0'); y += lh; };
       H1('HOW TO PLAY');
       // touch zone diagram
       const zh = 30;
