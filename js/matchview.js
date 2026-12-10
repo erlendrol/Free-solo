@@ -339,6 +339,7 @@
     function drawRadar(c) {
       const rw = Math.min(64, Math.floor(G.W * 0.18), Math.floor((G.H * 0.17 * PW) / PH)), rh = Math.round((rw * PH) / PW);
       const x = Math.round(G.W / 2 - rw / 2), y = G.safe.t + 3;
+      V.hudBottom = y + rh + 1; V.hudRight = x + rw + 1;
       c.fillStyle = 'rgba(10,40,12,0.42)';
       c.fillRect(x - 1, y - 1, rw + 2, rh + 2);
       c.fillStyle = 'rgba(255,255,255,0.35)';
@@ -373,20 +374,48 @@
       V.pauseRect = { x: x - 8, y: 0, w: 30, h: y + 20 };
     }
 
+    // same-screen two players: each side of the screen drives the pad of the team defending that end
+    const two = (V.two = !!M.opts.touch2p && M.teams.every((t) => t.human >= 0));
+    const teamAt = (seat) => M.teams.find((t) => M.seat(t) === seat) || M.teams[seat];
+    const bigFor = (t) => G.settings.touchSize === 'large' || !!(t && t.assist);
+    const stickR = (t) => (bigFor(t) ? 28 : 24);
+    const padTeam = (i) => M.teams.find((t) => t.human === i);
+    G.input.STICK_R = stickR(padTeam(0));
+    G.input.STICK_RS = [stickR(padTeam(0)), stickR(padTeam(1))];
+
     V.buttons = function () {
       const W = G.W, H = G.H, sr = G.safe.r, sb = G.safe.b;
-      const large = G.settings.touchSize === 'large';
+      const large = bigFor(padTeam(0));
       const rA = large ? 21 : 17, rB = large ? 25 : 20;
       const B = { x: W - sr - rB - 8, y: H - sb - rB - 18, r: rB };
       const A = { x: B.x - rB - rA - 8, y: H - sb - rA - 6, r: rA };
       return { A, B };
     };
-    G.input.STICK_R = G.settings.touchSize === 'large' ? 28 : 24;
+    V.buttons2 = function (seat) {
+      const W = G.W, H = G.H, sb = G.safe.b, t = teamAt(seat);
+      const large = bigFor(t);
+      const rA = large ? 21 : 17, rB = large ? 25 : 20, s = seat === 0 ? -1 : 1;
+      const B = { x: Math.round(W / 2 + s * (9 + rB)), y: H - sb - rB - 14, r: rB };
+      const A = { x: B.x + s * (rB + rA + 6), y: H - sb - rA - 4, r: rA };
+      return { A, B, t, seat, suf: t.human === 1 ? '1' : '' };
+    };
+    V.stickZone = (seat) => (seat === 0 ? G.safe.l + G.W * 0.3 : G.W - G.safe.r - G.W * 0.3);
+
+    function touchLayout2(x, y) {
+      const W = G.W, H = G.H;
+      const bt = V.buttons2(x < W / 2 ? 0 : 1);
+      const eA = Math.hypot(x - bt.A.x, y - bt.A.y) - bt.A.r, eB = Math.hypot(x - bt.B.x, y - bt.B.y) - bt.B.r;
+      if (Math.min(eA, eB) < 6) return (eA < eB ? 'A' : 'B') + bt.suf;
+      if (y > G.safe.t + 26 && (bt.seat === 0 ? x < V.stickZone(0) : x > V.stickZone(1))) return 'stick' + bt.suf;
+      if (y > H * 0.45 && Math.min(eA, eB) < 40) return (eA < eB ? 'A' : 'B') + bt.suf;
+      return null;
+    }
 
     V.touchLayout = function (x, y) {
       if (M.paused || M.state === 'halftime' || M.state === 'fulltime' || M.state === 'replay' || M.state === 'prepens') return null;
       const pr = V.pauseRect;
       if (pr && x >= pr.x && y <= pr.y + pr.h) return null;
+      if (two) return touchLayout2(x, y);
       if (x < G.W * 0.45) return 'stick';
       const bt = V.buttons();
       const dA = Math.hypot(x - bt.A.x, y - bt.A.y), dB = Math.hypot(x - bt.B.x, y - bt.B.y);
@@ -394,7 +423,54 @@
       return null;
     };
 
+    const MARK = ['#ffd21a', '#3ee0ff'];
+    function readable(hex) {
+      const [r, g, b] = G.hexToRgb(hex);
+      return r * 0.3 + g * 0.59 + b * 0.11 > 150 ? '#101018' : '#ffffff';
+    }
+    function buttonLabels(t) {
+      const p = t.controlled, R = M.restart;
+      if (M.so && !(R && R.taker && R.taker.team === t)) return ['', ''];
+      if (t.assist && M.assistHint) { const h = M.assistHint(t); return [h, h]; }
+      const own = p && M.ball.owner === p;
+      const mine = own || (M.state === 'restart' && R && R.team === t && R.taker && R.taker.role !== 'GK');
+      return mine ? ['PASS', 'SHOOT'] : ['SWAP', 'SLIDE'];
+    }
+    function drawSide(c, seat) {
+      const bt = V.buttons2(seat), t = bt.t, pad = G.input.pads[t.human];
+      const st = G.input.sticks[t.human];
+      const SR = stickR(t), KR = Math.round(SR * 0.38);
+      const ring = MARK[t.human], base = teamCol(t), [cr, cg, cb] = G.hexToRgb(base);
+      const shirt = cr * 0.3 + cg * 0.59 + cb * 0.11 > 200 ? G.shade(base, -0.24) : base;
+      if (st) {
+        c.globalAlpha = 0.6;
+        c.drawImage(G.pixelDisc(SR, null, ring), Math.round(st.bx - SR), Math.round(st.by - SR));
+        c.globalAlpha = 0.8;
+        c.drawImage(G.pixelDisc(KR, shirt, '#ffffff'), Math.round(st.x - KR), Math.round(st.y - KR));
+        c.globalAlpha = 1;
+      } else {
+        const hx = seat === 0 ? G.safe.l + SR + 20 : G.W - G.safe.r - SR - 20, hy = G.H - G.safe.b - SR - 18;
+        c.globalAlpha = 0.3;
+        c.drawImage(G.pixelDisc(SR, null, ring), hx - SR, hy - SR);
+        c.drawImage(G.pixelDisc(KR, shirt, null), hx - KR, hy - KR);
+        c.globalAlpha = 0.6;
+        c.drawImage(G.sprites.shirtIcon(t.kit), hx - 5, hy - 5);
+        c.globalAlpha = 1;
+      }
+      const labels = buttonLabels(t);
+      const dim = labels[0] === '';
+      const draw = (B, lab, down, fill) => {
+        c.globalAlpha = dim ? 0.25 : down ? 0.85 : 0.55;
+        c.drawImage(G.pixelDisc(B.r, down ? '#ffffff' : fill, ring), B.x - B.r, B.y - B.r);
+        c.globalAlpha = 1;
+        if (lab) G.font.draw(c, lab, B.x, B.y - 3, down ? '#000000' : readable(fill), { align: 'center' });
+      };
+      draw(bt.A, labels[0], pad.a, shirt);
+      draw(bt.B, labels[1], pad.b, G.shade(shirt, -0.25));
+    }
+
     function drawTouch(c) {
+      if (two) { drawSide(c, 0); drawSide(c, 1); return; }
       const humanTeam = M.teams.find((t) => t.human === 0);
       if (!humanTeam) return;
       const st = G.input.stick;
@@ -413,11 +489,7 @@
         c.globalAlpha = 1;
       }
       const bt = V.buttons();
-      const p = humanTeam.controlled;
-      const own = p && M.ball.owner === p;
-      const R = M.restart;
-      const mine = own || (M.state === 'restart' && R && R.team === humanTeam && R.taker && R.taker.role !== 'GK');
-      const labels = mine ? ['PASS', 'SHOOT'] : ['SWAP', 'SLIDE'];
+      const labels = buttonLabels(humanTeam);
       const pad = G.input.pads[0];
       const draw = (B, lab, down, col) => {
         c.globalAlpha = down ? 0.85 : 0.5;
@@ -470,7 +542,11 @@
       if (!p) return;
       const txt = p.num + ' ' + p.name;
       const w = G.font.width(txt) + 18;
-      const x = Math.round(G.W / 2 - w / 2), y = G.H - G.safe.b - 13;
+      let x = Math.round(G.W / 2 - w / 2), y = G.H - G.safe.b - 13;
+      if (two) {
+        const right = V.hudRight || G.W / 2;
+        if (right + 4 + w < G.W - G.safe.r - 20) { x = Math.round(right + 4); y = G.safe.t + 3; } else y = (V.hudBottom || G.safe.t + 3) + 3;
+      }
       c.fillStyle = 'rgba(0,0,20,0.72)';
       c.fillRect(x, y, w, 10);
       c.drawImage(G.sprites.shirtIcon(p.team.kit), x + 1, y);
@@ -482,6 +558,7 @@
       const rows = M.teams.map((t, i) => ({ t, k: so.kicks[i] }));
       const n = Math.max(5, so.kicks[0].length, so.kicks[1].length);
       const w = 30 + n * 7, x = Math.round(G.W / 2 - w / 2), y = G.safe.t + 3;
+      V.hudBottom = y + 22; V.hudRight = x + w;
       c.fillStyle = 'rgba(0,0,0,0.6)';
       c.fillRect(x, y, w, 22);
       rows.forEach((r, i) => {
@@ -494,41 +571,45 @@
       });
     }
 
+    function hintBox(c, txt, x, y, col) {
+      const w = G.font.width(txt) + 8;
+      c.fillStyle = 'rgba(0,0,0,0.55)';
+      c.fillRect(Math.round(x - w / 2), Math.round(y) - 2, w, 11);
+      G.font.draw(c, txt, x, y, col, { align: 'center' });
+    }
+    /** where a team's hint goes: centred, or over that player's half of the screen */
+    function hintX(t, txt) {
+      if (!two) return G.W / 2;
+      const w = G.font.width(txt) + 8, W = G.W;
+      return M.seat(t) === 0 ? G.clamp(W * 0.25, G.safe.l + w / 2 + 2, W / 2 - w / 2 - 2) : G.clamp(W * 0.75, W / 2 + w / 2 + 2, W - G.safe.r - w / 2 - 2);
+    }
     function drawRestartHint(c) {
       const R = M.restart;
       if (M.state !== 'restart' || !R || R.phase !== 'ready' || !R.taker) return;
       const t = R.team;
       if (R.type === 'penalty' && t.human < 0 && t.opp.human >= 0) {
         const txt = 'KEEPER: HOLD UP OR DOWN TO DIVE';
-        const w = G.font.width(txt) + 8;
-        c.fillStyle = 'rgba(0,0,0,0.55)';
-        c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.56) - 2, w, 11);
-        G.font.draw(c, txt, G.W / 2, G.H * 0.56, '#5ef0ff', { align: 'center' });
+        hintBox(c, txt, G.W / 2, G.H * 0.56, '#5ef0ff');
         return;
       }
       if (R.type === 'penalty' && t.human >= 0 && t.opp.human >= 0) {
-        const kt = `P${t.opp.human + 1} KEEPER: HOLD UP OR DOWN TO DIVE`;
-        const kw = G.font.width(kt) + 8;
-        c.fillStyle = 'rgba(0,0,0,0.55)';
-        c.fillRect(Math.round(G.W / 2 - kw / 2), Math.round(G.H * 0.44) - 2, kw, 11);
-        G.font.draw(c, kt, G.W / 2, G.H * 0.44, t.opp.human === 1 ? '#5ef0ff' : '#ffe14a', { align: 'center' });
+        const kt = two ? 'KEEPER: DRAG UP OR DOWN TO DIVE' : `P${t.opp.human + 1} KEEPER: HOLD UP OR DOWN TO DIVE`;
+        hintBox(c, kt, hintX(t.opp, kt), G.H * (two ? 0.41 : 0.44), t.opp.human === 1 ? '#5ef0ff' : '#ffe14a');
       }
       if (t.human < 0 || t.controlled !== R.taker) return;
       const touch = G.input.lastDevice === 'touch';
       let txt;
       const A = touch ? 'PASS' : 'X', B = touch ? 'SHOOT' : 'C';
       const dG = Math.hypot(M.helpers.attackX(t) - R.x, G.PITCH.CY - R.y);
-      if (R.type === 'kickoff') txt = touch ? 'PASS TO KICK OFF' : 'PASS (X) TO KICK OFF';
+      if (t.assist) {
+        const h = M.assistHint ? M.assistHint(t) : 'PASS';
+        txt = R.type === 'kickoff' ? 'TAP TO KICK OFF' : R.type === 'corner' ? 'TAP TO CROSS' : `TAP TO ${h}`;
+      } else if (R.type === 'kickoff') txt = touch ? 'PASS TO KICK OFF' : 'PASS (X) TO KICK OFF';
       else if (R.type === 'penalty') txt = 'AIM UP/DOWN - SHOOT!';
       else if (R.type === 'corner') txt = `${A}: CROSS   ${B}: FAR POST`;
       else if (R.type === 'freekick' && dG < 300) txt = `${A}: PASS   ${B}: SHOOT AT GOAL`;
       else txt = `${A}: SHORT   ${B}: LONG`;
-      {
-        const w = G.font.width(txt) + 8;
-        c.fillStyle = 'rgba(0,0,0,0.55)';
-        c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.56) - 2, w, 11);
-        G.font.draw(c, txt, G.W / 2, G.H * 0.56, '#ffe14a', { align: 'center' });
-      }
+      hintBox(c, txt, hintX(t, txt), G.H * (two ? 0.51 : 0.56), two && t.human === 1 ? '#5ef0ff' : '#ffe14a');
     }
 
     // ---------- snow spray particles ----------
@@ -543,6 +624,7 @@
           parts.push({ x: e.x, y: e.y, z: 1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, vz: 20 + Math.random() * 40, life: 0.5 + Math.random() * 0.4 });
         }
         if (e.kind === 'net') V.netBulge = { gx: M.netGoal, t: 0 };
+        if (e.kind === 'joy') startJoy();
         if (e.kind === 'shake') V.shake = Math.max(V.shake || 0, e.s);
       }
       M.fx.length = 0;
@@ -564,6 +646,35 @@
         c.fillRect(px, Math.round(py - q.z), 1, 1);
         c.fillStyle = 'rgba(120,140,190,0.5)';
         c.fillRect(px, Math.round(py - q.z) + 1, 1, 1);
+      }
+      c.globalAlpha = 1;
+    }
+
+    // ---------- confetti and fireworks ----------
+    const joy = [];
+    function startJoy() {
+      const t = M.goalTeam || M.teams[0], W = G.W, H = G.H;
+      const cols = [t.kit.shirt, t.kit.shirt2, '#ffd23a', '#ffffff', '#ff70ff', '#40c8ff', '#40ff70'];
+      for (let i = 0; i < 110; i++) joy.push({ x: Math.random() * W, y: -Math.random() * H * 0.5, vx: G.rand(-12, 12), vy: G.rand(25, 60), c: G.pick(cols), s: Math.random() < 0.7 ? 2 : 1, life: 3.2, g: 0, delay: 0 });
+      for (let k = 0; k < 3; k++) {
+        const cx = W * (0.2 + 0.3 * k) + G.rand(-20, 20), cy = H * G.rand(0.16, 0.36), col = G.pick(cols.slice(2));
+        for (let i = 0; i < 28; i++) {
+          const a = (i / 28) * Math.PI * 2, sp = G.rand(38, 66);
+          joy.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: i % 3 ? col : '#ffffff', s: 1, life: 1.1, g: 55, delay: 0.15 + k * 0.35 });
+        }
+      }
+    }
+    function drawJoy(c, dt) {
+      for (let i = joy.length - 1; i >= 0; i--) {
+        const q = joy[i];
+        if (q.delay > 0) { q.delay -= dt; continue; }
+        q.life -= dt;
+        if (q.life <= 0 || q.y > G.H + 4) { joy.splice(i, 1); continue; }
+        q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+        if (!q.g) q.vx += Math.sin(q.y * 0.08 + i) * 10 * dt;
+        c.globalAlpha = Math.min(1, q.life * 2);
+        c.fillStyle = q.c;
+        c.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s);
       }
       c.globalAlpha = 1;
     }
@@ -663,12 +774,51 @@
     }
 
     // ---------- first-time controls guide ----------
-    V.guide = !M.demo && M.teams[0].human === 0 && G.store.get('guideSeen', 0) < 3;
-    if (V.guide) G.store.set('guideSeen', G.store.get('guideSeen', 0) + 1);
+    const gKey = two ? 'guideSeen2p' : 'guideSeen';
+    V.guide = !M.demo && M.teams[0].human === 0 && G.store.get(gKey, 0) < (two ? 2 : 3);
+    if (V.guide) G.store.set(gKey, G.store.get(gKey, 0) + 1);
     V.guideT = 0;
+    V.guideFades = [0, 0];
+    function drawGuide2(c, dt) {
+      const W = G.W, H = G.H;
+      const label = (txt, x, y, col, seat) => {
+        const w = G.font.width(txt) + 8;
+        if (seat === 0) x = G.clamp(x, G.safe.l + w / 2 + 1, W / 2 - w / 2 - 2);
+        else if (seat === 1) x = G.clamp(x, W / 2 + w / 2 + 2, W - G.safe.r - w / 2 - 1);
+        c.fillStyle = 'rgba(0,0,30,0.75)';
+        c.fillRect(Math.round(x - w / 2), Math.round(y - 2), w, 11);
+        G.font.draw(c, txt, x, y, col, { align: 'center' });
+      };
+      let live = false;
+      for (const seat of [0, 1]) {
+        const bt = V.buttons2(seat), t = bt.t, i = t.i;
+        const acted = M.stats.passes[i] + M.stats.shots[i] + M.stats.tackles[i] > 0;
+        if (V.guideT > 25 || (acted && V.guideT > 3)) V.guideFades[seat] = Math.min(1, V.guideFades[seat] + dt * 2);
+        const a = 1 - V.guideFades[seat];
+        if (a <= 0) continue;
+        live = true;
+        c.globalAlpha = a;
+        const col = MARK[t.human], SR = stickR(t);
+        const sx = seat === 0 ? G.safe.l + SR + 20 : W - G.safe.r - SR - 20, sy = H - G.safe.b - SR - 18;
+        label('DRAG HERE TO RUN', sx, sy - SR - 12, col, seat);
+        c.fillStyle = col;
+        for (let k = 0; k < 2; k++) c.fillRect(sx - 1, sy - SR - 3 + k * 4, 2, 2);
+        if (t.assist) label('TAP: PASS / SHOOT', bt.B.x, bt.B.y - bt.B.r - 13, col, seat);
+        else {
+          label('SHOOT / SLIDE', bt.B.x, bt.B.y - bt.B.r - 13, '#ff9a8a', seat);
+          const wA = G.font.width('PASS / SWAP') + 8, lim = bt.B.x - bt.B.r - 2 - wA / 2;
+          label('PASS / SWAP', seat === 0 ? Math.min(bt.A.x, lim) : Math.max(bt.A.x, bt.B.x + bt.B.r + 2 + wA / 2), bt.A.y - bt.A.r - 13, '#8fc8ff', seat);
+        }
+      }
+      c.globalAlpha = 1 - Math.min(V.guideFades[0], V.guideFades[1]);
+      label('PAUSE', W - G.safe.r - 28, G.safe.t + 18, '#ffffff');
+      c.globalAlpha = 1;
+      if (!live) V.guide = false;
+    }
     function drawGuide(c, dt) {
       if (!V.guide) return;
       if (!M.paused) V.guideT += dt;
+      if (two) { drawGuide2(c, dt); return; }
       const acted = M.stats.passes[0] + M.stats.shots[0] + M.stats.tackles[0] > 0;
       if (V.guideT > 25 || (acted && V.guideT > 3)) { V.guideFade = (V.guideFade || 0) + dt * 2; if (V.guideFade >= 1) { V.guide = false; return; } }
       const a = 1 - (V.guideFade || 0);
@@ -687,8 +837,11 @@
         c.fillStyle = '#ffd23a';
         for (let i = 0; i < 3; i++) c.fillRect(sx - 1, sy - 26 + i * 4, 2, 2);
         const wA = G.font.width('PASS / SWAP') + 8, wB = G.font.width('SHOOT (HOLD) / SLIDE') + 8;
-        label('PASS / SWAP', bt.A.x - bt.A.r - 6 - wA / 2, bt.A.y - 4, '#8fc8ff');
-        label('SHOOT (HOLD) / SLIDE', Math.min(bt.B.x, W - G.safe.r - wB / 2 - 2), bt.B.y - bt.B.r - 13, '#ff9a8a');
+        if (padTeam(0) && padTeam(0).assist) label('TAP: PASS / SHOOT', Math.min(bt.B.x, W - G.safe.r - (G.font.width('TAP: PASS / SHOOT') + 8) / 2 - 2), bt.B.y - bt.B.r - 13, '#ffd23a');
+        else {
+          label('PASS / SWAP', bt.A.x - bt.A.r - 6 - wA / 2, bt.A.y - 4, '#8fc8ff');
+          label('SHOOT (HOLD) / SLIDE', Math.min(bt.B.x, W - G.safe.r - wB / 2 - 2), bt.B.y - bt.B.r - 13, '#ff9a8a');
+        }
         label('PAUSE', W - G.safe.r - 28, G.safe.t + 18);
       } else {
         const lines = ['ARROWS / WASD: RUN', 'X: PASS  (NO BALL: SWAP)', 'C: SHOOT - HOLD FOR POWER', 'C WITHOUT BALL: SLIDE TACKLE', 'STEER AFTER THE KICK = CURL', 'P / ESC: PAUSE'];
@@ -830,6 +983,7 @@
       }
 
       drawLighting(c, ox, oy, now);
+      if (joy.length) drawJoy(c, dt);
 
       // HUD
       if (M.state === 'replay') {
@@ -847,7 +1001,7 @@
       drawOwnerName(c);
       drawRestartHint(c);
       if (G.input.touchSeen && !M.demo && M.state !== 'halftime' && M.state !== 'fulltime') drawTouch(c);
-      drawGuide(c, dt);
+      if (M.state !== 'halftime' && M.state !== 'fulltime' && M.state !== 'prepens') drawGuide(c, dt);
     };
 
     V.snapCamera();

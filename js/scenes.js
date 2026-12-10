@@ -277,7 +277,9 @@
 
   // ================= MENU =================
   function startFriendly(twoPlayer) {
-    G.setScene('teams', { mode: twoPlayer ? '2p' : '1p' });
+    // two players on one touch screen, unless the last input came from keys/pads or two pads are connected
+    const touch = twoPlayer && I().touchSeen && I().lastDevice === 'touch' && padCount() < 2;
+    G.setScene('teams', { mode: twoPlayer ? '2p' : '1p', touch });
   }
 
   S.menu = {
@@ -296,10 +298,7 @@
           const live = c && c.status === 'playing';
           return { label: live ? 'CONTINUE CUP' : 'BOXING DAY CUP', action: () => (live ? G.setScene('cup') : (G.cup.clear(), G.setScene('teams', { mode: 'cup' }))) };
         })(),
-        (() => {
-          const off = I().lastDevice === 'touch' && !hasPads();
-          return { label: off ? '2 PLAYERS (KEYBOARD/PADS)' : '2 PLAYERS', action: () => startFriendly(true), disabled: off };
-        })(),
+        { label: '2 PLAYERS', action: () => startFriendly(true) },
         { label: 'WATCH A MATCH', action: () => G.setScene('match', demoParams('menu')) },
         { label: 'OPTIONS', action: () => G.setScene('options') },
         { label: 'HOW TO PLAY', action: () => G.setScene('howto') },
@@ -344,8 +343,8 @@
     },
   };
 
-  function hasPads() {
-    try { return navigator.getGamepads && Array.from(navigator.getGamepads()).filter(Boolean).length > 0; } catch (e) { return false; }
+  function padCount() {
+    try { return navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean).length : 0; } catch (e) { return 0; }
   }
 
   // ================= OPTIONS =================
@@ -362,6 +361,7 @@
       const its = [
         { label: 'MATCH LENGTH', value: () => `${Math.round((s.halfLen * 2) / 60)} MIN`, left: () => lenItem(-1), right: () => lenItem(1) },
         { label: 'DIFFICULTY', value: () => G.DIFFICULTY[s.difficulty].name, left: () => difItem(-1), right: () => difItem(1) },
+        { label: 'ASSIST (1P)', value: () => (s.assist ? 'ON' : 'OFF'), left: () => { s.assist = !s.assist; G.saveSettings(); }, right: () => { s.assist = !s.assist; G.saveSettings(); } },
         { label: 'WEATHER', value: () => (s.weather === 'random' ? 'RANDOM' : G.WEATHER[s.weather].name), left: () => wItem(-1), right: () => wItem(1) },
         { label: 'REPLAYS', value: () => (s.replays ? 'ON' : 'OFF'), left: () => { s.replays = !s.replays; G.saveSettings(); }, right: () => { s.replays = !s.replays; G.saveSettings(); } },
         { label: 'SOUND FX', value: () => (s.sfx ? 'ON' : 'OFF'), left: () => G.audio.setSfx(!s.sfx), right: () => G.audio.setSfx(!s.sfx) },
@@ -414,6 +414,9 @@
         ['#ffd23a', 'KEYBOARD'],
         ['#ffffff', 'ARROWS/WASD MOVE  X PASS  C SHOOT'],
         ['#ffffff', '2P: WASD+F/G  VS  ARROWS+./-'],
+        ['#ffd23a', '2 PLAYERS ON ONE TABLET'],
+        ['#ffffff', 'ONE HALF OF THE SCREEN EACH, SHIRT COLOURS'],
+        ['#ffffff', 'ASSIST: RUNS FOR YOU - TAP TO PASS/SHOOT'],
         ['#ffd23a', 'TIPS'],
         ['#c8d4ff', 'STEER AFTER A KICK FOR AFTERTOUCH'],
         ['#c8d4ff', 'HOLD SHOOT AS A PASS ARRIVES = VOLLEY'],
@@ -502,6 +505,7 @@
     enter(p) {
       this.t = 0;
       this.mode = p.mode || '1p';
+      this.touch = !!p.touch;
       this.step = 0;
       this.picks = [];
       const last = G.store.get('lastTeam', 'ARS');
@@ -509,6 +513,7 @@
     },
     title() {
       if (this.mode === 'cup') return 'CUP - CHOOSE YOUR TEAM';
+      if (this.mode === '2p' && this.touch) return this.step === 0 ? 'PLAYER 1 (LEFT) TEAM' : 'PLAYER 2 (RIGHT) TEAM';
       if (this.mode === '2p') return this.step === 0 ? 'PLAYER 1 TEAM' : 'PLAYER 2 TEAM';
       return this.step === 0 ? 'CHOOSE YOUR TEAM' : 'CHOOSE OPPONENT';
     },
@@ -521,7 +526,7 @@
       if (this.mode === 'cup') { G.cup.create(team.id); G.setScene('cup'); return; }
       this.step++;
       if (this.step >= 2) {
-        G.setScene('prematch', { home: this.picks[0], away: this.picks[1], mode: this.mode });
+        G.setScene('prematch', { home: this.picks[0], away: this.picks[1], mode: this.mode, touch: this.touch });
       } else {
         // move cursor somewhere else for the opponent
         this.cursor = (this.cursor + 11) % G.TEAMS.length;
@@ -551,7 +556,8 @@
     render(c) {
       const W = G.W, H = G.H;
       backdrop(c, this.t, { ground: false });
-      F().draw(c, this.title(), W / 2, 5, LOGO_GRAD, { align: 'center', shadow: '#000', scale: H >= 200 ? 2 : 1 });
+      const title = this.title();
+      F().draw(c, title, W / 2, 5, LOGO_GRAD, { align: 'center', shadow: '#000', scale: H >= 200 && F().width(title, 2) < W - 8 ? 2 : 1 });
       const n = G.TEAMS.length, rows = Math.ceil(n / 2);
       const top = 24, bottom = H - G.safe.b - 16;
       const rh = Math.max(11, Math.floor((bottom - top) / rows));
@@ -626,22 +632,46 @@
       this.kits = kits;
       this.homeNames = G.squadNames(p.home, true);
       this.awayNames = G.squadNames(p.away, false);
+      this.assistRects = [];
+    },
+    /** ASSIST switches: one per human player (2P: remembered per player) */
+    assistSlots() {
+      const s = G.settings;
+      if (this.p.mode === '2p') {
+        return [0, 1].map((i) => ({
+          i,
+          get: () => !!(s.assist2 && s.assist2[i]),
+          set: (v) => { s.assist2 = [!!(s.assist2 && s.assist2[0]), !!(s.assist2 && s.assist2[1])]; s.assist2[i] = v; G.saveSettings(); },
+        }));
+      }
+      return [{ i: 0, get: () => !!s.assist, set: (v) => { s.assist = v; G.saveSettings(); } }];
     },
     update(dt) {
       this.t += dt;
       if (this.t < 0.4) return;
-      if (I().menu.back || (this.backRect && tapIn(this.backRect))) {
+      const m = I().menu;
+      if (m.back || (this.backRect && tapIn(this.backRect))) {
         G.audio.back();
-        if (this.p.mode === 'cup') G.setScene('cup'); else G.setScene('teams', { mode: this.p.mode });
+        if (this.p.mode === 'cup') G.setScene('cup'); else G.setScene('teams', { mode: this.p.mode, touch: this.p.touch });
         return;
       }
-      if (I().menu.ok || anyTap()) {
+      const slots = this.assistSlots();
+      for (const r of this.assistRects) {
+        if (tapIn(r)) { const sl = slots[r.i]; sl.set(!sl.get()); G.audio.blip(); return; }
+      }
+      if (m.left || m.right) {
+        const sl = slots[m.right && slots.length > 1 ? 1 : 0];
+        sl.set(!sl.get()); G.audio.blip();
+        return;
+      }
+      if (m.ok || anyTap()) {
         G.audio.select();
-        const cup = this.p.mode === 'cup';
+        const cup = this.p.mode === 'cup', two = this.p.mode === '2p';
         G.setScene('match', {
           home: this.p.home, away: this.p.away,
-          humanHome: 0, humanAway: this.p.mode === '2p' ? 1 : -1,
-          twoPlayer: this.p.mode === '2p',
+          humanHome: 0, humanAway: two ? 1 : -1,
+          twoPlayer: two, touch2p: two && !!this.p.touch,
+          assist: [slots[0].get(), two && slots[1].get()],
           weather: this.weather, halfLen: G.settings.halfLen, difficulty: G.settings.difficulty,
           cup, needWinner: cup,
         });
@@ -665,8 +695,20 @@
       F().draw(c, h.name, W * 0.25, midY + 40, '#ffffff', { align: 'center', shadow: '#000' });
       F().draw(c, a.name, W * 0.75, midY + 40, '#ffffff', { align: 'center', shadow: '#000' });
       F().draw(c, 'V', W / 2, midY + 12, '#ffd23a', { align: 'center', scale: 3, shadow: '#000' });
+      if (this.p.mode === '2p') {
+        F().draw(c, 'P1', W * 0.25 - 24, midY + 10, '#ffd21a', { align: 'right', scale: 2, shadow: '#000' });
+        F().draw(c, 'P2', W * 0.75 + 24, midY + 10, '#3ee0ff', { scale: 2, shadow: '#000' });
+      }
+      // assist switches under the human team(s)
+      this.assistRects = [];
+      for (const sl of this.assistSlots()) {
+        const on = sl.get(), bw = 84, cx = sl.i ? W * 0.75 : W * 0.25;
+        const r = button(c, on ? 'ASSIST: ON' : 'ASSIST: OFF', Math.round(cx - bw / 2), midY + 50, bw, on, 13);
+        r.i = sl.i;
+        this.assistRects.push(r);
+      }
       // squads (if room)
-      const ly = midY + 52;
+      const ly = midY + 70;
       const lines = Math.min(11, Math.floor((H - ly - 52) / 8));
       if (lines >= 6) {
         for (let i = 0; i < lines; i++) {
@@ -716,6 +758,7 @@
     exit() {
       G.input.touchLayout = null;
       G.input.twoPlayer = false;
+      G.input.STICK_RS = null;
       G.audio.crowdStop();
       G.wakeLock.release();
     },
@@ -766,7 +809,7 @@
       if (M.state === 'replay' && (inp.menu.ok || anyTap() || inp.pads[0].aP || inp.pads[0].bP) && M.stateT > 0.3) { M.skipReplay(); return; }
       if (M.state === 'halftime') {
         M.update(dt);
-        if (M.stateT > 1.2 && (inp.menu.ok || anyTap() || M.stateT > 8 || this.p.demo)) M.startSecondHalf();
+        if (M.stateT > 1.2 && (inp.menu.ok || anyTap() || M.stateT > (this.p.touch2p ? 15 : 8) || this.p.demo)) M.startSecondHalf();
         return;
       }
       if (M.state === 'prepens') {
@@ -822,7 +865,9 @@
         if (g1[i]) F().draw(c, `${g1[i].name}${g1[i].own ? ' OG' : ''} ${g1[i].min}'`, W / 2 + 14, ly, '#c8d4ff');
         ly += 9;
       }
-      if (title === 'HALF TIME') {
+      if (title === 'HALF TIME' && this.p.touch2p) {
+        F().draw(c, 'CHANGE ENDS - SWAP SEATS!', W / 2, y + bh - 23, blink(0.4) ? '#ffd23a' : '#ffffff', { align: 'center', shadow: '#000' });
+      } else if (title === 'HALF TIME') {
         const note = M.lineVis < 0.85 ? 'GROUNDSTAFF SWEEP THE LINES' : 'FLOODLIGHTS ON FOR THE 2ND HALF';
         F().draw(c, note, W / 2, y + bh - 22, '#8fe08f', { align: 'center' });
       }
@@ -928,7 +973,7 @@
       const M = this.M;
       G.audio.select();
       G.audio.stopSong();
-      G.setScene('prematch', { home: M.opts.home, away: M.opts.away, mode: M.teams.every((x) => x.human >= 0) ? '2p' : '1p' });
+      G.setScene('prematch', { home: M.opts.home, away: M.opts.away, mode: M.teams.every((x) => x.human >= 0) ? '2p' : '1p', touch: !!M.opts.touch2p });
     },
   };
 })();

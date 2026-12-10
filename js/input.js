@@ -26,9 +26,11 @@
     taps: [],
     touchSeen: false,
     lastDevice: 'keyboard',
-    touchLayout: null, // fn(x,y) -> 'stick' | 'A' | 'B' | null
+    touchLayout: null, // fn(x,y) -> 'stick' | 'A' | 'B' (pad 0), 'stick1' | 'A1' | 'B1' (pad 1) | null
     stick: null, // {bx,by,x,y} for drawing
+    sticks: [null, null],
     STICK_R: 22,
+    STICK_RS: null,
     menu: { up: false, down: false, left: false, right: false, ok: false, back: false, pause: false },
     anyPressed: false,
     onGesture: null,
@@ -71,12 +73,14 @@
       if (isTouch) { I.touchSeen = true; I.lastDevice = 'touch'; }
       let role = null;
       if (I.touchLayout && isTouch) role = I.touchLayout(p.x, p.y);
-      if (role === 'stick') {
-        for (const q of pointers.values()) if (q.role === 'stick') role = null;
+      if (role && role[0] === 's') {
+        for (const q of pointers.values()) if (q.role === role) role = null;
       }
-      const ptr = { id: e.pointerId, x: p.x, y: p.y, bx: p.x, by: p.y, role, touch: isTouch };
+      const pi = rolePad(role);
+      const R = (I.STICK_RS && I.STICK_RS[pi]) || I.STICK_R;
+      const ptr = { id: e.pointerId, x: p.x, y: p.y, bx: p.x, by: p.y, role, touch: isTouch, R };
       pointers.set(e.pointerId, ptr);
-      if (role === 'A' || role === 'B') rolePressed.add(role);
+      if (role && role[0] !== 's') rolePressed.add(role);
       if (!role) pendingTaps.push({ x: p.x, y: p.y, touch: isTouch });
       gesture();
     }, { passive: false });
@@ -85,9 +89,9 @@
       if (!ptr) return;
       const p = toGame(e);
       ptr.x = p.x; ptr.y = p.y;
-      if (ptr.role === 'stick') {
+      if (ptr.role && ptr.role[0] === 's') {
         const dx = ptr.x - ptr.bx, dy = ptr.y - ptr.by;
-        const d = Math.hypot(dx, dy), R = I.STICK_R;
+        const d = Math.hypot(dx, dy), R = ptr.R;
         if (d > R) { ptr.bx = ptr.x - (dx / d) * R; ptr.by = ptr.y - (dy / d) * R; }
       }
     });
@@ -96,6 +100,8 @@
     cv.addEventListener('pointercancel', up);
     cv.addEventListener('lostpointercapture', up);
   };
+
+  function rolePad(role) { return role && role[role.length - 1] === '1' ? 1 : 0; }
 
   function anyKey(list) {
     for (const k of list) if (keys[k] || keyPressed.has(k)) return true;
@@ -192,21 +198,26 @@
     });
 
     // touch
-    I.stick = null;
+    I.sticks[0] = I.sticks[1] = null;
     for (const ptr of pointers.values()) {
-      if (ptr.role === 'stick') {
-        let dx = (ptr.x - ptr.bx) / I.STICK_R, dy = (ptr.y - ptr.by) / I.STICK_R;
+      if (!ptr.role) continue;
+      const pad = I.pads[rolePad(ptr.role)], k = ptr.role[0];
+      if (k === 's') {
+        let dx = (ptr.x - ptr.bx) / ptr.R, dy = (ptr.y - ptr.by) / ptr.R;
         const d = Math.hypot(dx, dy);
         if (d > 0.2) {
           const mm = Math.min(1, (d - 0.2) / 0.6);
-          p0.x += (dx / d) * mm; p0.y += (dy / d) * mm;
+          pad.x += (dx / d) * mm; pad.y += (dy / d) * mm;
         }
-        I.stick = { bx: ptr.bx, by: ptr.by, x: ptr.x, y: ptr.y };
-      } else if (ptr.role === 'A') p0.a = true;
-      else if (ptr.role === 'B') p0.b = true;
+        I.sticks[rolePad(ptr.role)] = { bx: ptr.bx, by: ptr.by, x: ptr.x, y: ptr.y, R: ptr.R };
+      } else if (k === 'A') pad.a = true;
+      else if (k === 'B') pad.b = true;
     }
-    if (rolePressed.has('A')) { p0.aP = true; p0.a = true; }
-    if (rolePressed.has('B')) { p0.bP = true; p0.b = true; }
+    I.stick = I.sticks[0];
+    for (const r of rolePressed) {
+      const pad = I.pads[rolePad(r)];
+      if (r[0] === 'A') { pad.aP = true; pad.a = true; } else if (r[0] === 'B') { pad.bP = true; pad.b = true; }
+    }
     rolePressed.clear();
 
     for (const pad of I.pads) {

@@ -42,6 +42,14 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
   - Uten ball: A = bytt spiller, B = takling (gli).
 - Tastatur: piler + X (A) / C (B). 2P: WASD+F/G og piler + . / -
 - Gamepad: standard (A=pass, B/X=skudd).
+- **2 PLAYERS på én skjerm** (touch, valgt automatisk når menyen ble trykket på og < 2 gamepads): venstre spiller styrer
+  laget som forsvarer venstre mål (flytende stikke i venstre ~30 %, PASS/SHOOT nederst rett til venstre for midten),
+  høyre speilvendt. Knapper/stikke i draktfarge med P1-gul/P2-cyan ring. Kontrollene følger laget ved sidebytte
+  («CHANGE ENDS - SWAP SEATS!»), er låst under straffekonk (keeper drar stikka opp/ned). Tastatur/pad-2P som før.
+- **ASSIST** (per spiller): bryter under laget på før-kamp-skjermen (2P husker per spiller i `settings.assist2`,
+  1P i `settings.assist`, også i OPTIONS som «ASSIST (1P)»). Uten stikke: løper mot ballen / fører ballen mot mål;
+  knapp med ball = skudd (< 170 px, ok vinkel) ellers pasning framover; uten ball = bytt spiller, aldri takling.
+  Store knapper, svakere motstander-keeper/taklinger, egne parametre mot CPU og mot menneske (`G.ASSIST`).
 
 ## Status / logg
 - 2026-12-09: Økt 1 — alt grunnleggende på plass og spillbart:
@@ -134,13 +142,28 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
       Resultat: målscorere i to kolonner (+N MORE), REMATCH-knapp. Draktvalg unngår hvitt mot snø.
   - Regresjon: monkey 12 kamper OK, straffer ~74 %, t_angle OK, cupflyt/UI-monkey/multitouch/egg-test uten feil.
 
+- 2026-12-10 (økt 8): **2 spillere på ett nettbrett + ASSIST** (se Kontroller).
+  - Input: to flytende stikker og knapper per pad (roller `stick`/`A`/`B` og `stick1`/`A1`/`B1`), opptil 4 fingre.
+  - Kampvisning: to sidelayouter i draktfarger, ballholdernavn ved radaren, hint og førstegangsguide per side,
+    konfetti/fyrverkeri + kort jingle når et assistert lag scorer.
+  - Rettet gammel bug: SWAP ble av og til opphevet i samme frame (nyvalgt spiller fikk samme knappetrykk).
+  - Balanse (8 kamper à 5 min, `tools/assist.js`): passiv assist mot JUNIOR 18-2, «trykker av og til» 44-2,
+    ustø stikke («wobbly») 16-13 (uten assist 0-78 / 0-72 / 0-37). 2P enkel bot mot assistert: passiv 22-3,
+    trykker 22-4 og 6-11 med sidene byttet (boten kan vinne, men må jobbe). Bot mot ustø-stikke-assist er fortsatt
+    ensidig (56-0) — stikka overstyrer autopiloten.
+  - Tester: monkey (nye moduser 2P-touch+assist med straffer, 1P-assist), `tools/qa/t_2p.js`, `tools/touch2p.py`
+    (1280×800 + 915×412, CDP-multitouch med 4 fingre, full flyt, straffekonk på touch, ASSIST via options).
+    Regresjon grønn (monkey, straffer ~74 %, t_angle, kick_first, cupflyt, UI-monkey, multitouch, egg-test).
+
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
 - `node tools/bot.js .` — enkel bot-spiller mot hvert nivå
 - `node tools/shoottest.js . [avstand] [frames-ladet] [nivå]` — skuddtreff-test
 - `node tools/pens.js . [antall]` — straffekonk-test
 - `node tools/monkey.js . [kamper] [halvtid-sek]` — tilfeldig-input stresstest
-- `python3 tools/uimonkey.py` / `tools/guide.py` — nettleser-tester (krever `python3 -m http.server 8091`)
+- `node tools/assist.js . [kamper] [halvtid-sek] [scenario]` — ASSIST-balanse (passiv/trykker/wobbly/bot, 1P og 2P)
+- `node tools/qa/t_2p.js` — seter, pad→lag, straffekonk-keeper, assisterte handlinger
+- `python3 tools/uimonkey.py` / `tools/guide.py` / `tools/touch2p.py` — nettleser-tester (krever `python3 -m http.server 8091`)
 
 ## Spørsmål stilt / svar
 - Plattform: nettbrett/mobil først, PC nice to have. Frist: innen lille julaften.

@@ -177,6 +177,13 @@
       if (!this.ok()) return;
       this._noise(this.ctx.currentTime, 0.18, 'lowpass', 900, 0.7, 0.3, null, 0.01);
     },
+    yay() {
+      if (!this.ok()) return;
+      const t = this.ctx.currentTime + 0.2;
+      const notes = [523, 659, 784, 1047, 784, 1047, 1319];
+      notes.forEach((f, i) => this._tone(t + i * 0.075, 'p25', f, f, i === notes.length - 1 ? 0.45 : 0.1, 0.075));
+      for (let i = 0; i < 5; i++) this._tone(t + 0.1 + i * 0.11, 'triangle', 2093 + i * 260, 2093 + i * 260, 0.14, 0.03);
+    },
 
     // ---------- crowd ----------
     crowdStart() {
