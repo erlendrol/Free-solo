@@ -229,6 +229,7 @@
     function updateCamera(dt, snap) {
       const b = M.ball;
       let tx = b.x, ty = b.y - b.z * 0.5;
+      if (b.owner && M.state === 'play' && b.owner.state !== 'hold') tx += M.helpers.into(b.owner.team) * Math.min(55, G.W * 0.12);
       if (M.state === 'play') { tx += G.clamp(b.vx * 0.3, -60, 60); ty += G.clamp(b.vy * 0.25, -40, 40); }
       const k = snap ? 1 : 1 - Math.exp(-dt * 4.2);
       V.cam.x += (tx - V.cam.x) * k;
@@ -414,7 +415,9 @@
       const bt = V.buttons();
       const p = humanTeam.controlled;
       const own = p && M.ball.owner === p;
-      const labels = own || M.state === 'restart' ? ['PASS', 'SHOOT'] : ['SWAP', 'SLIDE'];
+      const R = M.restart;
+      const mine = own || (M.state === 'restart' && R && R.team === humanTeam && R.taker && R.taker.role !== 'GK');
+      const labels = mine ? ['PASS', 'SHOOT'] : ['SWAP', 'SLIDE'];
       const pad = G.input.pads[0];
       const draw = (B, lab, down, col) => {
         c.globalAlpha = down ? 0.85 : 0.5;
@@ -513,10 +516,14 @@
       if (t.human < 0 || t.controlled !== R.taker) return;
       const touch = G.input.lastDevice === 'touch';
       let txt;
+      const A = touch ? 'PASS' : 'X', B = touch ? 'SHOOT' : 'C';
+      const dG = Math.hypot(M.helpers.attackX(t) - R.x, G.PITCH.CY - R.y);
       if (R.type === 'kickoff') txt = touch ? 'PASS TO KICK OFF' : 'PASS (X) TO KICK OFF';
       else if (R.type === 'penalty') txt = 'AIM UP/DOWN - SHOOT!';
-      else txt = touch ? 'PASS: SHORT   SHOOT: LONG' : 'X: SHORT   C: LONG';
-      if ((G.frame >> 4) & 1 || R.type === 'penalty') {
+      else if (R.type === 'corner') txt = `${A}: CROSS   ${B}: FAR POST`;
+      else if (R.type === 'freekick' && dG < 300) txt = `${A}: PASS   ${B}: SHOOT AT GOAL`;
+      else txt = `${A}: SHORT   ${B}: LONG`;
+      {
         const w = G.font.width(txt) + 8;
         c.fillStyle = 'rgba(0,0,0,0.55)';
         c.fillRect(Math.round(G.W / 2 - w / 2), Math.round(G.H * 0.56) - 2, w, 11);
@@ -662,8 +669,8 @@
     function drawGuide(c, dt) {
       if (!V.guide) return;
       if (!M.paused) V.guideT += dt;
-      const kicked = M.state === 'play' && M.teams[0].controlled && M.t > 2;
-      if (V.guideT > 9 || (kicked && V.guideT > 4)) { V.guideFade = (V.guideFade || 0) + dt * 2; if (V.guideFade >= 1) { V.guide = false; return; } }
+      const acted = M.stats.passes[0] + M.stats.shots[0] + M.stats.tackles[0] > 0;
+      if (V.guideT > 25 || (acted && V.guideT > 3)) { V.guideFade = (V.guideFade || 0) + dt * 2; if (V.guideFade >= 1) { V.guide = false; return; } }
       const a = 1 - (V.guideFade || 0);
       const W = G.W, H = G.H;
       c.globalAlpha = a;
@@ -679,9 +686,9 @@
         label('DRAG HERE TO RUN', Math.max(52, sx + 10), sy - 34, '#ffd23a');
         c.fillStyle = '#ffd23a';
         for (let i = 0; i < 3; i++) c.fillRect(sx - 1, sy - 26 + i * 4, 2, 2);
-        const wA = G.font.width('PASS / SWAP') + 8, wB = G.font.width('SHOOT: HOLD = HARDER') + 8;
+        const wA = G.font.width('PASS / SWAP') + 8, wB = G.font.width('SHOOT (HOLD) / SLIDE') + 8;
         label('PASS / SWAP', bt.A.x - bt.A.r - 6 - wA / 2, bt.A.y - 4, '#8fc8ff');
-        label('SHOOT: HOLD = HARDER', Math.min(bt.B.x, W - G.safe.r - wB / 2 - 2), bt.B.y - bt.B.r - 13, '#ff9a8a');
+        label('SHOOT (HOLD) / SLIDE', Math.min(bt.B.x, W - G.safe.r - wB / 2 - 2), bt.B.y - bt.B.r - 13, '#ff9a8a');
         label('PAUSE', W - G.safe.r - 28, G.safe.t + 18);
       } else {
         const lines = ['ARROWS / WASD: RUN', 'X: PASS  (NO BALL: SWAP)', 'C: SHOOT - HOLD FOR POWER', 'C WITHOUT BALL: SLIDE TACKLE', 'STEER AFTER THE KICK = CURL', 'P / ESC: PAUSE'];
@@ -740,11 +747,16 @@
         const p = t.controlled;
         if (p.state === 'lie' || p.state === 'slide') continue;
         const x = Math.round(p.x + ox), y = Math.round(p.y + oy);
-        c.fillStyle = t.human === 0 ? 'rgba(255,225,74,0.85)' : 'rgba(94,240,255,0.85)';
-        c.fillRect(x - 3, y - 3, 7, 1); c.fillRect(x - 3, y + 1, 7, 1);
-        c.fillRect(x - 5, y - 2, 2, 1); c.fillRect(x + 4, y - 2, 2, 1);
-        c.fillRect(x - 5, y, 2, 1); c.fillRect(x + 4, y, 2, 1);
-        c.fillRect(x - 6, y - 1, 1, 1); c.fillRect(x + 6, y - 1, 1, 1);
+        const ring = (dx, dy) => {
+          c.fillRect(x - 3 + dx, y - 3 + dy, 7, 1); c.fillRect(x - 3 + dx, y + 1 + dy, 7, 1);
+          c.fillRect(x - 5 + dx, y - 2 + dy, 2, 1); c.fillRect(x + 4 + dx, y - 2 + dy, 2, 1);
+          c.fillRect(x - 5 + dx, y + dy, 2, 1); c.fillRect(x + 4 + dx, y + dy, 2, 1);
+          c.fillRect(x - 6 + dx, y - 1 + dy, 1, 1); c.fillRect(x + 6 + dx, y - 1 + dy, 1, 1);
+        };
+        c.fillStyle = 'rgba(20,24,50,0.75)';
+        ring(0, 1); ring(0, -1); ring(1, 0); ring(-1, 0);
+        c.fillStyle = t.human === 0 ? '#ffd21a' : '#3ee0ff';
+        ring(0, 0);
       }
 
       // shadows (four faint ones under floodlights)
@@ -787,9 +799,11 @@
         if (t.human < 0 || !t.controlled || M.state === 'replay') continue;
         const p = t.controlled;
         const x = Math.round(p.x + ox), y = Math.round(p.y + oy);
-        c.fillStyle = t.human === 0 ? '#ffe14a' : '#5ef0ff';
-        const my = y - (p.state === 'lie' || p.state === 'slide' ? 8 : 19);
-        c.fillRect(x - 2, my, 5, 1); c.fillRect(x - 1, my + 1, 3, 1); c.fillRect(x, my + 2, 1, 1);
+        const my = y - (p.state === 'lie' || p.state === 'slide' ? 9 : 21);
+        c.fillStyle = '#14182e';
+        c.fillRect(x - 4, my - 1, 9, 3); c.fillRect(x - 3, my + 2, 7, 1); c.fillRect(x - 2, my + 3, 5, 1); c.fillRect(x - 1, my + 4, 3, 1);
+        c.fillStyle = t.human === 0 ? '#ffd21a' : '#3ee0ff';
+        c.fillRect(x - 3, my, 7, 1); c.fillRect(x - 2, my + 1, 5, 1); c.fillRect(x - 1, my + 2, 3, 1); c.fillRect(x, my + 3, 1, 1);
         if (p.charging) {
           const f = Math.min(1, p.charge / 0.55);
           c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(x - 7, my - 5, 14, 4);

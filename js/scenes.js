@@ -296,7 +296,10 @@
           const live = c && c.status === 'playing';
           return { label: live ? 'CONTINUE CUP' : 'BOXING DAY CUP', action: () => (live ? G.setScene('cup') : (G.cup.clear(), G.setScene('teams', { mode: 'cup' }))) };
         })(),
-        { label: '2 PLAYERS', action: () => startFriendly(true), disabled: I().lastDevice === 'touch' && !hasPads() },
+        (() => {
+          const off = I().lastDevice === 'touch' && !hasPads();
+          return { label: off ? '2 PLAYERS (KEYBOARD/PADS)' : '2 PLAYERS', action: () => startFriendly(true), disabled: off };
+        })(),
         { label: 'WATCH A MATCH', action: () => G.setScene('match', demoParams('menu')) },
         { label: 'OPTIONS', action: () => G.setScene('options') },
         { label: 'HOW TO PLAY', action: () => G.setScene('howto') },
@@ -405,8 +408,9 @@
       const lines = [
         ['#ffd23a', 'TOUCH'],
         ['#ffffff', 'LEFT SIDE: DRAG TO MOVE'],
-        ['#ffffff', 'PASS: PASS / SWITCH PLAYER'],
+        ['#ffffff', 'PASS: PASS / SWAP PLAYER'],
         ['#ffffff', 'SHOOT: HOLD+RELEASE / SLIDE TACKLE'],
+        ['#ffffff', 'II TOP RIGHT: PAUSE. YELLOW RING = YOU'],
         ['#ffd23a', 'KEYBOARD'],
         ['#ffffff', 'ARROWS/WASD MOVE  X PASS  C SHOOT'],
         ['#ffffff', '2P: WASD+F/G  VS  ARROWS+./-'],
@@ -414,11 +418,13 @@
         ['#c8d4ff', 'STEER AFTER A KICK FOR AFTERTOUCH'],
         ['#c8d4ff', 'HOLD SHOOT AS A PASS ARRIVES = VOLLEY'],
         ['#c8d4ff', 'SHOOT AWAY FROM GOAL = CROSS/LONG BALL'],
-        ['#c8d4ff', 'P/ESC PAUSES. KEEPERS CAN PICK UP'],
-        ['#c8d4ff', 'BACK-PASSES - IT IS STILL 1991!'],
+        ['#c8d4ff', 'PENALTY: AIM UP/DOWN. AS KEEPER, HOLD'],
+        ['#c8d4ff', 'UP/DOWN BEFORE THE KICK TO DIVE'],
+        ['#c8d4ff', 'KEEPERS MAY PICK UP BACK-PASSES (1991!)'],
       ];
-      const lh = Math.min(13, Math.floor((G.H - 40) / lines.length));
-      lines.forEach(([col, txt], i) => F().draw(c, txt, W / 2, 28 + i * lh, col, { align: 'center', shadow: '#000' }));
+      const lh = Math.min(13, Math.floor((G.H - 44) / lines.length));
+      lines.forEach(([col, txt], i) => F().draw(c, txt, W / 2, 26 + i * lh, col, { align: 'center', shadow: '#000' }));
+      if (blink(0.6)) F().draw(c, I().touchSeen ? 'TAP TO RETURN' : 'PRESS ANY KEY', W / 2, G.H - 10, '#ffd23a', { align: 'center', shadow: '#000' });
     },
   };
 
@@ -487,6 +493,7 @@
         c.fillRect(0, i, W, 1);
         c.fillRect(0, H - 1 - i, W, 1);
       }
+      if (blink(0.6)) F().draw(c, I().touchSeen ? 'TAP TO RETURN' : 'PRESS ANY KEY', W - G.safe.r - 4, H - 9, '#5a6a98', { align: 'right' });
     },
   };
 
@@ -578,15 +585,14 @@
     }
   }
 
-  function button(c, label, x, y, w, hot) {
-    const h = 11;
+  function button(c, label, x, y, w, hot, h = 11) {
     c.fillStyle = hot ? '#2a6ad8' : 'rgba(20,30,70,0.85)';
     c.fillRect(x, y, w, h);
     c.fillStyle = '#8aa0e0';
     c.fillRect(x, y, w, 1);
     c.fillStyle = '#0a1030';
     c.fillRect(x, y + h - 1, w, 1);
-    F().draw(c, label, x + w / 2, y + 2, '#ffffff', { align: 'center' });
+    F().draw(c, label, x + w / 2, y + Math.floor((h - 7) / 2), '#ffffff', { align: 'center' });
     return { x: x - 4, y: y - 6, w: w + 8, h: h + 12 };
   }
   G.uiButton = button;
@@ -695,6 +701,8 @@
       this.p = p;
       this.t = 0;
       G.input.twoPlayer = !!p.twoPlayer;
+      // while the controls guide is showing, let the newcomer kick off
+      if (!p.demo && p.humanHome === 0 && G.store.get('guideSeen', 0) < 3) p.humanKicksOff = true;
       this.M = G.createMatch(p);
       this.V = G.createMatchView(this.M);
       G.input.touchLayout = p.demo ? null : this.V.touchLayout;
@@ -850,6 +858,8 @@
     },
     update(dt) {
       this.t += dt;
+      if (this.t > 1 && this.rematchRect && tapIn(this.rematchRect)) { this.rematch(); return; }
+      if (this.t > 1 && !this.cup && (I().menu.left || I().menu.right)) { this.rematch(); return; }
       if (this.t > 1 && (I().menu.ok || anyTap() || I().menu.back)) {
         G.audio.select();
         if (this.cupState && this.cupState.status === 'won') { G.setScene('trophy', { id: this.cupState.my }); return; }
@@ -889,11 +899,13 @@
         y += 10;
       }
       y += 4;
-      for (const g of M.goals.slice(0, 6)) {
-        if (y > H - G.safe.b - 58) break;
-        const side = g.team === 0 ? -1 : 1;
-        F().draw(c, `${g.name}${g.own ? ' (OG)' : ''} ${g.min}'`, W / 2 + side * 60, y, '#c8d4ff', { align: 'center' });
-        y += 9;
+      // scorers, one column per team (so nothing is dropped on short screens)
+      const room = Math.max(1, Math.floor((H - G.safe.b - 58 - y) / 9) + 1);
+      for (const side of [0, 1]) {
+        const gs = M.goals.filter((g) => g.team === side);
+        const shown = gs.length > room ? gs.slice(0, room - 1) : gs;
+        shown.forEach((g, i) => F().draw(c, `${g.name}${g.own ? ' (OG)' : ''} ${g.min}'`, W / 2 + (side ? 60 : -60), y + i * 9, '#c8d4ff', { align: 'center' }));
+        if (gs.length > room) F().draw(c, `+${gs.length - shown.length} MORE`, W / 2 + (side ? 60 : -60), y + shown.length * 9, '#8090c8', { align: 'center' });
       }
       if (this.motm) {
         const p = this.motm;
@@ -909,6 +921,14 @@
       }
       if (this.rec) F().draw(c, `YOUR RECORD  W${this.rec.w} D${this.rec.d} L${this.rec.l}`, W / 2, H - G.safe.b - 30, '#8fe08f', { align: 'center', shadow: '#000' });
       if (t > 1 && blink(0.5)) F().draw(c, I().touchSeen ? 'TAP TO CONTINUE' : 'PRESS FIRE', W / 2, H - G.safe.b - 20, '#ffd23a', { align: 'center', shadow: '#000' });
+      this.rematchRect = null;
+      if (!this.cup && t > 1) this.rematchRect = button(c, I().touchSeen ? 'REMATCH' : 'REMATCH (<>)', W - G.safe.r - 74, H - G.safe.b - 22, 68, false, 15);
+    },
+    rematch() {
+      const M = this.M;
+      G.audio.select();
+      G.audio.stopSong();
+      G.setScene('prematch', { home: M.opts.home, away: M.opts.away, mode: M.teams.every((x) => x.human >= 0) ? '2p' : '1p' });
     },
   };
 })();

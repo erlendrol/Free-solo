@@ -84,7 +84,7 @@
         skin: G.SKINS[1], hair: G.HAIRS[6], keeper: false, santa: M.santa,
       },
     };
-    M.firstKick = Math.random() < 0.5 ? 0 : 1;
+    M.firstKick = o.humanKicksOff ? 0 : Math.random() < 0.5 ? 0 : 1;
     M.pred = [];
 
     // ---------------- helpers ----------------
@@ -160,7 +160,7 @@
       const t = p.team;
       const gx = attackX(t);
       const d0 = hyp(gx - p.x, CY - p.y);
-      const spread = (1 - acc) * 20 + d0 / 55;
+      const spread = (1 - acc) * 20 + d0 / 55 + Math.max(0, d0 - 170) / 11 + (power < 0.3 ? 5 : 0);
       const ty = CY + aimY * (GOAL_HW - 5) + rand(-1, 1) * spread;
       const bx = ball.owner === p ? ball.x : p.x, by = ball.owner === p ? ball.y : p.y;
       const dx = gx - bx, dy = ty - by, d = Math.max(1, hyp(dx, dy));
@@ -174,7 +174,7 @@
       M.stats.shots[t.i]++;
       p.stat.sh++;
       M.lastShot = { team: t, t: M.t, ty, h, d: d0 };
-      if (Math.abs(ty - CY) < GOAL_HW && h < BAR) M.stats.onTarget[t.i]++;
+      M.lastShot.counted = false;
     }
 
     // ---------------- teams ----------------
@@ -284,6 +284,17 @@
       taker.vx = taker.vy = 0; taker.dir = aim; taker.state = 'run'; taker.kickCd = 0;
       ball.owner = taker; ball.last = taker;
       R.taker = taker; R.phase = 'ready'; R.readyT = 0;
+      // throw-ins and deep free kicks: two team-mates come short to offer a pass
+      R.supports = [];
+      if (R.type === 'throwin' || (R.type === 'freekick' && hyp(attackX(t) - R.x, CY - R.y) > 260)) {
+        const cand = t.players.filter((q) => q !== taker && q.role !== 'GK' && q.state === 'run')
+          .sort((a, b) => hyp(a.x - R.x, a.y - R.y) - hyp(b.x - R.x, b.y - R.y)).slice(0, 2);
+        R.supports = cand;
+        cand.forEach((q) => {
+          const tg = supportSpot(R, cand.indexOf(q));
+          q.x = G.lerp(q.x, tg.x, 0.65); q.y = G.lerp(q.y, tg.y, 0.65);
+        });
+      }
       if (t.human >= 0 && taker.role !== 'GK') setControlled(t, taker);
       if (R.type === 'penalty' || R.type === 'corner') {
         for (const p of M.players) {
@@ -331,9 +342,16 @@
       return { x: G.lerp(base.x, mx, 0.6), y: G.lerp(base.y, my, 0.6) };
     }
 
+    function supportSpot(R, i) {
+      const iv = into(R.team), inward = R.y < CY ? 1 : -1;
+      const sx = i === 0 ? R.x + iv * 38 : R.x - iv * 22, sy = R.y + inward * (i === 0 ? 26 : 44);
+      return { x: clamp(sx, 10, PW - 10), y: clamp(sy, 8, PH - 8) };
+    }
+
     function restartTarget(p) {
       const R = M.restart, t = p.team;
       const att = t === R.team;
+      if (att && R.supports && R.supports.includes(p)) return supportSpot(R, R.supports.indexOf(p));
       let w = formationTarget(p, R.x, R.y, att);
       if (p.role === 'GK') return keeperHome(p);
       if (R.type === 'kickoff') return { x: p.x, y: p.y };
@@ -360,7 +378,7 @@
       }
       // keep the opposition away from the ball
       if (!att) {
-        const minD = R.type === 'throwin' ? 14 : 34;
+        const minD = R.type === 'throwin' ? 24 : 34;
         const dx = w.x - R.x, dy = w.y - R.y, d = hyp(dx, dy);
         if (d < minD) {
           const a = d > 0.1 ? Math.atan2(dy, dx) : Math.atan2(CY - R.y, ownX(t) - R.x);
@@ -558,17 +576,20 @@
         if (q) { passTo(p, q, inBox(p.team.opp, q.x, q.y, 10), true); return; }
       }
       const neutral = hyp(pad.x, pad.y) < 0.3;
-      let q = R && neutral && R.type !== 'penalty' ? safestMate(p, R.type === 'throwin' ? 140 : 220) : null;
+      let q = R && neutral && R.type !== 'penalty' ? safestMate(p, R.type === 'throwin' ? 85 : 220) || (R.type === 'throwin' ? safestMate(p, 140) : null) : null;
       if (!q) q = bestPassTarget(p, dir, { allowGK: depth(p.team, p.x) < 0.3 });
       if (!q) q = bestPassTarget(p, dir, { minCos: 0.25, allowGK: false });
       if (!q && R) q = nearestMate(p, R.type === 'throwin' ? 140 : 400);
-      if (q) passTo(p, q, R && R.type === 'throwin' ? dist(p, q) > 70 : false, true);
+      if (q) passTo(p, q, R && R.type === 'throwin' ? dist(p, q) > 95 : false, true);
       else kickDir(p, dir, R && R.type === 'throwin' ? 110 : 150, 0, true);
     }
 
     function humanKick(p, power, pad) {
       const t = p.team;
-      const dir = stickDir(p, pad);
+      let dir = stickDir(p, pad);
+      // a neutral stick never belts it back towards our own goal
+      const fwd = t.side === 0 ? 0 : Math.PI;
+      if (hyp(pad.x, pad.y) < 0.3 && Math.cos(dir - fwd) < 0) dir = fwd;
       const gx = attackX(t);
       const toGoal = Math.atan2(CY - p.y, gx - p.x);
       const dG = hyp(gx - p.x, CY - p.y);
@@ -665,6 +686,7 @@
     }
 
     function updateHumanSelection(t, dt) {
+      if (M.so) return;
       t.manualT -= dt;
       if (ball.owner && ball.owner.team === t) {
         if (ball.owner.role !== 'GK') setControlled(t, ball.owner);
@@ -842,22 +864,32 @@
       if (ball.z > 12) p *= 0.85;
       if (M.penalty && M.penalty.kicked) p = k.state === 'dive' ? 0.66 : Math.max(p * 0.7, d < 4 ? 0.6 : 0);
       const r = Math.random();
-      if (r < p * 0.55) { keeperHold(k); G.audio.cheer(0.4); M.stats.saves[t.i]++; k.stat.sv++; return true; }
+      if (r < p * 0.55) { if (shotOnTarget(t.opp)) { M.stats.saves[t.i]++; k.stat.sv++; } keeperHold(k); G.audio.cheer(0.4); return true; }
       if (r < p) {
-        // parry
+        // parry: usually back into play, sometimes tipped round the post for a corner
+        if (shotOnTarget(t.opp)) { M.stats.saves[t.i]++; k.stat.sv++; }
         const iv = into(t);
-        ball.vx = iv * rand(50, 120);
-        ball.vy = (ball.y < CY ? -1 : 1) * rand(70, 150);
+        if (Math.random() < 0.35 && Math.abs(ball.y - CY) < GOAL_HW + 10) {
+          ball.vx = -iv * rand(25, 60);
+          ball.vy = (ball.y < CY ? -1 : 1) * rand(110, 160);
+        } else {
+          ball.vx = iv * rand(50, 120);
+          ball.vy = (ball.y < CY ? -1 : 1) * rand(70, 150);
+        }
         ball.vz = rand(25, 70);
         ball.last = k; ball.after = null;
         M.pass = null;
         G.audio.kick(0.4);
         G.audio.ooh();
         M.say('SAVE!', 1.0, '#8fe08f');
-        M.stats.saves[t.i]++;
-        k.stat.sv++;
         return true;
       }
+      return false;
+    }
+
+    function shotOnTarget(team) {
+      const s = M.lastShot;
+      if (s && !s.counted && s.team === team && M.t - s.t < 2.5) { s.counted = true; M.stats.onTarget[team.i]++; return true; }
       return false;
     }
 
@@ -1405,6 +1437,7 @@
       const own = scorer && scorer.team !== t;
       if (scorer && !own) scorer.stat.g++;
       M.goals.push({ team: t.i, name: scorer ? scorer.name : '?', min: M.minute(), own });
+      if (!own) shotOnTarget(t);
       M.state = 'goal'; M.stateT = 0;
       M.goalTeam = t;
       M.scorer = own ? null : scorer;
@@ -1667,7 +1700,7 @@
       M.penalty = { t: 0, guess: G.pick([-1, -1, 0, 1, 1]), kicked: false };
       M.state = 'restart'; M.stateT = 0;
       M.soKickT = 0;
-      for (const tt of M.teams) if (tt.human >= 0) setControlled(tt, tt === t ? taker : tt.players[9]);
+      for (const tt of M.teams) if (tt.human >= 0) setControlled(tt, tt === t ? taker : tt.players[0]);
     }
     function soPlay(dt) {
       M.soKickT += dt;

@@ -2,7 +2,7 @@
 /* Core: namespace, utilities, screen scaling, scene manager, main loop */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '0.8.0';
+  G.VERSION = '0.9.0';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -95,8 +95,10 @@
     const dpr = window.devicePixelRatio || 1;
     const cw = window.innerWidth, ch = window.innerHeight;
     const pw = Math.max(1, Math.round(cw * dpr)), ph = Math.max(1, Math.round(ch * dpr));
-    const shortSide = Math.min(pw, ph);
-    const scale = Math.max(1, Math.round(shortSide / 216));
+    const shortSide = Math.min(pw, ph), longSide = Math.max(pw, ph);
+    let scale = Math.max(1, Math.round(shortSide / 216));
+    // keep at least ~420 px of pitch in view on 4:3 / 16:10 tablets
+    while (scale > 1 && longSide / scale < 420) scale--;
     G.W = Math.ceil(pw / scale);
     G.H = Math.ceil(ph / scale);
     G.scale = scale;

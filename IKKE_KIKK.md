@@ -110,7 +110,7 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
       maskable ikon, SW med 3 s nettverkstimeout, scroller-hilsener tidligere (vises før demo, idle 75 s).
     - QA-scenariotestene ligger nå i `tools/qa/` (`node tools/qa/t_angle.js` osv.).
   - **Påskeegg-agent** (egen worktree, branch `eggs`, merget): se seksjonen «Påskeegg».
-  - Kjent/akseptert: med *passiv* menneskespiller vinner CPU ofte første touch etter avspark/innkast.
+  - ~~Kjent/akseptert: med *passiv* menneskespiller vinner CPU ofte første touch etter avspark/innkast.~~ Rettet i økt 7.
 
 - 2026-12-10 (morgen, økt 7, «kjør finpuss»):
   - Ring under valgt spiller (gul/cyan), skjermristing ved stolpe/tverrligger/mål.
@@ -119,6 +119,20 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
   - **CREDITS**-skjerm (rulletekst med copper bars). Menyen bytter til to kolonner på veldig lave skjermer,
     logoen krymper under 200 px høyde.
   - Utkast til avsløring (README, Netlify, hilsen) nederst i denne fila.
+  - **Førstegangstest-agent** (spilte som ny spiller, mobil + nettbrett). Funn og rettelser:
+    - Nettbrett: skala begrenses så langsiden alltid viser ≥420 px (1280×800 → 427×267 @6x, ikke 320×200).
+    - Kamera leder litt foran ballholderen i angrepsretningen.
+    - Innkast/dype frisparker: to nærmeste medspillere kommer korte (`supportSpot`), motstandere holder 24 px.
+      Nøytral stikke på innkast → 200/200 til eget lag (før ~1/3).
+    - Mennesket tar avspark de første kampene (`humanKicksOff` når `guideSeen<3`); guiden står til man faktisk
+      har spilt/skutt/taklet. Nøytral stikke sparker aldri bakover (avspark + hold SHOOT ga selvmål-retning).
+    - Straffekonk: menneskets keeper markert og kan ikke byttes bort.
+    - Tydeligere markører (omrisset ring + pil), knappetekst PASS/SHOOT bare med egen ball, hint per dødballtype.
+    - Ekte «på mål»-tall (teller kun skudd som går i mål/reddes), redninger telles bare på skudd (MOTM ble
+      blåst opp av fangede innlegg), 35 % av parader går til corner, mer spredning på langskudd.
+    - Cup: «QUIT CUP» krever bekreftelse, høyere knapper, forklaring på ( ) = straffer.
+      Resultat: målscorere i to kolonner (+N MORE), REMATCH-knapp. Draktvalg unngår hvitt mot snø.
+  - Regresjon: monkey 12 kamper OK, straffer ~74 %, t_angle OK, cupflyt/UI-monkey/multitouch/egg-test uten feil.
 
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk

@@ -121,7 +121,10 @@
           const opp = tie.a === c.my ? tie.b : tie.a;
           G.setScene('prematch', { home: team(c.my), away: team(opp), mode: 'cup', round: c.round, weather: G.cup.weather(c) });
         }
-        if (tap(this.quitRect)) { G.audio.back(); G.cup.clear(); G.setScene('menu'); }
+        if (tap(this.quitRect)) {
+          if (this.quitArm && this.t - this.quitArm < 2.5) { G.audio.back(); G.cup.clear(); G.setScene('menu'); }
+          else { this.quitArm = this.t; G.audio.blip(); }
+        }
       } else if (m.ok || tap(this.playRect)) {
         G.audio.select();
         G.cup.clear();
@@ -185,14 +188,16 @@
       let msg;
       if (c.status === 'playing') {
         msg = `NEXT: ${ROUNDS[c.round]} - ${G.WEATHER[G.cup.weather(c)].name}`;
-        this.playRect = G.uiButton(c2, 'PLAY', W - G.safe.r - 56, fy, 50, true);
-        this.quitRect = G.uiButton(c2, 'QUIT CUP', W / 2 - 28, fy, 56);
+        this.playRect = G.uiButton(c2, 'PLAY', W - G.safe.r - 62, fy - 4, 56, true, 16);
+        const armed = this.quitArm && this.t - this.quitArm < 2.5;
+        this.quitRect = G.uiButton(c2, armed ? 'SURE? TAP' : 'QUIT CUP', W / 2 - 30, fy, 60);
       } else {
         msg = c.status === 'won' ? 'CUP WINNERS!' : `KNOCKED OUT IN THE ${ROUNDS[c.outRound]}`;
-        this.playRect = G.uiButton(c2, 'NEW CUP', W - G.safe.r - 62, fy, 56, true);
+        this.playRect = G.uiButton(c2, 'NEW CUP', W - G.safe.r - 62, fy - 4, 56, true, 16);
         this.quitRect = null;
       }
       F().draw(c2, msg, W / 2, fy - 11, c.status === 'out' ? '#ff8a6a' : '#ffd23a', { align: 'center', shadow: '#000' });
+      F().draw(c2, '( ) = PENALTIES', W - G.safe.r - 4, 4, '#5a6a98', { align: 'right' });
       this.backRect = G.uiButton(c2, 'MENU', G.safe.l + 6, fy, 40);
     },
   };

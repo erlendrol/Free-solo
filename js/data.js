@@ -56,7 +56,8 @@
     if (clash(hk, ak)) {
       let best = null, bestD = -1;
       for (const k of G.AWAY_KITS) {
-        const d = Math.min(G.colorDist(k.shirt, hk.shirt), G.colorDist(k.shirt, hk.shorts) + 60);
+        // contrast with the home side, and with the snow
+        const d = Math.min(G.colorDist(k.shirt, hk.shirt), G.colorDist(k.shirt, hk.shorts) + 60, G.colorDist(k.shirt, '#eef2f8') + 70);
         if (d > bestD) { bestD = d; best = k; }
       }
       ak = best;

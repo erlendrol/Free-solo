@@ -40,7 +40,7 @@ async def main():
         print('stick+B down', st2)
         await page.screenshot(path=f'{OUT}/mt_both.png')
         await touch('touchMove', [(1, s0[0]+84, s0[1]), (3, *B)])
-        await touch('touchEnd', [(1, s0[0]+84, s0[1])])  # releases finger 3
+        await touch('touchEnd', [(1, s0[0]+84, s0[1])])  # lift one finger first, then the other
         await page.wait_for_timeout(100)
         await touch('touchEnd', [])
         await page.wait_for_timeout(300)
