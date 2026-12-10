@@ -29,9 +29,9 @@
       const out = C(G.PAL.out), snow = C(G.PAL.snow), snow2 = C(G.PAL.snow2), track = C('#7d92c4'), red = C(G.PAL.red2), blue = C(G.PAL.blue2);
       // in-run: from the entrance (y 300) up to the take-off (y 210)
       const y0 = 302, y1 = 208, cx = 63;
-      p.fill(cx - 15, y1 - 2, cx + 15, y0 + 1, (x, y) => {
+      p.fill(cx - 18, y1 - 2, cx + 18, y0 + 1, (x, y) => {
         const k = (y - y1) / (y0 - y1);
-        const half = 8 + k * 4;
+        const half = 9 + k * 6;
         const d = Math.abs(x + 0.5 - cx);
         if (d > half + 2) return null;
         if (d > half) return (y >> 1) % 2 ? red : C('#f0f0f0'); // side rails

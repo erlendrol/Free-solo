@@ -49,7 +49,9 @@
       { id: 'lg3', rad: 2, e: 0.5, style: 'lane', pts: [[132, 50], [132, 78]] },
       { id: 'lg4', rad: 2, e: 0.5, style: 'lane', pts: [[156, 50], [156, 78]] },
       // ski jump ramp base (solid block on the playfield level, entrance open at the bottom)
-      { id: 'rampBase', rad: 1.5, e: 0.4, style: 'rampbase', pts: [[50, 300], [50, 268], [63, 259], [76, 268], [76, 300]] },
+      { id: 'rampBase', rad: 1.5, e: 0.4, style: 'rampbase', pts: [[46, 302], [46, 268], [63, 257], [80, 268], [80, 302]] },
+      // flared ramp mouth: guides near misses into the ski jump
+      { id: 'funnelR', rad: 1.5, e: 0.3, style: 'guide', pts: [[88, 317], [80, 302]] },
       // right block: cabin roof, saucer pocket, drop target backing
       { id: 'cabin', rad: 1.5, e: 0.4, style: 'cabin',
         pts: [[232, 191], [194, 204], ...arc(200, 236, 13, -125, 20, 10), [200, 268], [224, 300], [232, 306]] },
@@ -68,8 +70,8 @@
     // ---------- rubber posts ----------
     posts: [
       { x: 28, y: 318, r: 3, e: 0.6 },   // orbit wall end
-      { x: 50, y: 301, r: 3, e: 0.6 },   // ramp entrance corners
-      { x: 76, y: 301, r: 3, e: 0.6 },
+      { x: 46, y: 302, r: 2.5, e: 0.6 },  // ramp mouth corner / funnel end
+      { x: 88, y: 317, r: 2.5, e: 0.6 },
       { x: 24, y: 452, r: 3, e: 0.6 },   // separator tops
       { x: 216, y: 452, r: 3, e: 0.6 },
       { x: 42, y: 482, r: 3, e: 0.6 },   // sling corners
@@ -120,7 +122,7 @@
       { id: 'laneExit', a: [233, 150], b: [247, 150], dir: [0, -1] },
     ],
     spinner: { x: 18, y: 262, w: 16 },
-    saucer: { id: 'saucer', x: 200, y: 236, capR: 8, maxV: 700, eject: [-0.55, 0.83], ejectV: 300 },
+    saucer: { id: 'saucer', x: 200, y: 236, capR: 9.5, maxV: 820, eject: [-0.55, 0.83], ejectV: 300 },
     kickback: { x0: 8, x1: 24, y0: 572, y1: 600, v: -1080 },
 
     flippers: [
@@ -134,7 +136,7 @@
 
     // ---------- ramp (ski jump): incline -> flight -> wire, followed as a rail ----------
     ramp: {
-      entry: { a: [51.5, 298], b: [74.5, 298], dir: [0, -1] },
+      entry: { a: [47.5, 298], b: [78.5, 298], dir: [0, -1] },
       incline: [[63, 299], [63, 260], [63, 222], [63, 210]],
       flight: { from: [63, 210], to: [212, 112], dur: 0.62 },
       wire: [[212, 112], [222, 122], [227, 142], [227, 300], [227, 410], [223, 432], [212, 446], [208, 456]],

@@ -12,9 +12,12 @@
     microPx: 1.5,      // max ball travel per micro-step
     flipAcc: 560,      // flipper angular acceleration (rad/s^2) on the up-stroke
     flipMaxW: 34,      // ... capped angular speed
+    flipW0: 0,         // initial angular speed when the coil fires
+    flipFloor: 0,      // minimum shot speed as a fraction of the tip speed
     flipDownW: 22,     // return speed
     flipE: 0.5,        // flipper rubber restitution for real impacts
     mu: 0.12,          // tangential friction coefficient
+    flipMu: 0.5,       // ... on the flipper rubber while it swings (grip)
     restV: 70,         // below this normal speed contacts do not bounce
     dt: 1 / 480,
   };
@@ -214,7 +217,7 @@
       const on = f.pressed && this.flipperPower;
       if (on) {
         if (f.a > this.up) {
-          if (f.w > 0) f.w = 0; // was falling back
+          if (f.w > -P.flipW0) f.w = -P.flipW0; // solenoid kick (also cancels a falling flipper)
           f.w = Math.max(-P.flipMaxW, f.w - P.flipAcc * dt);
           f.a += f.w * dt;
           if (f.a <= this.up) { f.a = this.up; f.w = 0; }
@@ -264,7 +267,7 @@
     }
 
     // generic contact response against a surface moving with (svx, svy)
-    respond(b, nx, ny, pen, e, svx, svy) {
+    respond(b, nx, ny, pen, e, svx, svy, mu) {
       b.x += nx * pen; b.y += ny * pen;
       const rvx = b.vx - svx, rvy = b.vy - svy;
       const vn = rvx * nx + rvy * ny;
@@ -275,7 +278,7 @@
       let tx = rvx - vn * nx, ty = rvy - vn * ny;
       const vt = Math.hypot(tx, ty);
       let ft = 0;
-      if (vt > 1e-6) { ft = Math.min(vt, P.mu * jn * 0.35) / vt; }
+      if (vt > 1e-6) { ft = Math.min(vt, (mu == null ? P.mu : mu) * jn * 0.35) / vt; }
       b.vx += jn * nx - tx * ft;
       b.vy += jn * ny - ty * ft;
       return -vn;
@@ -359,7 +362,12 @@
       const svx = -w * py, svy = w * px;
       const rvn = (b.vx - svx) * nx + (b.vy - svy) * ny;
       const e = -rvn > 160 ? P.flipE : 0;
-      const imp = this.respond(b, nx, ny, rr - d, e, svx, svy);
+      const imp = this.respond(b, nx, ny, rr - d, e, svx, svy, Math.abs(f.dadt) > 1 ? P.flipMu : P.mu);
+      // a swinging flipper always gives a usable shot, even near the pivot
+      if (imp > 0 && f.dadt < -1 && P.flipFloor > 0) {
+        const vn = b.vx * nx + b.vy * ny, floor = P.flipFloor * -f.dadt * L;
+        if (vn < floor) { b.vx += (floor - vn) * nx; b.vy += (floor - vn) * ny; }
+      }
       if (imp > 0) {
         b.lastFlip = this.time;
         if (imp > 120) this.emit('hit', 'flipper', b, imp);
