@@ -454,21 +454,26 @@
       const w = this.w;
       for (const b of w.balls) {
         if (b.mode !== 'play' || w.inLane(b)) { b.stuckT = 0; b.ax = b.x; b.ay = b.y; continue; }
-        if (b.ax === undefined || Math.hypot(b.x - b.ax, b.y - b.ay) > 6) { b.ax = b.x; b.ay = b.y; b.stuckT = 0; b.nudged = false; continue; }
+        // forget an earlier nudge once the ball has really travelled away from that spot
+        if (b.nudgeX !== undefined && Math.hypot(b.x - b.nudgeX, b.y - b.nudgeY) > 90) b.nudgeX = undefined;
+        if (b.ax === undefined || Math.hypot(b.x - b.ax, b.y - b.ay) > 6) { b.ax = b.x; b.ay = b.y; b.stuckT = 0; continue; }
         // a ball cradled on a raised flipper is not stuck
         let cradled = false;
         for (const f of w.flippers) if (f.pressed && Math.hypot(b.x - f.x, b.y - f.y) < f.len + 10) cradled = true;
         if (cradled) { b.stuckT = 0; continue; }
         b.stuckT += dt;
-        if (b.stuckT > 3 && !b.nudged) {
-          b.nudged = true; b.stuckT = 0;
-          b.vy -= 260; b.vx += (Math.random() < 0.5 ? -1 : 1) * 140;
-          this.stats.stuckNudges++;
-          this.fx('autoNudge', { x: b.x, y: b.y });
-        } else if (b.stuckT > 3 && b.nudged) {
-          this.stats.stuckMoves++;
-          b.nudged = false; b.stuckT = 0;
-          this.rescue(b, 'stuck', b.x, b.y);
+        if (b.stuckT > 3) {
+          b.stuckT = 0;
+          if (b.nudgeX === undefined) {
+            b.nudgeX = b.x; b.nudgeY = b.y;
+            b.vy -= 260; b.vx += (Math.random() < 0.5 ? -1 : 1) * 140;
+            this.stats.stuckNudges++;
+            this.fx('autoNudge', { x: b.x, y: b.y });
+          } else {
+            this.stats.stuckMoves++;
+            b.nudgeX = undefined;
+            this.rescue(b, 'stuck', b.x, b.y);
+          }
         }
       }
     }

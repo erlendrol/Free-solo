@@ -42,20 +42,23 @@
       p.rect(cx - 9, y1 - 1, 18, 2, blue);
       p.outline(out, (v) => v >>> 24 === 255, false);
       p.text('HS140', cx - 9, 280, C('#3a4a8a'), true);
-      // wire ramp: two rails with ties
+      // wire ramp: two rails with ties at an even spacing along the whole path
       const wire = T.ramp.wire;
       const m2 = C('#e8ecf8'), m1 = C('#8890a8');
-      for (let i = 0; i + 1 < wire.length; i++) {
-        const [ax, ay] = wire[i], [bx, by] = wire[i + 1];
-        const L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L, ny = (bx - ax) / L;
-        for (const s of [-3.5, 3.5]) {
-          p.capsule(ax + nx * s, ay + ny * s, bx + nx * s, by + ny * s, 1.4, out);
-        }
-        for (let t = 0; t < L; t += 14) {
-          const x = ax + ((bx - ax) * t) / L, y = ay + ((by - ay) * t) / L;
-          p.capsule(x - nx * 4.5, y - ny * 4.5, x + nx * 4.5, y + ny * 4.5, 0.8, m1);
-        }
-        for (const s of [-3.5, 3.5]) p.capsule(ax + nx * s, ay + ny * s, bx + nx * s, by + ny * s, 0.6, m2);
+      const W = new G.World(T);
+      const len = W.rampWire.len;
+      const at = (sv) => { const q = W.pathPoint(W.rampWire, sv); const L = Math.hypot(q[2], q[3]) || 1; return [q[0], q[1], -q[3] / L, q[2] / L]; };
+      for (let sv = 0; sv < len; sv += 1) {
+        const [x, y, nx, ny] = at(sv), [x2, y2, nx2, ny2] = at(Math.min(len, sv + 1));
+        for (const o of [-3.5, 3.5]) p.capsule(x + nx * o, y + ny * o, x2 + nx2 * o, y2 + ny2 * o, 1.4, out);
+      }
+      for (let sv = 6; sv < len - 4; sv += 13) {
+        const [x, y, nx, ny] = at(sv);
+        p.capsule(x - nx * 4.5, y - ny * 4.5, x + nx * 4.5, y + ny * 4.5, 0.8, m1);
+      }
+      for (let sv = 0; sv < len; sv += 1) {
+        const [x, y, nx, ny] = at(sv), [x2, y2, nx2, ny2] = at(Math.min(len, sv + 1));
+        for (const o of [-3.5, 3.5]) p.capsule(x + nx * o, y + ny * o, x2 + nx2 * o, y2 + ny2 * o, 0.6, m2);
       }
       // landing funnel
       p.disc(wire[0][0], wire[0][1], 6, out); p.disc(wire[0][0], wire[0][1], 5, C('#5a6278')); p.disc(wire[0][0], wire[0][1], 3, C('#2a2e3c'));

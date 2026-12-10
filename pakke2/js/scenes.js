@@ -358,7 +358,7 @@
       ctx.globalAlpha = a;
       const touch = G.input.lastDevice === 'touch' || G.input.touchSeen;
       // left/right zones
-      const y = v.y + v.h - 70;
+      const y = Math.round(G.clamp(v.y + 476 - G.render.cam, v.y + 4, v.y + v.h - 30));
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.fillRect(v.x + 4, y, v.w / 2 - 8, 26); ctx.fillRect(v.x + v.w / 2 + 4, y, v.w / 2 - 8, 26);
       UI.text(ctx, touch ? 'TAP' : 'Z', v.x + v.w / 4, y + 3, '#ffd36a', 'center');

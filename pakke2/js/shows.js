@@ -35,10 +35,10 @@
       if (d.textW(s, 'h') <= W - 2) d.text(s, W / 2, 1, 4, 'h', 'c');
       else d.text(s, W / 2, 4, 4, 'b', 'c');
       // bottom line: ball, NORDLYS progress, multiplier
-      d.text(game.over ? 'GAME OVER' : 'BALL ' + game.ball, 1, 18, 2, 's');
+      d.text(game.over ? 'GAME OVER' : 'BALL ' + game.ball, 1, 18, 3, 's');
       const L = 'NORDLYS';
-      for (let i = 0; i < 7; i++) d.text(L[i], 34 + i * 4, 18, i < game.letters || game.multiball ? 4 : 1, 's');
-      d.text(game.multiball ? 'MB' : game.bonusX + 'X', W - 1, 18, 2, 's', 'r');
+      for (let i = 0; i < 7; i++) d.text(L[i], 34 + i * 4, 18, i < game.letters || game.multiball ? 4 : 2, 's');
+      d.text(game.multiball ? 'MB' : game.bonusX + 'X', W - 1, 18, 3, 's', 'r');
     },
     letters(n, prio) {
       D.show('letters', 1.6, (d, t) => {

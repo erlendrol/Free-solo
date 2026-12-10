@@ -93,11 +93,12 @@
     p.disc(188, 50, 2, C('#c8c098'));
     p.disc(183, 55, 1.4, C('#c8c098'));
     p.ring(186, 52, 7, 8.5, C('#2a3470'));
-    // ski jump hill far away (left): tower + in-run sloping down to the right
-    p.rect(40, 96, 3, 30, dark2);
-    p.rect(39, 94, 5, 3, dark2);
-    for (let i = 0; i < 26; i++) p.rect(42 + i, 97 + i * 0.95, 2, 2, snow);
-    p.set(41, 95, lit); p.set(41, 99, C(PAL.red2));
+    // ski jump far away (left): tower, in-run, take-off and the landing hill
+    const snowL = C(PAL.snow2);
+    p.rect(36, 92, 4, 26, dark2); p.rect(35, 90, 6, 3, dark2);
+    for (let i = 0; i < 16; i++) { p.rect(39 + i, 92 + i * 0.9, 2, 2, snow); }
+    for (let i = 0; i < 26; i++) { const y = 108 + i * 0.5 + i * i * 0.02; p.set(57 + i, Math.round(y), snowL); p.set(57 + i, Math.round(y) + 1, snow); }
+    p.set(37, 91, lit); p.set(38, 95, C(PAL.red2));
     // cathedral silhouette (right): nave, west towers, spire
     p.rect(150, 122, 30, 12, dark);
     p.rect(150, 114, 5, 20, dark); p.rect(158, 114, 5, 20, dark);
@@ -182,7 +183,7 @@
     const wall = T.walls.find((w) => w.id === 'cabin');
     const pts = wall.pts.slice();
     const l0 = C(PAL.log0), l1 = C(PAL.log1), l2 = C(PAL.log2), roof = C(PAL.red1), roof2 = C(PAL.red0), snow = C(PAL.snow), snow2 = C(PAL.snow2);
-    p.poly(pts.concat([[248, 306], [248, 191]]), (x, y) => {
+    p.poly(pts, (x, y) => {
       if (y < 214 - (x - 194) * 0.34 + 2) {
         // roof with snow on top
         const d = y - (204 - (x - 194) * 0.34);
@@ -248,16 +249,6 @@
 
   // ski-jump landing hill markings along the flight path, and small pines
   function paintHill(p, T) {
-    const F = T.ramp.flight;
-    const red = C(PAL.red2), blue = C(PAL.blue2), white = C(PAL.snow2);
-    const marks = [[0.35, '90'], [0.55, 'K'], [0.72, ''], [0.86, 'HS']];
-    for (const [u, lab] of marks) {
-      const x = F.from[0] + (F.to[0] - F.from[0]) * u, y = F.from[1] + (F.to[1] - F.from[1]) * u;
-      const col = lab === 'K' ? red : lab === 'HS' ? red : blue;
-      // short line across the flight direction
-      for (let k = -5; k <= 5; k++) p.set(Math.round(x + k * 0.55), Math.round(y + k * 0.83), col);
-      if (lab) p.text(lab, Math.round(x + 4), Math.round(y - 3), white, true);
-    }
     const pine = (x, y, s) => {
       const g = C(PAL.green0), sn = C(PAL.snow2);
       for (let j = 0; j < s; j++) { const hw = Math.floor(j / 2); for (let i = -hw; i <= hw; i++) p.set(x + i, y + j, (j % 3 === 0 && i < 0) ? sn : g); }

@@ -402,12 +402,13 @@
           } else if (along > 0) this.emit('trigger', t.id, b, along);
         }
       }
-      // ramp entrance
+      // ramp entrance (and a safety net: a ball found inside the ramp mouth goes up the ramp)
       const re = this.rampEntry;
       if (segCross(ox, oy, b.x, b.y, re.ax, re.ay, re.bx, re.by)) {
         const along = b.vx * re.dir[0] + b.vy * re.dir[1];
-        if (along > 0) this.enterRamp(b, along);
+        if (along > 0) { this.enterRamp(b, along); return; }
       }
+      if (b.y < re.ay - 1 && b.y > 262 && b.x > re.ax && b.x < re.bx) { this.enterRamp(b, Math.max(30, -b.vy)); return; }
       // saucer
       const S = this.saucer;
       if (!S.ball && S.ignore <= 0) {

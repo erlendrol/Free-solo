@@ -142,6 +142,20 @@
     },
   };
 
+  // smooth the wire with Chaikin corner cutting (keeps the end points)
+  function chaikin(pts, n) {
+    for (let k = 0; k < n; k++) {
+      const out = [pts[0]];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+        out.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25], [ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
+      }
+      out.push(pts[pts.length - 1]);
+      pts = out;
+    }
+    return pts;
+  }
+  T.ramp.wire = chaikin(T.ramp.wire, 3);
   T.arc = arc;
   G.TABLE = T;
 })();
