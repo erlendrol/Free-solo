@@ -1,10 +1,10 @@
 # Browser test: layouts, multitouch flippers, plunger, nudge, pause/back, full game flow, errors, frame time.
-# usage: (python3 -m http.server 8092 in repo root) python3 pakke2/tools/browser_test.py [outdir]
+# usage: (python3 -m http.server 8092 in repo root) python3 nordlys/tools/browser_test.py [outdir]
 import asyncio, sys, json
 from playwright.async_api import async_playwright
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/pb_shots'
 import os; os.makedirs(OUT, exist_ok=True)
-URL = 'http://localhost:8092/pakke2/index.html'
+URL = 'http://localhost:8092/nordlys/index.html'
 VIEWS = [(1280, 800, 1, False, 'tab_land_pc'), (800, 1280, 2, True, 'tab_port'), (915, 412, 2.625, True, 'phone_land'), (412, 915, 2.625, True, 'phone_port'), (1280, 800, 1.5, True, 'tab_land_touch')]
 fails = []
 def check(ok, msg):

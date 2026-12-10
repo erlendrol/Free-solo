@@ -16,7 +16,7 @@ async def main():
         errs = []
         page.on('pageerror', lambda e: errs.append(str(e)))
         page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' else None)
-        await page.goto('http://localhost:8092/pakke2/index.html')
+        await page.goto('http://localhost:8092/nordlys/index.html')
         await page.wait_for_timeout(600)
         if js:
             r = await page.evaluate(js)

@@ -6,14 +6,17 @@
   const G = (window.G = window.G || {});
 
   const P = {
-    g: 620,            // table slope gravity (px/s^2)
+    g: 540,            // table slope gravity (px/s^2) - a touch floaty, easier to follow
     maxV: 1750,        // speed cap
     drag: 0.06,        // rolling/air loss per second
     microPx: 1.5,      // max ball travel per micro-step
     flipAcc: 560,      // flipper angular acceleration (rad/s^2) on the up-stroke
     flipMaxW: 34,      // ... capped angular speed
     flipW0: 0,         // initial angular speed when the coil fires
-    flipFloor: 0,      // minimum shot speed as a fraction of the tip speed
+    flipFloor: 0,      // (unused) minimum normal speed while in contact
+    flipMinV: 800,     // minimum speed when a ball leaves a swinging flipper (no dribbles near the pivot)
+    flipRoll: 10,      // drag on a ball rolling along a resting flipper (1/s): wider timing windows
+    flipRollMax: 70,   // ... above this speed
     flipDownW: 22,     // return speed
     flipE: 0.5,        // flipper rubber restitution for real impacts
     mu: 0.12,          // tangential friction coefficient
@@ -239,6 +242,8 @@
       if (sp > P.maxV) { b.vx *= P.maxV / sp; b.vy *= P.maxV / sp; sp = P.maxV; }
       const n = Math.min(10, Math.max(1, Math.ceil((sp * dt) / P.microPx)));
       const h = dt / n;
+      this.hstep = h;
+      b.fcNow = false;
       for (let i = 0; i < n && b.mode === 'play'; i++) {
         const ox = b.x, oy = b.y;
         b.x += b.vx * h; b.y += b.vy * h;
@@ -247,6 +252,12 @@
         this.antiTunnel(b, ox, oy);
         this.sensors(b, ox, oy);
       }
+      // the ball has just left a swinging flipper: make sure even a shot from near the pivot goes somewhere
+      if (b.fcLast && !b.fcNow && P.flipMinV > 0) {
+        const v = Math.hypot(b.vx, b.vy);
+        if (v > 40 && v < P.flipMinV) { b.vx *= P.flipMinV / v; b.vy *= P.flipMinV / v; }
+      }
+      b.fcLast = b.fcNow;
     }
 
     collide(b, h) {
@@ -368,6 +379,13 @@
         const vn = b.vx * nx + b.vy * ny, floor = P.flipFloor * -f.dadt * L;
         if (vn < floor) { b.vx += (floor - vn) * nx; b.vy += (floor - vn) * ny; }
       }
+      if (f.dadt < -1) b.fcNow = true;
+      else if (P.flipRoll > 0 && Math.abs(f.dadt) < 1) {
+        // rubber: a ball rolling along a resting flipper is slowed a little (wider timing windows)
+        const tx = -ny, ty = nx, vt = b.vx * tx + b.vy * ty;
+        const lim = P.flipRollMax;
+        if (Math.abs(vt) > lim) { const k = Math.exp(-P.flipRoll * this.hstep); const nv = Math.sign(vt) * (lim + (Math.abs(vt) - lim) * k); b.vx += (nv - vt) * tx; b.vy += (nv - vt) * ty; }
+      }
       if (imp > 0) {
         b.lastFlip = this.time;
         if (imp > 120) this.emit('hit', 'flipper', b, imp);
@@ -416,7 +434,7 @@
         const along = b.vx * re.dir[0] + b.vy * re.dir[1];
         if (along > 0) { this.enterRamp(b, along); return; }
       }
-      if (b.y < re.ay - 1 && b.y > 262 && b.x > re.ax && b.x < re.bx) { this.enterRamp(b, Math.max(30, -b.vy)); return; }
+      if (b.y < re.ay - 1 && b.y > 280 && b.x > re.ax && b.x < re.bx) { this.enterRamp(b, Math.max(30, -b.vy)); return; }
       // saucer
       const S = this.saucer;
       if (!S.ball && S.ignore <= 0) {

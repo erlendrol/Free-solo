@@ -1,5 +1,5 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'pb92-v2';
+const CACHE = 'nordlys-v3';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/core.js', './js/font.js', './js/pix.js', './js/table.js', './js/physics.js', './js/rules.js', './js/art.js',
@@ -13,7 +13,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('pb92-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => (k.startsWith('nordlys-') || k.startsWith('pb92-')) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 

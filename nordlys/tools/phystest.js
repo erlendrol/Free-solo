@@ -53,12 +53,11 @@ function pip(pts, x, y) {
 const BLOCKS = [
   T.walls.find((w) => w.id === 'cabin').pts,
   T.walls.find((w) => w.id === 'lysBlock').pts,
-  T.walls.find((w) => w.id === 'kBlock').pts.concat([[0, 412], [0, 372]]),
 ];
 const rampBase = T.walls.find((w) => w.id === 'rampBase').pts;
 function inBlock(x, y) {
   for (const b of BLOCKS) if (pip(b, x, y)) return true;
-  if (y < 297 && pip(rampBase, x, y)) return true;
+  if (pip(rampBase, x, y)) return true;
   return false;
 }
 

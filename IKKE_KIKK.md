@@ -329,12 +329,12 @@ hoppbakke, bryggerekke, pipe/hytte, slede. Pinball er perfekt for touch: venstre
 høyre halvdel = høyre flipper.
 
 ## Rammer
-- Ligger i `pakke2/` (selvstendig: egen `index.html`, css, js, manifest, `sw.js` med scope `./`, ikoner).
+- Ligger i `nordlys/` (selvstendig: egen `index.html`, css, js, manifest, `sw.js` med scope `./`, ikoner).
 - Utvikles **kun på branch `verksted`** (Netlify deployer bare `main`, så ingenting vises før avsløring).
 - Vanilla HTML/CSS/JS, klassiske script-tags, ingen build. Lagring med prefiks `pb92_` (+ minne-fallback).
-- Kjør lokalt: `python3 -m http.server 8092` i repo-roten → `http://localhost:8092/pakke2/`.
+- Kjør lokalt: `python3 -m http.server 8092` i repo-roten → `http://localhost:8092/nordlys/`.
 
-## Arkitektur (`pakke2/js/`)
+## Arkitektur (`nordlys/js/`)
 - `core.js` — namespace `G`, utils, store, innstillinger, skjermlayout (stående/liggende), scener, løkke.
 - `font.js` — 5x7-font (fra pakke 1) + ny 3x5-minifont.
 - `pix.js` — liten programvare-rasterizer for skarp pikselkunst (polygoner, kapsler, Bayer-dithering, omriss).
@@ -389,13 +389,13 @@ høyre halvdel = høyre flipper.
 - Hoppbakken heter HS140 (Granåsen), hoppbakke og Nidarosdomen-silhuett i fjellet, bryggerekke à la Bakklandet.
 - Standard-highscore har ERL på 5. plass.
 
-## Verktøy (`pakke2/tools/`)
-- `node pakke2/tools/phystest.js [antall]` — tilfeldige kuler (posisjon/fart/flipper-mønstre), skudd i maks fart
+## Verktøy (`nordlys/tools/`)
+- `node nordlys/tools/phystest.js [antall]` — tilfeldige kuler (posisjon/fart/flipper-mønstre), skudd i maks fart
   mot alle vegger/stolper/flippere, uavhengige invarianter (ute av bordet, inne i blokker, kryssing av vegger,
   NaN), stuck-redning (hylle + dyp kopp), skuddkart fra vugge.
-- `node pakke2/tools/soak.js [spill] [ferdighet]` — bot spiller hele spill: kulelevetid, rampe/saucer/orbit/multiball per spill.
-- `node pakke2/tools/shots.js`, `tools/trace.js` + `tools/plot.py` — skuddkart og banetegning til PNG (debug).
-- `python3 pakke2/tools/browser_test.py [mappe]` — Playwright: 1280×800 (PC + touch), 800×1280, 915×412,
+- `node nordlys/tools/soak.js [spill] [ferdighet]` — bot spiller hele spill: kulelevetid, rampe/saucer/orbit/multiball per spill.
+- `node nordlys/tools/shots.js`, `tools/trace.js` + `tools/plot.py` — skuddkart og banetegning til PNG (debug).
+- `python3 nordlys/tools/browser_test.py [mappe]` — Playwright: 1280×800 (PC + touch), 800×1280, 915×412,
   412×915: én-trykks start, stempel hold/slipp, begge flippere samtidig (CDP multitouch), sveip-nudge,
   pause/tilbakeknapp, multiball, full flyt drain → bonus → game over → initialer → highscore, menyer, konsollfeil,
   frametid. `tools/shot.py` = enkelt skjermbilde.

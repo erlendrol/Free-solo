@@ -305,11 +305,13 @@
     // blocks filled
     const blk = T.walls.find((w) => w.id === 'lysBlock');
     p.poly(blk.pts, (x, y) => (y < 211 - Math.abs(x - 120) * 0.38 + 3 ? C(PAL.snow2) : C(PAL.log1)));
-    const kb = T.walls.find((w) => w.id === 'kBlock');
-    p.poly(kb.pts.concat([[8, 372]]), (x, y) => (hash(x, y) > 0.5 ? C('#4a5068') : C('#363a50')));
-    // the ramp base shows as a dark slot
+    // the ski jump hill under the in-run: snowy slope
     const rb = T.walls.find((w) => w.id === 'rampBase');
-    p.poly(rb.pts, C('#101428'));
+    p.poly(rb.pts, (x, y) => { const n = hash(x, y); return n > 0.93 ? C(PAL.snow) : (x + y * 2) % 7 === 0 ? C(PAL.snow3) : C(PAL.snow2); });
+    for (const [x, y] of [[44, 196], [41, 222], [40, 248], [42, 274], [39, 300]]) {
+      for (let j = 0; j < 8; j++) { const hw = j >> 1; for (let i = -hw; i <= hw; i++) p.set(x + i, y + j, j % 3 === 0 && i < 0 ? C(PAL.snow) : C(PAL.green0)); }
+      p.set(x, y + 8, C('#2a1408'));
+    }
   }
 
   function drawPosts(p, T) {
@@ -356,16 +358,16 @@
     // shots
     { id: 'rampArrow', x: 63, y: 318, kind: 'arrow', r: 6, col: 'blue', ang: -90, label: 'JUMP', lx: 63, ly: 327 },
     { id: 'jackpot', x: 63, y: 339, kind: 'rect', w: 31, h: 8, col: 'red', label: 'JACKPOT' },
-    { id: 'orbitArrow', x: 18, y: 342, kind: 'arrow', r: 5, col: 'green', ang: -90 },
-    { id: 'extraBall', x: 18, y: 356, kind: 'round', r: 3.5, col: 'red', label: 'EB', inner: true },
+    { id: 'orbitArrow', x: 21, y: 350, kind: 'arrow', r: 5, col: 'green', ang: -90 },
+    { id: 'extraBall', x: 21, y: 364, kind: 'round', r: 3.5, col: 'red', label: 'EB', inner: true },
     { id: 'saucerArrow', x: 181, y: 262, kind: 'arrow', r: 6, col: 'gold', ang: -55, label: 'GAVE', lx: 170, ly: 270 },
-    { id: 'drop1', x: 195, y: 283, kind: 'round', r: 2.5, col: 'red' },
-    { id: 'drop2', x: 203, y: 294, kind: 'round', r: 2.5, col: 'gold' },
-    { id: 'drop3', x: 211, y: 305, kind: 'round', r: 2.5, col: 'green' },
+    { id: 'drop1', x: 195, y: 298, kind: 'round', r: 2.5, col: 'red' },
+    { id: 'drop2', x: 203, y: 309, kind: 'round', r: 2.5, col: 'gold' },
+    { id: 'drop3', x: 211, y: 320, kind: 'round', r: 2.5, col: 'green' },
     { id: 'lysL', x: 106, y: 228, kind: 'round', r: 2.5, col: 'gold', label: 'L', ly: 233, lside: true },
     { id: 'lysY', x: 120, y: 228, kind: 'round', r: 2.5, col: 'gold', label: 'Y', ly: 233, lside: true },
     { id: 'lysS', x: 134, y: 228, kind: 'round', r: 2.5, col: 'gold', label: 'S', ly: 233, lside: true },
-    { id: 'kTarget', x: 27, y: 392, kind: 'round', r: 2.5, col: 'green' },
+    { id: 'kTarget', x: 51, y: 326, kind: 'round', r: 2.5, col: 'green' },
     // bonus multipliers
     { id: 'x2', x: 96, y: 466, kind: 'round', r: 4, col: 'blue', label: '2', inner: true },
     { id: 'x3', x: 108, y: 470, kind: 'round', r: 4, col: 'blue', label: '3', inner: true },
