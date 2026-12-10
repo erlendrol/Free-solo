@@ -75,17 +75,84 @@
     GLYPHS[ch] = RAW[ch].split(' ').filter(Boolean).map((r) => r.split('').map((c) => c === '#'));
   }
 
+
+  // 3x5 mini font for labels
+  const RAW_SMALL = {
+    A: '.#. #.# ### #.# #.#',
+    B: '##. #.# ##. #.# ##.',
+    C: '.## #.. #.. #.. .##',
+    D: '##. #.# #.# #.# ##.',
+    E: '### #.. ##. #.. ###',
+    F: '### #.. ##. #.. #..',
+    G: '.## #.. #.# #.# .##',
+    H: '#.# #.# ### #.# #.#',
+    I: '### .#. .#. .#. ###',
+    J: '..# ..# ..# #.# .#.',
+    K: '#.# #.# ##. #.# #.#',
+    L: '#.. #.. #.. #.. ###',
+    M: '#.# ### ### #.# #.#',
+    N: '##. #.# #.# #.# #.#',
+    O: '.#. #.# #.# #.# .#.',
+    P: '##. #.# ##. #.. #..',
+    Q: '.#. #.# #.# ##. .##',
+    R: '##. #.# ##. #.# #.#',
+    S: '.## #.. .#. ..# ##.',
+    T: '### .#. .#. .#. .#.',
+    U: '#.# #.# #.# #.# ###',
+    V: '#.# #.# #.# #.# .#.',
+    W: '#.# #.# ### ### #.#',
+    X: '#.# #.# .#. #.# #.#',
+    Y: '#.# #.# .#. .#. .#.',
+    Z: '### ..# .#. #.. ###',
+    '0': '### #.# #.# #.# ###',
+    '1': '.#. ##. .#. .#. ###',
+    '2': '##. ..# .#. #.. ###',
+    '3': '##. ..# .#. ..# ##.',
+    '4': '#.# #.# ### ..# ..#',
+    '5': '### #.. ##. ..# ##.',
+    '6': '.## #.. ### #.# ###',
+    '7': '### ..# .#. .#. .#.',
+    '8': '### #.# ### #.# ###',
+    '9': '### #.# ### ..# ##.',
+    'Ø': '.## #.# ### #.# ##.',
+    'Æ': '.## ##. ### ##. #.#',
+    'Å': '.#. ... ### #.# #.#',
+    '.': '... ... ... ... .#.',
+    ',': '... ... ... .#. #..',
+    ':': '... .#. ... .#. ...',
+    '!': '.#. .#. .#. ... .#.',
+    '?': '##. ..# .#. ... .#.',
+    '-': '... ... ### ... ...',
+    '+': '... .#. ### .#. ...',
+    '/': '..# ..# .#. #.. #..',
+    "'": '.#. .#. ... ... ...',
+    '(': '.#. #.. #.. #.. .#.',
+    ')': '.#. ..# ..# ..# .#.',
+    '%': '#.# ..# .#. #.. #.#',
+    '&': '.#. #.# .#. #.# .##',
+    '=': '... ### ... ### ...',
+    '>': '#.. .#. ..# .#. #..',
+    '<': '..# .#. #.. .#. ..#',
+    '*': '... #.# .#. #.# ...',
+    '#': '#.# ### #.# ### #.#',
+    '"': '#.# #.# ... ... ...',
+    '_': '... ... ... ... ###',
+  };
+  const SMALL = {};
+  for (const ch in RAW_SMALL) SMALL[ch] = RAW_SMALL[ch].split(' ').map((r) => r.split('').map((c) => c === '#'));
+
   const cache = new Map();
 
-  function glyphCanvas(ch, color, scale) {
-    const key = ch + '|' + (Array.isArray(color) ? color.join(',') : color) + '|' + scale;
+  function glyphCanvas(ch, color, scale, small) {
+    const key = (small ? 's' : '') + ch + '|' + (Array.isArray(color) ? color.join(',') : color) + '|' + scale;
     let c = cache.get(key);
     if (c) return c;
-    const g = GLYPHS[ch] || GLYPHS['?'];
-    const [cv, x] = G.makeCanvas(5 * scale, 7 * scale);
-    for (let r = 0; r < 7; r++) {
+    const g = small ? SMALL[ch] || SMALL['?'] : GLYPHS[ch] || GLYPHS['?'];
+    const gw = small ? 3 : 5, gh = small ? 5 : 7;
+    const [cv, x] = G.makeCanvas(gw * scale, gh * scale);
+    for (let r = 0; r < gh; r++) {
       x.fillStyle = Array.isArray(color) ? color[Math.min(r, color.length - 1)] : color;
-      for (let col = 0; col < 5; col++) if (g[r][col]) x.fillRect(col * scale, r * scale, scale, scale);
+      for (let col = 0; col < gw; col++) if (g[r][col]) x.fillRect(col * scale, r * scale, scale, scale);
     }
     cache.set(key, cv);
     if (cache.size > 4000) cache.clear();
@@ -95,29 +162,33 @@
   G.font = {
     ADV: 6,
     has: (ch) => !!GLYPHS[ch],
-    width(text, scale = 1) {
+    width(text, scale = 1, small) {
       text = String(text);
-      return text.length ? text.length * 6 * scale - scale : 0;
+      const adv = small ? 4 : 6;
+      return text.length ? text.length * adv * scale - scale : 0;
     },
+    big: { adv: 6, glyph: (ch) => GLYPHS[ch] || null },
+    small: { adv: 4, glyph: (ch) => SMALL[ch] || null },
     /**
      * draw(ctx, text, x, y, color, {scale, align:'left'|'center'|'right', shadow, wave:fn(i)->dy})
      */
     draw(ctx, text, x, y, color = '#fff', opts = {}) {
       text = String(text).toUpperCase();
       const scale = opts.scale || 1;
-      const w = this.width(text, scale);
+      const small = !!opts.small;
+      const w = this.width(text, scale, small);
       let sx = x;
       if (opts.align === 'center') sx = x - Math.floor(w / 2);
       else if (opts.align === 'right') sx = x - w;
       sx = Math.round(sx);
       y = Math.round(y);
-      const adv = 6 * scale;
+      const adv = (small ? 4 : 6) * scale;
       if (opts.shadow) {
         for (let i = 0; i < text.length; i++) {
           const ch = text[i];
           if (ch === ' ') continue;
           const dy = opts.wave ? opts.wave(i) : 0;
-          ctx.drawImage(glyphCanvas(ch, opts.shadow, scale), sx + i * adv + scale, y + dy + scale);
+          ctx.drawImage(glyphCanvas(ch, opts.shadow, scale, small), sx + i * adv + scale, y + dy + scale);
         }
       }
       for (let i = 0; i < text.length; i++) {
@@ -125,7 +196,7 @@
         if (ch === ' ') continue;
         const dy = opts.wave ? opts.wave(i) : 0;
         const col = typeof color === 'function' ? color(i) : color;
-        ctx.drawImage(glyphCanvas(ch, col, scale), sx + i * adv, y + dy);
+        ctx.drawImage(glyphCanvas(ch, col, scale, small), sx + i * adv, y + dy);
       }
       return w;
     },

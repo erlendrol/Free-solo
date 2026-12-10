@@ -121,7 +121,7 @@
       const pw = L.view.x;
       L.panelL = { x: 0, y: 0, w: pw, h: H };
       L.panelR = { x: L.view.x + G.TW, y: 0, w: W - L.view.x - G.TW, h: H };
-      const pitch = pw - s.l >= 200 ? 2 : 1;
+      const pitch = pw - s.l >= 192 ? 2 : 1;
       const dw = 96 * pitch;
       L.dmd = { x: Math.max(s.l, Math.floor((pw - dw) / 2)), y: Math.max(8, s.t + 8), pitch };
       L.pause = { x: W - 24 - s.r, y: s.t + 4, w: 20, h: 20 };
