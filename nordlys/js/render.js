@@ -380,13 +380,16 @@
         else if (i === game.letters && blinkS) on('n' + i);
       }
       if (game.multiball ? blinkF : game.letters >= 7 ? true : false) on('star');
-      // ramp: jump arrow always "inviting", jackpot during multiball
-      if (game.multiball) { if (game.jackpotLit && blinkF) on('jackpot'); if (blinkF) on('rampArrow'); }
-      else if (blinkS) on('rampArrow');
-      if (game.extraBallLit) { if (blinkF) on('orbitArrow'); on('extraBall'); }
-      else if (Math.floor(t * 2) % 4 === 0) on('orbitArrow');
-      if (game.letters >= 7 && !game.multiball) { if (blinkF) on('saucerArrow'); }
-      else if (game.presentReady && blinkS) on('saucerArrow');
+      // shot arrows: the current goals flash fast, the rest glow now and then
+      const goal = game.goals().shots;
+      const want = (k) => goal.indexOf(k) >= 0;
+      if (game.multiball && game.jackpotLit && blinkF) on('jackpot');
+      if (want('ramp') ? blinkF : Math.floor(t * 1.5) % 4 === 0) on('rampArrow');
+      if (want('orbit') ? blinkF : Math.floor(t * 1.5 + 1) % 4 === 0) on('orbitArrow');
+      if (game.extraBallLit) on('extraBall');
+      if (want('saucer') ? blinkF : Math.floor(t * 1.5 + 2) % 4 === 0) on('saucerArrow');
+      if (want('drops') && blinkF) w.drops.forEach((d, i) => { if (d.active) on('drop' + (i + 1)); });
+      if (want('lanes') && !blinkF) ['laneJ', 'laneU', 'laneL'].forEach((id, i) => { if (!game.lanes[i]) on(id); });
       w.drops.forEach((d, i) => { if (!d.active) on('drop' + (i + 1)); });
       ['lysL', 'lysY', 'lysS'].forEach((id, i) => { if (game.lys[i]) on(id); });
       if (w.kickbackLit) { on('kickback'); on('kTarget'); } else if (blinkS) on('kTarget');

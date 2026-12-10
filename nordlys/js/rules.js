@@ -28,6 +28,49 @@
       this.over = false;
       this.resetGameProgress();
       this.startBall(true);
+      if (opts.restore) this.restore(opts.restore);
+    }
+
+    // ---------- save / continue (the ball goes back to the shooter lane) ----------
+    serialize() {
+      return {
+        v: 1, mode: this.mode, score: this.score, ball: this.ball, extraBalls: this.extraBalls, bonus: this.bonus, bonusX: this.bonusX,
+        lanes: this.lanes.slice(), lys: this.lys.slice(), letters: this.multiball ? 0 : this.letters, presents: this.presents, jumps: this.jumps,
+        bestJump: this.bestJump, orbits: this.orbits, extraBallLit: this.extraBallLit, extraBallGiven: this.extraBallGiven,
+        presentReady: this.presentReady, mbCount: this.mbCount, jackpotValue: this.jackpotValue, lysDone: this.lysDone,
+        drops: this.w.drops.map((d) => d.active), kickback: this.w.kickbackLit, t: Date.now(),
+      };
+    }
+    restore(o) {
+      const keys = ['score', 'ball', 'extraBalls', 'bonus', 'bonusX', 'letters', 'presents', 'jumps', 'bestJump', 'orbits', 'extraBallLit', 'extraBallGiven', 'presentReady', 'mbCount', 'jackpotValue', 'lysDone'];
+      for (const k of keys) if (o[k] !== undefined) this[k] = o[k];
+      if (Array.isArray(o.lanes)) this.lanes = o.lanes.slice(0, 3);
+      if (Array.isArray(o.lys)) this.lys = o.lys.slice(0, 3);
+      if (Array.isArray(o.drops)) this.w.drops.forEach((d, i) => { d.active = o.drops[i] !== false; });
+      if (this.w.drops.every((d) => !d.active)) for (const d of this.w.drops) d.active = true;
+      if (o.kickback !== undefined) this.w.kickbackLit = !!o.kickback;
+      this.ballSaveArmed = true;
+      this.restored = true;
+    }
+
+    // what is worth shooting for right now: text for the display + shots whose arrows flash
+    goals() {
+      if (this.over) return { text: 'GAME OVER', shots: [] };
+      if (this.tilted) return { text: 'TILT', shots: [] };
+      if (this.state === 'serve' && this.ballInLane() && !this.laneBallAuto()) return { text: 'HOLD, THEN RELEASE', shots: ['plunger'] };
+      if (this.multiball) return this.jackpotLit ? { text: 'SKI JUMP = JACKPOT!', shots: ['ramp'] } : { text: 'CHIMNEY RELIGHTS JACKPOT', shots: ['saucer', 'orbit'] };
+      if (this.letters >= LETTERS.length) return { text: 'SHOOT THE CHIMNEY!', shots: ['saucer'] };
+      if (this.extraBallLit) return { text: 'EXTRA BALL: SLEIGH ORBIT', shots: ['orbit'] };
+      if (this.presentReady) return { text: 'PRESENT: SHOOT CHIMNEY', shots: ['saucer'] };
+      const down = this.w.drops.filter((d) => !d.active).length;
+      if (down > 0) return { text: down === 2 ? 'HIT THE LAST PRESENT' : 'HIT ' + (3 - down) + ' MORE PRESENTS', shots: ['drops'] };
+      if (this.lanes.filter(Boolean).length === 2) return { text: '1 MORE J-U-L LANE', shots: ['lanes'] };
+      const rot = Math.floor(this.time / 4) % 3;
+      return [
+        { text: 'SHOOT THE SKI JUMP', shots: ['ramp'] },
+        { text: 'HIT THE 3 PRESENTS', shots: ['drops'] },
+        { text: 'RIDE THE SLEIGH ORBIT', shots: ['orbit'] },
+      ][rot];
     }
 
     fx(type, data) { if (this.fxHook) this.fxHook(type, data || {}); }
@@ -267,7 +310,7 @@
         if (this.state === 'serve') this.state = 'play';
         if (this.ballSaveArmed && !this.tilted) {
           this.ballSaveArmed = false;
-          this.ballSave = this.easy ? 25 : 10;
+          this.ballSave = this.easy ? 25 : this.ball === 1 ? 15 : 10;
         }
       }
     }

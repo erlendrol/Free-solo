@@ -18,6 +18,7 @@
   G.input.onGesture = () => G.audio.unlock();
   G.render.init();
   G.onResize = () => { if (G.scene && G.scene.onResize) G.scene.onResize(); };
+  window.addEventListener('pagehide', () => { if (G.scene && G.scene.save) G.scene.save(); });
   window.addEventListener('error', (e) => G.log('error ' + (e.message || e)));
   window.addEventListener('unhandledrejection', (e) => G.log('rejection ' + (e.reason && e.reason.message || e.reason)));
 

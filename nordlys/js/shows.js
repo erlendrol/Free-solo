@@ -34,11 +34,18 @@
       const s = G.fmt(game.score);
       if (d.textW(s, 'h') <= W - 2) d.text(s, W / 2, 1, 4, 'h', 'c');
       else d.text(s, W / 2, 4, 4, 'b', 'c');
-      // bottom line: ball, NORDLYS progress, multiplier
-      d.text(game.over ? 'GAME OVER' : 'BALL ' + game.ball, 1, 18, 3, 's');
-      const L = 'NORDLYS';
-      for (let i = 0; i < 7; i++) d.text(L[i], 34 + i * 4, 18, i < game.letters || game.multiball ? 4 : 2, 's');
-      d.text(game.multiball ? 'MB' : game.bonusX + 'X', W - 1, 18, 3, 's', 'r');
+      // bottom line: the next goal, alternating with ball / NORDLYS progress / multiplier
+      const goal = game.goals().text;
+      if (goal !== S._goal) { S._goal = goal; S._goalT = D.t; }
+      const since = D.t - S._goalT;
+      if (since < 3.5 || Math.floor(since / 3) % 2 === 0) {
+        d.text(goal, W / 2, 18, since < 1.2 && Math.floor(since * 6) % 2 ? 3 : 4, 's', 'c');
+      } else {
+        d.text(game.over ? 'GAME OVER' : 'BALL ' + game.ball, 1, 18, 3, 's');
+        const L = 'NORDLYS';
+        for (let i = 0; i < 7; i++) d.text(L[i], 34 + i * 4, 18, i < game.letters || game.multiball ? 4 : 2, 's');
+        d.text(game.multiball ? 'MB' : game.bonusX + 'X', W - 1, 18, 3, 's', 'r');
+      }
     },
     letters(n, prio) {
       D.show('letters', 1.6, (d, t) => {

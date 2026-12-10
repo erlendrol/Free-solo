@@ -10,6 +10,8 @@
     seq: null,
     songNodes: [],
     last: {},
+    SFX_GAIN: 4.4,     // effects sit clearly above the music
+    MUSIC_GAIN: 0.6,
 
     unlock() {
       if (!this.ctx) {
@@ -68,8 +70,8 @@
     applyVolumes() {
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
-      this.sfxBus.gain.setTargetAtTime(this.vol(G.settings.sfx) * 3.2, t, 0.02);
-      this.musicBus.gain.setTargetAtTime(this.vol(G.settings.music) * 0.85, t, 0.02);
+      this.sfxBus.gain.setTargetAtTime(this.vol(G.settings.sfx) * this.SFX_GAIN, t, 0.02);
+      this.musicBus.gain.setTargetAtTime(this.vol(G.settings.music) * this.MUSIC_GAIN, t, 0.02);
       if (G.settings.music <= 0 && this.seq) { const s = this.currentSong; this.stopSong(); this.currentSong = s; }
       else if (G.settings.music > 0 && !this.seq && this.currentSong && !this.currentSong.once) this.playSong(this.currentSong);
     },
@@ -119,7 +121,7 @@
       this._tone(t, 'sine', f * 5.4, f * 5.4, dur * 0.25, vol * 0.2, dest);
     },
     _sleigh(t, n, vol, dest) {
-      for (let i = 0; i < n; i++) this._noise(t + i * 0.055 + Math.random() * 0.01, 0.07, 'bandpass', 7000 + Math.random() * 1500, 6, vol, dest);
+      for (let i = 0; i < n; i++) this._noise(t + i * 0.055 + Math.random() * 0.01, 0.07, 'bandpass', 5200 + Math.random() * 1000, 5, vol * 0.8, dest);
     },
 
     // ---------- pinball sfx ----------
@@ -144,8 +146,8 @@
           break;
         }
         case 'sling':
-          this._noise(t, 0.04, 'highpass', 1800, 0.7, 0.28, d);
-          this._tone(t, 'triangle', 360, 140, 0.07, 0.22, d);
+          this._noise(t, 0.04, 'highpass', 1500, 0.7, 0.18, d);
+          this._tone(t, 'triangle', 360, 140, 0.07, 0.26, d);
           break;
         case 'lane':
           this._tone(t, 'p25', 1318, 1318, 0.05, 0.07, d);
@@ -280,7 +282,7 @@
       const st = { song, step: 0, next: this.ctx.currentTime + 0.08 };
       this.seq = st;
       this.musicBus.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.musicBus.gain.setValueAtTime(this.vol(G.settings.music) * 0.85, this.ctx.currentTime);
+      this.musicBus.gain.setValueAtTime(this.vol(G.settings.music) * this.MUSIC_GAIN, this.ctx.currentTime);
       this.seqTimer = setInterval(() => this._schedule(), 25);
       this._schedule();
     },
@@ -306,7 +308,7 @@
       this.fadeTimer = setTimeout(() => {
         this.fadeTimer = null;
         if (this.seq === fading) this.stopSong();
-        if (this.ctx) this.musicBus.gain.setValueAtTime(this.vol(G.settings.music) * 0.85, this.ctx.currentTime);
+        if (this.ctx) this.musicBus.gain.setValueAtTime(this.vol(G.settings.music) * this.MUSIC_GAIN, this.ctx.currentTime);
       }, sec * 1000);
     },
     _schedule() {
@@ -356,9 +358,9 @@
       vol = vol == null ? 1 : vol;
       if (sym === 'k') { this._tone(t, 'sine', 150, 42, 0.16, 0.55 * vol, dest); this._noise(t, 0.02, 'lowpass', 3000, 0.5, 0.15 * vol, dest); }
       else if (sym === 's') { this._noise(t, 0.14, 'bandpass', 1900, 0.7, 0.3 * vol, dest); this._tone(t, 'triangle', 200, 140, 0.07, 0.16 * vol, dest); }
-      else if (sym === 'h') this._noise(t, 0.035, 'highpass', 7500, 0.7, 0.11 * vol, dest);
+      else if (sym === 'h') this._noise(t, 0.035, 'highpass', 7000, 0.7, 0.08 * vol, dest);
       else if (sym === 'o') this._noise(t, 0.2, 'highpass', 7000, 0.7, 0.1 * vol, dest);
-      else if (sym === 'b') this._noise(t, 0.06, 'bandpass', 7600, 7, 0.1 * vol, dest);
+      else if (sym === 'b') this._noise(t, 0.06, 'bandpass', 6000, 6, 0.08 * vol, dest);
       else if (sym === 'c') this._noise(t, 0.9, 'highpass', 5000, 0.5, 0.16 * vol, dest, 0.003);
     },
   });

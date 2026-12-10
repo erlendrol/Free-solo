@@ -307,7 +307,7 @@
     p.poly(blk.pts, (x, y) => (y < 211 - Math.abs(x - 120) * 0.38 + 3 ? C(PAL.snow2) : C(PAL.log1)));
     // the ski jump hill under the in-run: snowy slope
     const rb = T.walls.find((w) => w.id === 'rampBase');
-    p.poly(rb.pts, (x, y) => { const n = hash(x, y); return n > 0.93 ? C(PAL.snow) : (x + y * 2) % 7 === 0 ? C(PAL.snow3) : C(PAL.snow2); });
+    p.poly(rb.pts, (x, y) => { const n = hash(x, y); const k = (y - 171) / 165; return n > 0.96 ? C(PAL.snow) : k * 0.8 + n * 0.5 > 0.62 ? C(PAL.snow3) : (x + y * 2) % 5 === 0 ? C('#5a6ea8') : C('#8ea2d0'); });
     for (const [x, y] of [[44, 196], [41, 222], [40, 248], [42, 274], [39, 300]]) {
       for (let j = 0; j < 8; j++) { const hw = j >> 1; for (let i = -hw; i <= hw; i++) p.set(x + i, y + j, j % 3 === 0 && i < 0 ? C(PAL.snow) : C(PAL.green0)); }
       p.set(x, y + 8, C('#2a1408'));

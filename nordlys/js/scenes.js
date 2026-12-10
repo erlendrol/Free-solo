@@ -128,18 +128,24 @@
     },
     layout() {
       const L = G.L, W = G.W, H = G.H;
-      const items = [
+      const saved = G.savedGame();
+      const items = saved ? [
+        { label: 'CONTINUE', primary: true, big: true, action: () => G.continueGame() },
+        { label: 'NEW GAME', action: () => G.startGame() },
+      ] : [
         { label: 'START GAME', primary: true, big: true, action: () => G.startGame() },
+      ];
+      items.push(
         { label: () => 'MODE: ' + (G.settings.mode === 'easy' ? 'EASY' : 'NORMAL'), action: () => { G.settings.mode = G.settings.mode === 'easy' ? 'normal' : 'easy'; G.saveSettings(); } },
         { label: 'HIGH SCORES', action: () => G.setScene('scores', {}) },
         { label: 'HOW TO PLAY', action: () => G.setScene('howto') },
         { label: 'SETTINGS', action: () => G.setScene('settings', { back: 'title' }) },
         { label: 'CREDITS', action: () => G.setScene('credits') },
-      ];
+      );
       if (G.installPrompt && !G.isStandalone()) items.push({ label: 'INSTALL APP', action: () => G.promptInstall() });
       if (G.portrait) {
         const bw = Math.min(190, W - 24), x = Math.round((W - bw) / 2);
-        let y = Math.max(L.top.h + 96, H - G.safe.b - 14 - (items.length - 1) * 21 - 32);
+        let y = Math.max(L.top.h + 96, H - G.safe.b - 22 - (items.length - 1) * 21 - 32);
         this.buttons = items.map((it, i) => {
           const h = i === 0 ? 30 : 17;
           const b = Object.assign({ x, y, w: bw, h }, it);
@@ -176,14 +182,38 @@
         drawBackglass(ctx, L.panelL, by);
       }
       this.drawButtons(ctx);
+      const last = this.buttons[this.buttons.length - 1];
+      const hint = G.input.lastDevice === 'touch' ? 'TAP ANYWHERE TO PLAY' : 'PRESS ENTER TO PLAY';
+      const hy = G.portrait ? this.logoY + 44 : last.y + last.h + 6;
+      if (Math.floor(G.sceneTime * 1.5) % 3 !== 2) UI.small(ctx, hint, G.portrait ? G.W / 2 : last.x + last.w / 2, hy, '#ffe8a0', 'center');
       UI.small(ctx, 'V' + G.VERSION, G.W - 3 - G.safe.r, G.H - 7 - G.safe.b, '#3a4270', 'right');
     },
-    onPointerDown(p) { this.menuDown(p); },
-    onPointerUp(p, c) { this.menuUp(p, c); },
-    onKey(code, down) { if (!this.menuKey(code, down) && down && (code === 'KeyS')) G.startGame(); },
+    onPointerDown(p) { if (!this.menuDown(p)) p.anyTap = true; },
+    onPointerUp(p, c) {
+      if (p.anyTap) { if (!c && Math.hypot(p.x - p.x0, p.y - p.y0) < 12) G.playNow(); return; }
+      this.menuUp(p, c);
+    },
+    onKey(code, down) { if (!this.menuKey(code, down) && down && (code === 'KeyS')) G.playNow(); },
     onBack() { return false; },
   });
 
+  G.savedGame = function () {
+    const s = G.store.get('save', null);
+    return s && s.v === 1 && s.ball >= 1 ? s : null;
+  };
+  G.continueGame = function () {
+    const s = G.savedGame();
+    if (!s) { G.startGame(); return; }
+    G.audio.unlock();
+    if (G.input.touchSeen && !(G.isStandalone && G.isStandalone()) && !G.isFullscreen()) G.goFullscreen();
+    G.setScene('game', { restore: s, mode: s.mode });
+  };
+  G.playNow = function () { if (G.savedGame()) G.continueGame(); else G.startGame(); };
+  G.toggleMusic = function () {
+    const S = G.settings;
+    if (S.music > 0) { S.musicPrev = S.music; S.music = 0; } else S.music = S.musicPrev || 5;
+    G.saveSettings(); G.audio.applyVolumes();
+  };
   G.startGame = function () {
     G.audio.unlock();
     // on phones/tablets in the browser, hide the address bar while playing
@@ -205,7 +235,7 @@
       case 'skill': A.sfx('skill', 120); D.flash('SKILL SHOT', '75,000', 2, 4); R.flash(120, 66, 'gold', 0.6, 2); break;
       case 'inlane': A.sfx('inlane', d.id === 'inL' ? 30 : 210); break;
       case 'outlane': A.sfx('outlane', d.id === 'outL' ? 16 : 224); break;
-      case 'drop': A.sfx('drop', 210); break;
+      case 'drop': A.sfx('drop', 210); scene.tip('drop', 'PRESENTS!', 'HIT ALL 3, THEN THE CHIMNEY'); break;
       case 'bank': A.sfx('present', 210); D.flash('PRESENTS', 'SHOOT THE CHIMNEY', 2, 3); break;
       case 'dropReset': A.sfx('drop', 210); break;
       case 'standup':
@@ -217,14 +247,14 @@
       case 'orbitIn': break;
       case 'orbit': A.sfx('bells', 60); R.startSleigh(); G.shows.sleigh(d.n, d.val); break;
       case 'rampEnter': A.sfx('rampUp', 63); break;
-      case 'rampFail': break;
+      case 'rampFail': scene.tip('rampFail', 'ALMOST!', 'SHOOT THE SKI JUMP HARDER'); break;
       case 'jump': A.sfx('jump', 140); G.shows.jump(d.m, d.record); R.flash(212, 112, 'blue', 0.5, 1.5); break;
       case 'rampLand': A.sfx('wire', 225); break;
       case 'saucer': A.sfx('saucer', 200); break;
       case 'saucerEject': A.sfx('eject', 200); break;
       case 'present': A.sfx('present', 200); G.shows.present(d.n, d.val); R.flash(200, 236, 'gold', 0.7, 2); break;
       case 'chimney': D.flash('CHIMNEY', d.mb ? 'JACKPOT RELIT' : '5,000', 1.2, 1); break;
-      case 'letter': A.sfx('letter', 120); G.shows.letters(d.n); R.flash(120, 390, 'green', 0.5, 2.5); break;
+      case 'letter': A.sfx('letter', 120); G.shows.letters(d.n); R.flash(120, 390, 'green', 0.5, 2.5); scene.tip('letter', 'LIGHT ALL 7', 'FOR NORDLYS MULTIBALL'); break;
       case 'mbReady': D.flash('NORDLYS', 'SHOOT THE CHIMNEY!', 2.4, 3); break;
       case 'mbStart':
         A.sfx('mb', 120); G.shows.multiball(); A.playSong(G.music.multi);
@@ -241,18 +271,25 @@
       case 'shootAgain': D.flash('SHOOT AGAIN', '', 1.6, 3); break;
       case 'ballSaved': A.sfx('save', 120); D.flash('BALL SAVED', '', 1.4, 3); break;
       case 'kickback': A.sfx('kickback', 16); R.flash(16, 580, 'green', 0.4, 1.5); R.kick(2); break;
-      case 'launch': A.sfx('launch', 240); if (!g.multiball) A.ensureSong(G.music.main); break;
+      case 'launch':
+        A.sfx('launch', 240); if (!g.multiball) A.ensureSong(G.music.main);
+        if (!d.auto && scene.tut.launch < 9) { scene.tut.launch++; G.store.set('tut', scene.tut); }
+        break;
       case 'nudge': A.sfx('nudge', 120); R.kick(4); break;
       case 'tiltWarn': A.sfx('warn', 120); D.flash('WARNING', '', 1, 4); G.vibrate(60); break;
       case 'tilt': A.sfx('tilt', 120); A.stopSong(); D.flash('TILT', '', 3, 6); G.vibrate([80, 60, 80]); break;
       case 'drain': A.stopSong(); A.sfx('drain', 120); if (!d.tilted) A.jingle(G.music.drain); break;
       case 'bonus': G.shows.bonus(d.bonus, d.x, d.total, d.tilted); break;
-      case 'ballStart': D.flash('BALL ' + d.ball, '', 1.2, 2); A.jingle(G.music.ball, G.music.main); break;
+      case 'ballStart':
+        D.flash('BALL ' + d.ball, '', 1.2, 2); A.jingle(G.music.ball, G.music.main); scene.save();
+        if (d.ball === 2 && scene.tut.games <= 2) scene.tip('catch', 'TIP: HOLD A FLIPPER', 'TO CATCH THE BALL, THEN AIM');
+        break;
       case 'gameOver':
         D.cancelAll();
         D.show('over', 3.4, (dd, t) => { dd.text('GAME OVER', 48, 1, 4, 'b', 'c'); dd.fitText(G.fmt(d.score), 9, Math.floor(t * 3) % 2 ? 4 : 3); }, 9);
         A.playSong(G.music.over);
         scene.overT = 0;
+        G.store.set('save', null);
         break;
       case 'autoNudge': D.flash('BALL SEARCH', '', 0.8, 1); break;
       case 'rescue': break;
@@ -263,21 +300,41 @@
   G.scenes.game = menuScene({
     enter(p) {
       if (p && p.resume && this.g) { this.paused = true; this.layoutPause(); return; }
-      this.g = new G.Game({ mode: (p && p.mode) || G.settings.mode, fx: fxMap(this) });
+      const restore = p && p.restore;
+      this.g = new G.Game({ mode: (p && p.mode) || G.settings.mode, fx: fxMap(this), restore });
       this.paused = false;
       this.overT = -1;
-      this.hintT = G.store.get('games', 0) < 3 ? 9 : 0;
-      G.store.set('games', G.store.get('games', 0) + 1);
+      this.saveT = 0;
+      this.tut = Object.assign({ l: 0, r: 0, launch: 0, games: 0 }, G.store.get('tut', {}));
+      this.tut.games++;
+      G.store.set('tut', this.tut);
+      this.tips = G.store.get('tips', {});
       this.roles = new Map();
       D.cancelAll();
       D.idle = (d) => G.shows.score(d, this.g);
-      D.flash('BALL 1', G.settings.mode === 'easy' ? 'EASY MODE' : 'GOOD LUCK!', 1.6, 2);
+      if (restore) { D.flash('WELCOME BACK', 'BALL ' + this.g.ball + ' - ' + G.fmt(this.g.score), 2.2, 3); this.save(); }
+      else { G.store.set('save', null); D.flash('BALL 1', G.settings.mode === 'easy' ? 'EASY MODE' : 'GOOD LUCK!', 1.6, 2); }
       G.audio.jingle(G.music.ball, G.music.main);
       G.render.cam = G.TABLE.H;
       G.wakeLock.acquire();
       this.buttons = [];
     },
-    exit() { G.wakeLock.release(); this.releaseInputs(); },
+    exit() { G.wakeLock.release(); this.releaseInputs(); this.save(); },
+    save() {
+      const g = this.g;
+      if (!g || g.over) return;
+      try { G.store.set('save', g.serialize()); } catch (e) { /* ignore */ }
+    },
+    tip(key, l1, l2) {
+      if (this.tips[key]) return;
+      this.tips[key] = 1;
+      G.store.set('tips', this.tips);
+      setTimeout(() => { if (G.scene === this && !this.g.over) D.flash(l1, l2 || '', 2.4, 2); }, 1800);
+    },
+    noteFlip(side) {
+      const k = side ? 'r' : 'l';
+      if (this.tut[k] < 9) { this.tut[k]++; G.store.set('tut', this.tut); }
+    },
     plungerMode() {
       const g = this.g;
       return !g.over && g.ballInLane() && !g.laneBallAuto() && g.w.balls.length === 1;
@@ -288,13 +345,15 @@
         g.update(dt);
         G.render.update(dt, g);
         G.render.updateCamera(g, dt, G.L.view.h);
-        if (this.hintT > 0 && g.state === 'play') this.hintT -= dt;
         if (g.w.plungerPull > 0 && this.g.pulling) G.audio.sfx('pull', 240, g.w.plungerPull);
+        this.saveT += dt;
+        if (this.saveT > 3 && !g.over) { this.saveT = 0; this.save(); }
+        this.serveT = this.plungerMode() ? (this.serveT || 0) + dt : 0;
       }
       D.update(this.paused ? 0 : dt);
       if (this.overT >= 0) {
         this.overT += dt;
-        if (this.overT > 3.6) {
+        if (this.overT > 3.4) {
           this.overT = -1;
           G.lastScore = g.score;
           if (G.scores.rank(g.score) >= 0) G.setScene('initials', { score: g.score });
@@ -317,16 +376,7 @@
       } else {
         this.drawInfo(ctx, g);
       }
-      // plunger hint
-      if (this.plungerMode() && !this.paused && Math.floor(t * 2) % 2 === 0 && g.w.plungerPull === 0) {
-        const msg = G.input.lastDevice === 'touch' ? 'HOLD TO PULL - RELEASE TO LAUNCH' : 'HOLD SPACE - RELEASE TO LAUNCH';
-        const y = L.view.y + Math.min(L.view.h - 40, 640 - G.render.cam - 120 + 0);
-        const x = L.view.x + L.view.w / 2;
-        const w = F().width(msg, 1, true) + 8;
-        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(Math.round(x - w / 2), y - 2, w, 9);
-        UI.small(ctx, msg, x, y, '#ffe8a0', 'center');
-      }
-      if (this.hintT > 0 && !this.paused) this.drawHint(ctx);
+      if (!this.paused && !g.over) this.drawOnboarding(ctx, g, t);
       if (this.paused) this.renderPause(ctx);
     },
     drawInfo(ctx, g) {
@@ -354,29 +404,59 @@
         UI.small(ctx, 'P / ESC: PAUSE', x, hy + 16, '#5a6290');
       }
     },
-    drawHint(ctx) {
-      const L = G.L, v = L.view;
-      const a = Math.min(1, this.hintT);
+    // first-time help without text walls: the two touch halves and the launch gesture
+    drawOnboarding(ctx, g, t) {
+      const L = G.L, v = L.view, touch = G.input.lastDevice === 'touch' || G.input.touchSeen;
+      const tut = this.tut;
+      const tx = (x) => v.x + x, ty = (y) => v.y + y - Math.round(G.render.cam);
+      if (this.plungerMode()) {
+        const fresh = tut.launch < 3;
+        if (fresh || this.serveT > 4) {
+          const pull = g.w.plungerPull;
+          const msg = pull > 0.55 ? 'RELEASE!' : pull > 0 ? 'KEEP HOLDING...' : touch ? 'HOLD, THEN RELEASE' : 'HOLD SPACE, THEN RELEASE';
+          const px = tx(240), py = Math.min(ty(560), v.y + v.h - 70);
+          if (fresh) {
+            // a pulsing "finger" over the plunger
+            const r = 6 + Math.round((Math.sin(t * 5) * 0.5 + 0.5) * 4) + (pull > 0 ? 3 : 0);
+            ctx.globalAlpha = 0.8;
+            ctx.strokeStyle = pull > 0.55 ? '#7fe08a' : '#ffe8a0'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(px + 0.5, py + 0.5, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+          const x = Math.min(px - 8, v.x + v.w - 6) , w = F().width(msg, 1, true) + 8;
+          const bx = Math.round(Math.max(v.x + 4, x - w)), by = py - 4;
+          ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(bx, by, w, 10);
+          UI.small(ctx, msg, bx + 4, by + 3, pull > 0.55 ? '#7fe08a' : '#ffe8a0');
+        }
+        return;
+      }
+      // the two touch halves, until each flipper has been used a few times
+      const need = Math.max(0, 3 - tut.l) + Math.max(0, 3 - tut.r);
+      if (!need || g.state !== 'play') return;
+      const a = Math.min(1, need / 3) * 0.85;
       ctx.globalAlpha = a;
-      const touch = G.input.lastDevice === 'touch' || G.input.touchSeen;
-      // left/right zones
-      const y = Math.round(G.clamp(v.y + 476 - G.render.cam, v.y + 4, v.y + v.h - 30));
-      ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillRect(v.x + 4, y, v.w / 2 - 8, 26); ctx.fillRect(v.x + v.w / 2 + 4, y, v.w / 2 - 8, 26);
-      UI.text(ctx, touch ? 'TAP' : 'Z', v.x + v.w / 4, y + 3, '#ffd36a', 'center');
-      UI.small(ctx, 'LEFT FLIPPER', v.x + v.w / 4, y + 14, '#ffffff', 'center');
-      UI.text(ctx, touch ? 'TAP' : 'M', v.x + (v.w * 3) / 4, y + 3, '#ffd36a', 'center');
-      UI.small(ctx, 'RIGHT FLIPPER', v.x + (v.w * 3) / 4, y + 14, '#ffffff', 'center');
+      const cx = Math.round(G.W / 2);
+      for (let y = v.y + 4; y < v.y + v.h - 4; y += 8) { ctx.fillStyle = '#ffe8a0'; ctx.fillRect(cx, y, 1, 4); }
+      const yb = v.y + v.h - 46;
+      const half = (side, left) => {
+        if ((side ? tut.r : tut.l) >= 3) return;
+        const hx = left ? Math.round(G.W / 4) : Math.round((G.W * 3) / 4);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(hx - 30, yb - 3, 60, 22);
+        UI.text(ctx, touch ? 'TAP' : left ? 'Z' : 'M', hx, yb, '#ffd36a', 'center');
+        UI.small(ctx, left ? '< LEFT FLIPPER' : 'RIGHT FLIPPER >', hx, yb + 10, '#ffffff', 'center');
+      };
+      half(0, true); half(1, false);
       ctx.globalAlpha = 1;
     },
     // ----- pause -----
     layoutPause() {
       const W = G.W, H = G.H;
       const bw = Math.min(170, W - 30), x = Math.round((W - bw) / 2);
-      let y = Math.round(H / 2 - 52);
+      let y = Math.round(H / 2 - 62);
       const items = [
         { label: 'RESUME', primary: true, big: true, action: () => this.resume() },
-        { label: 'RESTART', action: () => { this.paused = false; G.setScene('game', { mode: G.settings.mode }); } },
+        { label: () => 'MUSIC: ' + (G.settings.music > 0 ? 'ON' : 'OFF'), action: () => G.toggleMusic() },
+        { label: 'RESTART', action: () => { this.paused = false; G.store.set('save', null); G.setScene('game', { mode: G.settings.mode }); } },
         { label: 'SETTINGS', action: () => G.setScene('settings', { back: 'game' }) },
         { label: 'QUIT TO TITLE', action: () => { G.audio.stopSong(); G.setScene('title'); } },
       ];
@@ -402,7 +482,7 @@
       this.drawButtons(ctx);
     },
     onResize() { if (this.paused) this.layoutPause(); },
-    onHide() { this.pause(); },
+    onHide() { this.pause(); this.save(); },
     releaseInputs() {
       if (!this.g) return;
       this.g.flip(0, false); this.g.flip(1, false);
@@ -414,10 +494,11 @@
       if (this.paused) { this.menuDown(p); return; }
       if (UI.inRect(G.L.pause, p.x, p.y)) { p.role = 'pause'; return; }
       const g = this.g;
-      if (g.over) return;
+      if (g.over) { if (this.overT > 0.8) this.overT = 99; return; }
       if (this.plungerMode()) { p.role = 'plunger'; g.plunger(true); return; }
       p.role = p.x < G.W / 2 ? 'L' : 'R';
       g.flip(p.role === 'L' ? 0 : 1, true);
+      this.noteFlip(p.role === 'L' ? 0 : 1);
     },
     onPointerUp(p, cancel) {
       if (this.paused) { this.menuUp(p, cancel); return; }
@@ -440,8 +521,9 @@
       }
       const g = this.g;
       if (K(code, 'pause')) { if (down) this.pause(); return; }
-      if (K(code, 'left')) g.flip(0, down);
-      else if (K(code, 'right')) g.flip(1, down);
+      if (g.over) { if (down && this.overT > 0.8) this.overT = 99; return; }
+      if (K(code, 'left')) { g.flip(0, down); if (down) this.noteFlip(0); }
+      else if (K(code, 'right')) { g.flip(1, down); if (down) this.noteFlip(1); }
       else if (K(code, 'plunger')) g.plunger(down);
       else if (K(code, 'nudge')) { if (down) g.nudge((Math.random() - 0.5) * 60, -170); }
     },
@@ -526,7 +608,7 @@
       const W = G.W, H = G.H, bw = Math.min(120, (W - 40) / 2);
       const y = Math.min(H - 34 - G.safe.b, Math.round(H / 2 + 62));
       this.buttons = [
-        { x: Math.round(W / 2 - bw - 4), y, w: bw, h: 24, label: 'PLAY', primary: true, action: () => G.startGame() },
+        { x: Math.round(W / 2 - bw - 4), y, w: bw, h: 24, label: 'PLAY AGAIN', primary: true, action: () => G.startGame() },
         { x: Math.round(W / 2 + 4), y, w: bw, h: 24, label: 'MENU', action: () => G.setScene('title') },
       ];
       this.focus = 0;
@@ -558,7 +640,10 @@
 
   // ================= SETTINGS =================
   G.scenes.settings = menuScene({
-    enter(p) { this.back = (p && p.back) || 'title'; this.confirm = 0; this.layout(); },
+    enter(p) {
+      this.back = (p && p.back) || 'title'; this.confirm = 0; this.layout();
+      if (G.audio.ctx && G.audio.ctx.state === 'suspended') G.audio.ctx.resume().catch(() => {}); // previews work from the pause menu too
+    },
     layout() {
       const S = G.settings, W = G.W, H = G.H;
       const bw = Math.min(210, W - 20), x = Math.round((W - bw) / 2);
@@ -586,7 +671,10 @@
       this.focus = Math.min(this.focus, this.buttons.length - 1);
     },
     leave() {
-      if (this.back === 'game' && G.scenes.game.g) G.setScene('game', { resume: true });
+      if (this.back === 'game' && G.scenes.game.g) {
+        G.setScene('game', { resume: true });
+        if (G.audio.ctx) G.audio.ctx.suspend().catch(() => {});
+      }
       else G.setScene('title');
     },
     onResize() { this.layout(); },

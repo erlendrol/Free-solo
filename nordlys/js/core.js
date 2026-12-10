@@ -38,7 +38,7 @@
   };
 
   // ---------- settings ----------
-  const DEFAULTS = { mode: 'normal', music: 7, sfx: 8, haptics: true, shake: true };
+  const DEFAULTS = { mode: 'normal', music: 5, sfx: 8, haptics: true, shake: true };
   G.defaultSettings = () => JSON.parse(JSON.stringify(DEFAULTS));
   G.settings = Object.assign(G.defaultSettings(), G.store.get('settings', {}));
   G.saveSettings = () => G.store.set('settings', G.settings);
