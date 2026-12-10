@@ -19,7 +19,9 @@ const solid = proto.segs.filter((s) => s.type === 'wall' || s.type === 'sling' |
 function insideAllowed(x, y, r) {
   const tol = 0.75;
   if (x < 8 + r - tol || x > 248 - r + tol) return false;
-  if (y < 136 && Math.hypot(x - 128, y - 136) > 120 - r + tol) return false;
+  if (y < 20 + r - tol) return false;
+  if (y < 64 && x < 52 && Math.hypot(x - 52, y - 64) > 44 - r + tol) return false;
+  if (y < 68 && x > 200 && Math.hypot(x - 200, y - 68) > 48 - r + tol) return false;
   return true;
 }
 function freeSpot(r) {

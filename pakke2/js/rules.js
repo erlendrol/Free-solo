@@ -275,7 +275,7 @@
     onJump(b, v) {
       this.jumps++;
       this.stats.ramps++;
-      const m = Math.round((78 + v * 0.085 + Math.random() * 3) * 10) / 10;
+      const m = Math.round(Math.min(147.5, 88 + v * 0.065 + Math.random() * 2.5) * 10) / 10;
       const record = m > this.bestJump;
       if (record) this.bestJump = m;
       this.add(10000 + Math.round(m) * 500, 3000);

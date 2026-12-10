@@ -31,6 +31,10 @@
     return out;
   }
 
+  // top of the cabinet: rounded corners and a flat ceiling, so a launched ball leaves the curve
+  // and drops into the top lanes depending on its speed
+  const TOP = [[8, 64], ...arc(52, 64, 44, 180, 270, 6).slice(1), ...arc(200, 68, 48, 270, 360, 6)];
+
   const T = {
     W: 256, H: 640,
     drainY: 652,
@@ -40,7 +44,7 @@
     walls: [
       // outer boundary: left wall, top arch, shooter lane, lane bottom, inner lane wall
       { id: 'outer', rad: 2, e: 0.35, style: 'rail',
-        pts: [[8, 660], [8, 136], ...arc(128, 136, 120, 180, 360, 4).slice(1), [248, 628], [232, 628], [232, 174]] },
+        pts: [[8, 660], ...TOP, [248, 628], [232, 628], [232, 174]] },
       // left orbit inner wall
       { id: 'orbitWall', rad: 1.5, e: 0.4, style: 'guide', pts: [[28, 171], [28, 316]] },
       // top lane guides
@@ -118,7 +122,7 @@
     triggers: [
       { id: 'spinner', a: [10, 262], b: [26, 262], dir: [0, -1], both: true },
       { id: 'orbitIn', a: [10, 230], b: [26, 230], dir: [0, -1] },
-      { id: 'orbitTop', a: [200, 20], b: [200, 64], dir: [1, 0] },
+      { id: 'orbitTop', a: [168, 20], b: [168, 56], dir: [1, 0] },
       { id: 'laneExit', a: [233, 150], b: [247, 150], dir: [0, -1] },
     ],
     spinner: { x: 18, y: 262, w: 16 },
@@ -159,5 +163,6 @@
   }
   T.ramp.wire = chaikin(T.ramp.wire, 3);
   T.arc = arc;
+  T.top = TOP;
   G.TABLE = T;
 })();

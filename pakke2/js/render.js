@@ -83,7 +83,7 @@
       // sky clip path (inside the arch, above the far ridge)
       const T = G.TABLE;
       const path = new Path2D();
-      const arc = T.arc(128, 136, 120, 180, 360, 3);
+      const arc = T.top;
       path.moveTo(arc[0][0], arc[0][1]);
       for (const q of arc) path.lineTo(q[0], q[1]);
       for (let x = 248; x >= 8; x -= 4) path.lineTo(x, 128 + 10 * Math.sin(x * 0.045 + 0.7) + 6 * Math.sin(x * 0.12 + 2.1) + 3 * Math.sin(x * 0.31) + 1);
@@ -117,18 +117,24 @@
       let target = maxCam;
       if (game) {
         let focus = null;
+        const many = game.w.balls.length > 1;
         for (const b of game.w.balls) {
+          if (many && game.w.inLane(b)) continue;
           if (b.mode === 'saucer') { if (!focus) focus = b; continue; }
           if (!focus || b.y > focus.y || focus.mode === 'saucer') focus = b;
         }
         if (focus) {
-          const lead = G.clamp(focus.mode === 'rail' ? 0 : focus.vy * 0.14, -90, 90);
-          target = focus.y - vh * 0.52 + lead;
+          const lead = G.clamp(focus.mode === 'rail' ? 0 : focus.vy * 0.16, -110, 110);
+          const fy = focus.y + lead;
+          target = fy - vh * 0.5;
+          // keep the flippers in view whenever the ball is in the lower part of the table
+          if (fy > maxCam + vh * 0.22) target = maxCam;
+          else if (fy > maxCam + vh * 0.05) target = G.lerp(fy - vh * 0.5, maxCam, (fy - maxCam - vh * 0.05) / (vh * 0.17));
           if (game.w.inLane(focus) && focus.y > 450) target = maxCam;
         }
       }
       target = G.clamp(target, 0, maxCam);
-      const k = 1 - Math.exp(-dt * 6.5);
+      const k = 1 - Math.exp(-dt * (5.5 + Math.abs(target - this.cam) / 45));
       this.cam += (target - this.cam) * k;
       this.cam = G.clamp(this.cam, 0, maxCam);
     },
@@ -142,6 +148,7 @@
         let a = 0.12 + (game.letters / 7) * 0.55;
         if (game.letters >= 7 && !game.multiball) a = 0.75 + 0.25 * Math.sin(G.sceneTime * 4);
         if (game.multiball) a = 1;
+        if (game.demo) a = Math.max(a, 0.55);
         this.auroraTarget = a;
       }
       this.aurora += (this.auroraTarget - this.aurora) * Math.min(1, dt * 1.5);
@@ -396,33 +403,56 @@
     makeBackglass(w, h) {
       const p = new G.Pix(w, h), C = G.C;
       const sky0 = C('#03040f'), sky1 = C('#0b1236'), sky2 = C('#1a2658');
+      const horizon = Math.round(h * 0.62);
       p.fill(0, 0, w, h, (x, y) => {
-        const k = y / h;
+        const k = y / horizon;
         const b = G.BAYER[(y & 3) * 4 + (x & 3)];
-        if (G.hash2(x + 7, y) > 0.993) return C('#d8e0ff');
-        return k < 0.45 ? (k / 0.45 > b ? sky1 : sky0) : ((k - 0.45) / 0.55 > b ? sky2 : sky1);
+        if (y < horizon && G.hash2(x + 7, y) > 0.992) return C('#d8e0ff');
+        return k < 0.5 ? (k / 0.5 > b ? sky1 : sky0) : ((k - 0.5) / 0.5 > b ? sky2 : sky1);
       });
       // aurora curtains
       for (let x = 0; x < w; x++) {
-        const yc = h * 0.28 + 14 * Math.sin(x * 0.05) + 8 * Math.sin(x * 0.13 + 1);
-        const hh = 34 + 12 * Math.sin(x * 0.07 + 2);
+        const yc = h * 0.33 + 12 * Math.sin(x * 0.05) + 7 * Math.sin(x * 0.13 + 1);
+        const hh = 30 + 12 * Math.sin(x * 0.07 + 2);
         for (let y = Math.round(yc - hh); y < yc; y++) {
           const k = (y - (yc - hh)) / hh;
           const b = G.BAYER[(y & 3) * 4 + (x & 3)];
           if (k * (0.6 + 0.4 * Math.sin(x * 0.8)) > b * 0.9) p.set(x, y, k > 0.7 ? C('#3cff9a') : k > 0.4 ? C('#18b870') : C('#7a3ad0'));
         }
       }
-      // hills, town lights
+      // moon with a sleigh crossing it
+      const mx = Math.round(w * 0.78), my = Math.round(h * 0.47), mr = Math.max(8, Math.round(w * 0.07));
+      p.disc(mx, my, mr, C('#ece4b8')); p.disc(mx + 2, my - 2, mr * 0.3, C('#d0c898'));
+      const sx = mx - mr - 6, sy = my - 1, dk = C('#05060c');
+      for (let i = 0; i < 2; i++) { const rx = sx + i * 8; p.rect(rx, sy, 5, 2, dk); p.set(rx, sy - 1, dk); p.set(rx, sy - 2, dk); p.set(rx + 1, sy + 2, dk); p.set(rx + 4, sy + 2, dk); }
+      p.rect(sx + 16, sy, 9, 1, dk); p.rect(sx + 25, sy - 1, 8, 3, dk); p.rect(sx + 31, sy - 3, 2, 2, dk); p.rect(sx + 24, sy + 2, 10, 1, dk); p.rect(sx + 27, sy - 3, 3, 2, dk);
+      // mountains
       for (let x = 0; x < w; x++) {
-        const r = h * 0.66 + 8 * Math.sin(x * 0.04) + 4 * Math.sin(x * 0.11);
-        for (let y = Math.round(r); y < h; y++) p.set(x, y, y < r + 2 ? C('#7d92c4') : (y + x) % 3 ? C('#121c46') : C('#18265a'));
+        const r1 = horizon - 26 + 9 * Math.sin(x * 0.045 + 1) + 5 * Math.sin(x * 0.13);
+        const r2 = horizon - 12 + 5 * Math.sin(x * 0.03 + 2);
+        for (let y = Math.round(r1); y < horizon; y++) p.set(x, y, y < r1 + 2 ? C('#7d92c4') : C('#1a2958'));
+        for (let y = Math.round(r2); y < horizon; y++) p.set(x, y, C('#0f1a40'));
       }
-      for (let i = 0; i < 18; i++) {
-        const x = Math.round(G.hash2(i, 1) * (w - 12)) + 4, y = Math.round(h * 0.74 + G.hash2(i, 2) * h * 0.18);
-        p.rect(x, y, 6, 5, C(['#b02a2a', '#d8962a', '#e0dccc', '#3f6fae'][i % 4]));
-        p.poly([[x - 1, y], [x + 3, y - 3], [x + 7, y]], C('#e8f0ff'));
-        p.set(x + 2, y + 2, C('#ffd36a'));
+      // river with wharf houses on stilts and their reflections
+      for (let y = horizon; y < h; y++) for (let x = 0; x < w; x++) p.set(x, y, (y + (x >> 3)) % 5 === 0 ? C('#16224e') : C('#0b1236'));
+      const cols = ['#b02a2a', '#d8962a', '#e0dccc', '#3f6fae', '#c8b040', '#a83030', '#e8e0c8'];
+      let x = 2, i = 0;
+      while (x < w - 6) {
+        const hw = 10 + ((i * 7) % 5), hh = 16 + ((i * 5) % 9), col = cols[i % cols.length];
+        const top = horizon - hh + 4;
+        p.rect(x, top, hw, hh - 2, C(col));
+        for (let k = x + 1; k < x + hw; k += 3) for (let y = top + 4; y < horizon + 2; y++) if ((y + k) % 6) p.set(k, y, C(G.shadeHex(col, -0.3)));
+        p.poly([[x - 1, top + 1], [x + hw / 2, top - 5], [x + hw + 1, top + 1]], C('#3a2020'));
+        p.poly([[x - 1, top + 1], [x + hw / 2, top - 5], [x + hw + 1, top + 1], [x + hw - 1, top + 1], [x + hw / 2, top - 3], [x + 1, top + 1]], C('#e8f0ff'));
+        for (let wy = top + 4; wy < horizon - 2; wy += 5) for (let wx = x + 2; wx < x + hw - 2; wx += 4) {
+          const lit = G.hash2(wx, wy) > 0.45;
+          p.rect(wx, wy, 2, 2, lit ? C('#ffd36a') : C('#141a36'));
+          if (lit) for (let ry = 0; ry < 8; ry += 2) p.set(wx + (ry % 4 ? 1 : 0), horizon + 2 + (horizon - wy) * 0.6 + ry, C('#a07a30'));
+        }
+        for (let k = x + 1; k < x + hw; k += 4) p.rect(k, horizon - 2, 1, 4, C('#2a1408'));
+        x += hw + 1; i++;
       }
+      p.text('GOD JUL', Math.round(w / 2 - 20), h - 12, C('#ff6070'));
       return p.toCanvas();
     },
   });

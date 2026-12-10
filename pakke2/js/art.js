@@ -41,7 +41,7 @@
   const ridgeNear = (x) => 152 + 7 * Math.sin(x * 0.03 + 2.0) + 4 * Math.sin(x * 0.09 + 0.4);
 
   function playfieldPoly(T) {
-    return [[8, 646], [8, 136], ...T.arc(128, 136, 120, 180, 360, 3).slice(1), [248, 646]];
+    return [[8, 646], ...T.top, [248, 646]];
   }
 
   function paintGround(p, T) {
@@ -95,7 +95,7 @@
     p.ring(186, 52, 7, 8.5, C('#2a3470'));
     // ski jump far away (left): tower, in-run, take-off and the landing hill
     const snowL = C(PAL.snow2);
-    p.rect(36, 92, 4, 26, dark2); p.rect(35, 90, 6, 3, dark2);
+    p.rect(36, 92, 4, 26, C('#26386e')); p.rect(35, 90, 6, 3, C('#26386e'));
     for (let i = 0; i < 16; i++) { p.rect(39 + i, 92 + i * 0.9, 2, 2, snow); }
     for (let i = 0; i < 26; i++) { const y = 108 + i * 0.5 + i * i * 0.02; p.set(57 + i, Math.round(y), snowL); p.set(57 + i, Math.round(y) + 1, snow); }
     p.set(37, 91, lit); p.set(38, 95, C(PAL.red2));
