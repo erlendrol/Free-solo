@@ -109,7 +109,7 @@
     if (!toast) return;
     const now = performance.now() / 1000;
     if (now > toast.until) { toast = null; return; }
-    const w = G.font.width(toast.text) + 16, x = Math.round(G.W / 2 - w / 2), y = Math.round(G.H * 0.4);
+    const w = G.font.width(toast.text) + 16, x = Math.round(G.W / 2 - w / 2), y = G.H - 24;
     c.globalAlpha = Math.min(1, (toast.until - now) * 3);
     c.fillStyle = 'rgba(0,0,0,0.85)'; c.fillRect(x, y, w, 15);
     c.fillStyle = '#ffd23a'; c.fillRect(x, y, w, 1); c.fillRect(x, y + 14, w, 1);
