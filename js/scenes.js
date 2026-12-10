@@ -100,7 +100,7 @@
     return cv;
   }
   function drawLogo(c, cx, y, t, wobble = true) {
-    const scale = G.W >= 260 ? 4 : 3;
+    const scale = G.W >= 260 && G.H >= 200 ? 4 : 3;
     const cv = logoCanvas(scale);
     const x0 = Math.round(cx - cv.width / 2);
     G.logoBox = { x: x0, y, w: cv.width, h: cv.height, adv: 6 * scale }; // read by js/eggs.js (tappable letters)
@@ -300,7 +300,9 @@
         { label: 'WATCH A MATCH', action: () => G.setScene('match', demoParams('menu')) },
         { label: 'OPTIONS', action: () => G.setScene('options') },
         { label: 'HOW TO PLAY', action: () => G.setScene('howto') },
+        { label: 'CREDITS', action: () => G.setScene('credits') },
       ];
+      if (G.installPrompt && !(G.isStandalone && G.isStandalone())) its.push({ label: 'INSTALL ON HOME SCREEN', action: () => G.promptInstall() });
       return its;
     },
     update(dt) {
@@ -316,14 +318,17 @@
       const lh = drawLogo(c, W / 2, Math.round(H * 0.07), this.t);
       const its = this.items();
       const y0 = Math.round(H * 0.07 + lh + 26);
-      drawMenu(c, this, its, y0, this.t, menuLineH(H - y0 - 16, its.length));
+      const avail = H - y0 - 16;
+      const two = I().touchSeen && avail / its.length < 14;
+      this.twoCols = two;
+      drawMenu(c, this, its, y0, this.t, menuLineH(avail, two ? Math.ceil(its.length / 2) : its.length), two ? 2 : 1);
       this.treeBox = null; // where the tree is drawn (read by js/eggs.js: Santa hides behind it)
       if (W >= 240) {
         if (!this.treeCv) [this.treeCv, this.treeCtx] = G.makeCanvas(48, 50);
         const tc = this.treeCtx;
         tc.clearRect(0, 0, 48, 50);
         drawXmasTree(tc, 22, 49, this.t);
-        const sc = H >= 200 && W >= 300 ? 2 : 1;
+        const sc = H >= 200 && W >= 300 && !this.twoCols ? 2 : 1;
         this.treeBox = { x: W - G.safe.r - 48 * sc - 6, y: H - 50 * sc - 4, s: sc };
         c.drawImage(this.treeCv, this.treeBox.x, this.treeBox.y, 48 * sc, 50 * sc);
       }
@@ -414,6 +419,74 @@
       ];
       const lh = Math.min(13, Math.floor((G.H - 40) / lines.length));
       lines.forEach(([col, txt], i) => F().draw(c, txt, W / 2, 28 + i * lh, col, { align: 'center', shadow: '#000' }));
+    },
+  };
+
+  // ================= CREDITS =================
+  const CREDITS = [
+    ['#ffd23a', 2, "BOXING DAY '91"],
+    ['#c8d4ff', 1, 'A SNOWBOUND FOOTBALL GAME'],
+    null,
+    ['#8090c8', 1, 'CODE, PIXELS AND CHIPTUNES'],
+    ['#ffffff', 2, 'CLAUDE'],
+    null,
+    ['#8090c8', 1, 'MADE AS A CHRISTMAS PRESENT FOR'],
+    ['#ffffff', 2, 'ERLEND'],
+    null,
+    ['#8090c8', 1, 'MUSIC (ALL TRADITIONAL)'],
+    ['#ffffff', 1, 'JINGLE BELLS - J. PIERPONT, 1857'],
+    ['#ffffff', 1, 'WE WISH YOU A MERRY CHRISTMAS'],
+    ['#ffffff', 1, '... AND ONE MORE, IF YOU FIND IT'],
+    null,
+    ['#8090c8', 1, 'QUALITY CONTROL'],
+    ['#ffffff', 1, 'A VERY PICKY TESTER'],
+    null,
+    ['#8090c8', 1, 'SPECIAL THANKS'],
+    ['#ffffff', 1, 'THE GROUNDSTAFF WITH THE BRUSHES'],
+    ['#ffffff', 1, 'THE REFEREE IN THE RED SUIT'],
+    ['#ffffff', 1, 'THE SNOWMEN BEHIND THE GOALS'],
+    ['#ffffff', 1, 'EVERYONE WHO EVER WAITED FOR DISK 2'],
+    null,
+    ['#8090c8', 1, 'INSPIRED BY THE GREAT 16-BIT'],
+    ['#8090c8', 1, 'FOOTBALL GAMES OF THE EARLY 90S'],
+    null, null,
+    ['#40ff70', 2, 'GOD JUL!'],
+    ['#c8d4ff', 1, 'TRONDHEIM / DECEMBER 2026'],
+  ];
+  S.credits = {
+    enter() { this.t = 0; G.audio.ensureSong(G.music.jingle); },
+    update(dt) {
+      this.t += dt;
+      if (this.t > 0.4 && I().anyPressed) { G.audio.back(); G.setScene('menu'); }
+    },
+    render(c) {
+      const W = G.W, H = G.H, t = this.t;
+      c.fillStyle = '#000';
+      c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 3; i++) copperBar(c, H * 0.5 + Math.sin(t * 1.2 + i * 2.1) * H * 0.35 - 5, 10, [200, 280, 45][i], 0.3);
+      ensureFlakes();
+      c.fillStyle = 'rgba(255,255,255,0.8)';
+      for (const f of flakes) {
+        f.y += f.z * 0.3; if (f.y > H) { f.y = -2; f.x = Math.random() * W; }
+        c.fillRect(Math.round(f.x), Math.round(f.y), 1, 1);
+      }
+      // scrolling text
+      let total = 0;
+      for (const l of CREDITS) total += l ? (l[1] === 2 ? 18 : 11) : 10;
+      const speed = 16;
+      const off = (t * speed) % (total + H);
+      let y = H - off;
+      for (const l of CREDITS) {
+        const h = l ? (l[1] === 2 ? 18 : 11) : 10;
+        if (l && y > -h && y < H) F().draw(c, l[2], W / 2, Math.round(y), l[0], { align: 'center', scale: l[1], shadow: '#000' });
+        y += h;
+      }
+      // fade bars top and bottom
+      for (let i = 0; i < 12; i++) {
+        c.fillStyle = `rgba(0,0,0,${1 - i / 12})`;
+        c.fillRect(0, i, W, 1);
+        c.fillRect(0, H - 1 - i, W, 1);
+      }
     },
   };
 

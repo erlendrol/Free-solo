@@ -503,6 +503,13 @@
         G.font.draw(c, txt, G.W / 2, G.H * 0.56, '#5ef0ff', { align: 'center' });
         return;
       }
+      if (R.type === 'penalty' && t.human >= 0 && t.opp.human >= 0) {
+        const kt = `P${t.opp.human + 1} KEEPER: HOLD UP OR DOWN TO DIVE`;
+        const kw = G.font.width(kt) + 8;
+        c.fillStyle = 'rgba(0,0,0,0.55)';
+        c.fillRect(Math.round(G.W / 2 - kw / 2), Math.round(G.H * 0.44) - 2, kw, 11);
+        G.font.draw(c, kt, G.W / 2, G.H * 0.44, t.opp.human === 1 ? '#5ef0ff' : '#ffe14a', { align: 'center' });
+      }
       if (t.human < 0 || t.controlled !== R.taker) return;
       const touch = G.input.lastDevice === 'touch';
       let txt;
@@ -529,6 +536,7 @@
           parts.push({ x: e.x, y: e.y, z: 1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, vz: 20 + Math.random() * 40, life: 0.5 + Math.random() * 0.4 });
         }
         if (e.kind === 'net') V.netBulge = { gx: M.netGoal, t: 0 };
+        if (e.kind === 'shake') V.shake = Math.max(V.shake || 0, e.s);
       }
       M.fx.length = 0;
       if (parts.length > 400) parts.splice(0, parts.length - 400);
@@ -697,7 +705,13 @@
       const prevCx = V.cam.x, prevCy = V.cam.y;
       updateCamera(dt, false);
       const W = G.W, H = G.H;
-      const ox = Math.round(W / 2 - V.cam.x), oy = Math.round(H / 2 - V.cam.y);
+      spawnFx();
+      let shx = 0, shy = 0;
+      if (V.shake > 0) {
+        shx = Math.round((Math.random() * 2 - 1) * V.shake); shy = Math.round((Math.random() * 2 - 1) * V.shake);
+        V.shake = Math.max(0, V.shake - dt * 7);
+      }
+      const ox = Math.round(W / 2 - V.cam.x) + shx, oy = Math.round(H / 2 - V.cam.y) + shy;
 
       // stands (bob when excited)
       V.crowdT -= dt;
@@ -719,6 +733,19 @@
       drawGoal(c, PW, ox, oy);
       drawCornerFlags(c, ox, oy, now);
       for (const sm of SNOWMEN) drawSnowman(c, sm[0] + ox, sm[1] + oy, sm[2]);
+
+      // a ring at the feet of the human-controlled player(s)
+      for (const t of M.teams) {
+        if (t.human < 0 || !t.controlled || M.state === 'replay' || M.demo) continue;
+        const p = t.controlled;
+        if (p.state === 'lie' || p.state === 'slide') continue;
+        const x = Math.round(p.x + ox), y = Math.round(p.y + oy);
+        c.fillStyle = t.human === 0 ? 'rgba(255,225,74,0.85)' : 'rgba(94,240,255,0.85)';
+        c.fillRect(x - 3, y - 3, 7, 1); c.fillRect(x - 3, y + 1, 7, 1);
+        c.fillRect(x - 5, y - 2, 2, 1); c.fillRect(x + 4, y - 2, 2, 1);
+        c.fillRect(x - 5, y, 2, 1); c.fillRect(x + 4, y, 2, 1);
+        c.fillRect(x - 6, y - 1, 1, 1); c.fillRect(x + 6, y - 1, 1, 1);
+      }
 
       // shadows (four faint ones under floodlights)
       const lit = M.lightsOn && M.lightsOn();
@@ -753,7 +780,6 @@
         c.drawImage(playerSprite(p), x - G.sprites.AX, y - G.sprites.AY);
       }
       if (!ballDrawn) drawBall(c, b, ox, oy);
-      spawnFx();
       drawParts(c, ox, oy, dt);
 
       // markers for human-controlled players

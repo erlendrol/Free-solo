@@ -112,6 +112,14 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
   - **Påskeegg-agent** (egen worktree, branch `eggs`, merget): se seksjonen «Påskeegg».
   - Kjent/akseptert: med *passiv* menneskespiller vinner CPU ofte første touch etter avspark/innkast.
 
+- 2026-12-10 (morgen, økt 7, «kjør finpuss»):
+  - Ring under valgt spiller (gul/cyan), skjermristing ved stolpe/tverrligger/mål.
+  - «INSTALL ON HOME SCREEN» i menyen når Chrome tilbyr det (beforeinstallprompt), skjult når appen kjører installert.
+  - 2P-straffer: hint til den andre spilleren om å velge keeperstup.
+  - **CREDITS**-skjerm (rulletekst med copper bars). Menyen bytter til to kolonner på veldig lave skjermer,
+    logoen krymper under 200 px høyde.
+  - Utkast til avsløring (README, Netlify, hilsen) nederst i denne fila.
+
 ## Verktøy (headless, node)
 - `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
 - `node tools/bot.js .` — enkel bot-spiller mot hvert nivå
@@ -150,7 +158,7 @@ Alt ligger i `js/eggs.js` (lastes ikke av node-verktøyene). Alle egg har en tou
      «SOFTWARE FAILURE. TAP TO CONTINUE.» / «GURU MEDITATION #00000026.00001991» (26.12.1991; på PC står det
      «PRESS LEFT MOUSE BUTTON»), pluss en tilfeldig «CAUSE:» (julepudding i chip-RAM, snø i DF0:, vedovnen spiste
      disk 2 ...). Trykk/tast → decrunch-striper → tilbake til menyen med «ONLY JOKING!».
-3. **Nissen bak treet** (for 4-åringen)
+3. **Nissen bak treet** (for de aller yngste spillerne)
    - Touch/mus: trykk på **juletreet** nede til høyre i menyen. Tastatur: `HOHO`.
    - Effekt: julenissen titter fram bak treet, vinker og sier «HO HO HO!» / «GOD JUL!» i en snakkeboble, snø drysser
      av greinene, syntetisk «ho ho ho» + bjelleklang. Hvert 4. trykk: «PSST! HOLD THE TREE...» (hint til nr. 4).
@@ -175,3 +183,38 @@ Filer: `js/eggs.js` (ny: logikk, scenene `guru` og `cabin`, wrappers rundt `S.me
 `G.logoBox` og lar bokstaver hoppe; menyen lagrer `treeBox`), `js/matchview.js` (én linje i `drawBall`).
 `index.html` (script-tag etter cup.js) og `sw.js` (ASSETS). Versjon/CACHE er ikke bumpet.
 Begrensning: tre-eggene krever at treet vises (spillbredde ≥ 300 px); på smale 4:3-skjermer fungerer bare tastaturord.
+
+## Avsløring (utkast — brukes når gaven pakkes opp)
+
+### README.md (erstatter teaseren)
+```markdown
+# BOXING DAY '91 🎄⚽
+
+Et snødekt fotballspill i Amiga-stil, satt til 2. juledag 1991 i engelsk toppdivisjon.
+Laget av Claude i desember 2026 som julegave til Erlend.
+
+## Spill
+- Åpne siden i Chrome på Android → meny → «Legg til på startskjermen» (eller «INSTALL ON HOME SCREEN» i menyen).
+  Da starter den i fullskjerm og liggende modus.
+- Fungerer også på PC: piler/WASD + X (pasning) og C (skudd). Gamepad støttes.
+
+## Innhold
+- Vennskapskamp, BOXING DAY CUP (8 lag, snøen tetner per runde, straffekonk), 2 spillere på tastatur, demo.
+- 22 lag fra First Division 1991/92, fire vær, fire nivåer (JUNIOR er for små hender).
+- Snø som slites ned, flomlys i 2. omgang, replays, dommer i passende antrekk i desember.
+- Noen hemmeligheter. Lykke til.
+
+## Teknisk
+Vanilla HTML/CSS/JS uten byggesteg. Kjør lokalt med `python3 -m http.server` og åpne `http://localhost:8000`.
+Headless-tester i `tools/` (se `IKKE_KIKK.md`, som nå trygt kan leses 🙂).
+```
+
+### Netlify
+1. Netlify → Add new project → Import from Git → `erlendrol/Free-solo`.
+2. Build command: tom. Publish directory: tom/rot (`netlify.toml` setter `publish = "."`).
+3. Deploy. Ingen byggekvote brukes utover selve publiseringen.
+
+### Hilsen ved avsløring (forslag)
+«God jul, Erlend! Gaven heter BOXING DAY '91 — et snødekt fotballspill fra 1991 som aldri kom ut … før nå.
+Lenken ligger i repoet. Ta den på Android-nettbrettet, velg JUNIOR om du vil starte forsiktig,
+og hold øye med dommeren. Det skal visstnok også ligge noen hemmeligheter rundt omkring.»

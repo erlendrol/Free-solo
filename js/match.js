@@ -1169,7 +1169,7 @@
             if (vn < 0) {
               ball.vx -= 1.6 * vn * nx; ball.vy -= 1.6 * vn * ny;
               ball.x = gx + nx * 2.7; ball.y = py + ny * 2.7;
-              if (Math.abs(vn) > 40) { G.audio.post(); G.audio.ooh(); M.say('POST!', 0.9, '#ffd23a'); }
+              if (Math.abs(vn) > 40) { G.audio.post(); G.audio.ooh(); M.say('POST!', 0.9, '#ffd23a'); M.fx.push({ kind: 'shake', n: 0, s: 2 }); }
             }
           }
         }
@@ -1179,7 +1179,7 @@
           ball.vx = -ball.vx * 0.5;
           ball.vz = Math.abs(ball.vz) * 0.3 + 25;
           ball.x = gx === 0 ? 0.5 : PW - 0.5;
-          G.audio.post(); G.audio.ooh(); M.say('CROSSBAR!', 1.0, '#ffd23a');
+          G.audio.post(); G.audio.ooh(); M.say('CROSSBAR!', 1.0, '#ffd23a'); M.fx.push({ kind: 'shake', n: 0, s: 2 });
         }
         // net
         const inside = gx === 0 ? ball.x < 0 : ball.x > PW;
@@ -1414,6 +1414,7 @@
       for (const p of M.players) { p.charging = false; if (p.state === 'hold') p.state = 'run'; }
       G.audio.cheer(1.4);
       M.refSignal(1.0);
+      M.fx.push({ kind: 'shake', n: 0, s: 3 });
       if (M.teams.some((x) => x.human >= 0)) G.vibrate(t.human >= 0 ? [40, 60, 40, 60, 140] : [120]);
       M.say('GOAL!', 3, '#ffd23a', true);
       if (M.scorer) M.scorer.state = 'celebrate';

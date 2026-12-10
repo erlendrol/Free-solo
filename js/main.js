@@ -24,6 +24,23 @@
     });
   } catch (e) { /* ignore */ }
 
+  // Android/Chrome: offer "install on home screen" from the menu
+  G.installPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); G.installPrompt = e; });
+  window.addEventListener('appinstalled', () => { G.installPrompt = null; G.store.set('installed', true); });
+  G.isStandalone = () => {
+    try { return window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; }
+  };
+  G.promptInstall = function () {
+    const p = G.installPrompt;
+    if (!p) return;
+    G.installPrompt = null;
+    try {
+      p.prompt();
+      if (p.userChoice) p.userChoice.then((r) => { if (r && r.outcome === 'accepted') G.store.set('installed', true); }).catch(() => {});
+    } catch (e) { /* ignore */ }
+  };
+
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
