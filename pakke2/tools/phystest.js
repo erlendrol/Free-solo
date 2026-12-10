@@ -179,9 +179,8 @@ if (!process.env.ONLY2)
       if (e.startsWith('standup')) return 'LYS';
       if (e === 'top') return 'lanes';
       if (e === 'bumper') return 'bumpers';
-      if (e === 'drain') return 'drain';
     }
-    return 'other';
+    return 'no target';
   };
   for (const side of ['L', 'R']) {
     const counts = {};
@@ -208,7 +207,7 @@ if (!process.env.ONLY2)
       counts[c] = (counts[c] || 0) + 1; n++;
     }
     const pct = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((v / n) * 100)}% (~${Math.round(v * 2.5)} ms)`).join(', ');
-    console.log(`[4] ${side} flipper, cradle -> drop -> flip, delay 50..500 ms: ${pct}`);
+    console.log(`[4] ${side} flipper, cradle -> drop -> flip, delay 50..500 ms, first target within 2.5 s: ${pct}`);
   }
 }
 console.log(fails ? `${fails} FAILURE(S)` : 'ALL PHYSICS CHECKS PASSED');

@@ -401,3 +401,20 @@ høyre halvdel = høyre flipper.
   frametid. `tools/shot.py` = enkelt skjermbilde.
 
 ## Logg
+- 2026-12-10 (økt 10): **Pakke 2 påbegynt og spillbar** på branch `verksted` (`pakke2/`).
+  - Hele kjeden på plass: fysikk, regler, pikselkunst, DMD, lyd/musikk, touch/tastatur/gamepad, menyer,
+    highscore med initialer, PWA-skall (manifest, SW med scope `./`, ikoner), versjon 0.2.0 / `pb92-v2`.
+  - Fysikk-tuning med verktøy: flipperslag akselererer (~0,06 s, maks 34 rad/s), grep (friksjon 0,5) bare mens
+    flipperen slår gir spredning fra egen side (~-25°) til kryss (~+45°) avhengig av timing; levende fangst
+    37/40 i vugge, post pass mulig (kort tapp ~0,2 s etter slipp). Topp med flatt tak så utskutt kule faller
+    i J/U/L etter styrke (skill shot), utvidet rampemunning med trakt, større saucer-fangst.
+  - Fjernet tre steder der kula ble liggende (flatt rampetak, port/vegg-hjørne, stolpe på hyttetaket) og en
+    V-felle mellom trakt og orbitstolpe — funnet med bot + stuck-logger.
+  - Tester: `phystest.js 3000` → 3000 tilfeldige kuler (228 sim-min), 0 rømninger, 0 brudd på invarianter,
+    1358 skudd i 1750 px/s → 0 tunnelering, stuck-redning 20/20 (dytt) + 10/10 (flytt). Soak 30 spill (bot):
+    snitt kulelevetid 76 s, 6,7 hopp, 3,1 saucer, 1,0 orbit, 0,57 multiball og 1,3 jackpot per spill,
+    0 stuck. EASY: 104 s, 0,9 multiball. Nettleser (5 oppsett): alle sjekker grønne, ingen konsollfeil,
+    ~1,1–1,4 ms per frame (p95 ≤ 2,6 ms). Lyd rendret offline: musikk topp ~0,3, SFX panorert etter x.
+  - Kjent/videre: skuddvinduer for rampe/saucer/orbit er smale (~8–13 ms fra vugge) — vurder større mål eller
+    roligere rulling på flipperen etter Erlends første spilling; flere moduser (slede-jakt, gavekappløp),
+    flere animasjoner (røyk fra piper), egen høyre orbit/øvre flipper, bedre «under rampa»-visning.

@@ -1,5 +1,5 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'pb92-v1';
+const CACHE = 'pb92-v2';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/core.js', './js/font.js', './js/pix.js', './js/table.js', './js/physics.js', './js/rules.js', './js/art.js',

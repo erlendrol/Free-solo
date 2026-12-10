@@ -120,8 +120,7 @@
         const many = game.w.balls.length > 1;
         for (const b of game.w.balls) {
           if (many && game.w.inLane(b)) continue;
-          if (b.mode === 'saucer') { if (!focus) focus = b; continue; }
-          if (!focus || b.y > focus.y || focus.mode === 'saucer') focus = b;
+          if (!focus || b.y > focus.y) focus = b; // the lowest ball is the one that needs the flippers
         }
         if (focus) {
           const lead = G.clamp(focus.mode === 'rail' ? 0 : focus.vy * 0.16, -110, 110);
