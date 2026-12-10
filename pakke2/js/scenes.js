@@ -186,6 +186,8 @@
 
   G.startGame = function () {
     G.audio.unlock();
+    // on phones/tablets in the browser, hide the address bar while playing
+    if (G.input.touchSeen && !(G.isStandalone && G.isStandalone()) && !G.isFullscreen()) G.goFullscreen();
     G.setScene('game', { mode: G.settings.mode });
   };
 

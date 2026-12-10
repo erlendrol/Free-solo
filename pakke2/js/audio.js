@@ -68,7 +68,7 @@
     applyVolumes() {
       if (!this.ctx) return;
       const t = this.ctx.currentTime;
-      this.sfxBus.gain.setTargetAtTime(this.vol(G.settings.sfx), t, 0.02);
+      this.sfxBus.gain.setTargetAtTime(this.vol(G.settings.sfx) * 3.2, t, 0.02);
       this.musicBus.gain.setTargetAtTime(this.vol(G.settings.music) * 0.85, t, 0.02);
       if (G.settings.music <= 0 && this.seq) { const s = this.currentSong; this.stopSong(); this.currentSong = s; }
       else if (G.settings.music > 0 && !this.seq && this.currentSong && !this.currentSong.once) this.playSong(this.currentSong);
