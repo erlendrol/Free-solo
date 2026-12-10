@@ -314,3 +314,138 @@ skjermen (skjermbilde!), og hvordan 2P og ASSIST føltes.
 - Lyd starter først etter første trykk (nettleserregel). Alt lagres lokalt i nettleseren; sletting av nettstedsdata
   nullstiller spillet.
 - Noen hemmeligheter krever at menyen har plass til juletreet (bred nok skjerm).
+
+---
+
+# 🎁 Pakke 2 — NORDLYS (julepinball, branch `verksted`)
+
+> Bakgrunn: Erlend likte håndverket i BOXING DAY '91, men å styre fotballspillere med virtuell stikke på
+> nettbrett var håpløst. Pakke 2 må være touch-native, umiddelbart spillbar og ikke ligne noe han har laget.
+
+## Hva
+**NORDLYS** — et Amiga-1992-aktig flipperspill (i ånden til datidens flipperspill på Amiga, men alt er originalt:
+bord, grafikk, navn og regler) med ett julebord satt til en norsk by i mørketida: nordlys over himmelen, snø,
+hoppbakke, bryggerekke, pipe/hytte, slede. Pinball er perfekt for touch: venstre halvdel = venstre flipper,
+høyre halvdel = høyre flipper.
+
+## Rammer
+- Ligger i `nordlys/` (het `pakke2/` fram til økt 11; selvstendig: egen `index.html`, css, js, manifest, `sw.js` med scope `./`, ikoner).
+- Utvikles **kun på branch `verksted`** (Netlify deployer bare `main`, så ingenting vises før avsløring).
+- Vanilla HTML/CSS/JS, klassiske script-tags, ingen build. Lagring med prefiks `pb92_` (+ minne-fallback).
+- Kjør lokalt: `python3 -m http.server 8092` i repo-roten → `http://localhost:8092/nordlys/`.
+
+## Arkitektur (`nordlys/js/`)
+- `core.js` — namespace `G`, utils, store, innstillinger, skjermlayout (stående/liggende), scener, løkke.
+- `font.js` — 5x7-font (fra pakke 1) + ny 3x5-minifont.
+- `pix.js` — liten programvare-rasterizer for skarp pikselkunst (polygoner, kapsler, Bayer-dithering, omriss).
+- `table.js` — borddata: vegger (polylinjer), stolper, bumpere, slynger, droppmål, stand-ups, rollovers,
+  enveisporter, triggere, spinner, kickback, saucer, flippere, plunger, rampe (skihopp: tilløp → svev → wire).
+- `physics.js` — fast 480 Hz-steg + adaptive mikrosteg (≤ 1,5 px per mikrosteg), kapsel/sirkel-kollisjon,
+  Coulomb-friksjon, flippere som roterende avsmalnende kapsler med kontaktpunkthastighet, akselererende
+  slag (~0,06 s), grep under slaget, aktive bumpere/slynger, anti-tunnel-sjekk, sensorer, rampe som skinne.
+- `rules.js` — regler/poeng (headless), ball save, tilt, bonus × multiplikator, multiball, stuck-ball-redning, `Bot`.
+- `art.js` — prosedyrisk malt spillebrett (himmel, fjell, hoppbakke, Nidaros-silhuett, bryggerekke, juletre,
+  hytte med pipe, MØRKETID-plakat, liten fotballspiller), lampeinnsatser (av/på), sprites (kule, flippere, bumpere, gaver).
+- `render.js` — kamera som følger kula (holder flipperne i bildet når kula er nede), dynamiske elementer,
+  rampelag over kula, nordlysanimasjon (styrke = fremdrift), sledeanimasjon, blink, snøfall, bakglass-maleri.
+- `dmd.js` / `shows.js` — 96x24 ravfarget punktmatrise, tekst i tre størrelser, animasjoner (skihopper, slede,
+  gave ned pipa, multiball-nordlys, jackpot, bonus-telling) og attract-tekster + highscore-liste.
+- `audio.js` / `music.js` — chip-synth med 6 stereo-panorerte SFX-busser (lyd panoreres etter x på bordet),
+  ekko, sekvenser. Musikk: originalt tittelspor «Mørketid» (a-moll), «Deck the Halls» (trad.) i spill,
+  «Good King Wenceslas» (trad.) i multiball, korte jingler (ball, drain, jackpot, ekstra ball, game over, highscore).
+- `input.js` — multitouch-pekere, tastatur, gamepad, sveip opp = nudge, risting (devicemotion) = nudge.
+- `scenes.js` — tittel/attract (demo-bot spiller bak menyen), spill (+pause), initialer, highscore,
+  innstillinger, how to play, credits. `main.js` — oppstart, Android-tilbakeknapp, installering, SW.
+
+## Kontroller
+- **Touch:** venstre halvdel = venstre flipper, høyre halvdel = høyre flipper (multitouch, begge samtidig).
+  Kula i utskytningsrenna: hold hvor som helst = trekk stempelet (kraftmåler), slipp = skyt.
+  Rask sveip oppover = nudge. Risting av nettbrettet = nudge (kan slås av). Pauseknapp oppe til høyre.
+- **Tastatur:** Z / venstre Shift / ←  og  M / høyre Shift / →  = flippere; Space/Enter/↓ = stempel;
+  X/↑ = nudge; P/Esc = pause.
+- **Gamepad:** LB/LT og RB/RT = flippere, A = stempel, B/Y = nudge, Start = pause.
+- Android tilbakeknapp = pause/tilbake (avslutter kun fra tittel). Vibrasjon på flipper (innstilling).
+
+## Bordet og reglene
+- Topp-baner **J-U-L** (flipperne flytter lysene, «lane change») → fullført = bonus-multiplikator +1 (maks 6X).
+  Skill shot: blinkende bane ved utskyting (75 000).
+- **Skihopp-rampa** (venstre, «HS140»): tilløp opp, svev over byen, lander på en wire som gir kula til høyre inlane.
+  Hopplengde i meter på DMD-en og «HILL RECORD».
+- **Gaver** (3 droppmål) → «SHOOT THE CHIMNEY» → saucer i hyttepipa leverer gaven (vinduer i bryggerekka lyser opp).
+  3 gaver tenner EXTRA BALL på slede-orbiten.
+- **Slede-orbit** (venstre bane med spinner, enveisport på toppen) → SLEIGH RIDE + slede over himmelen.
+- **L-Y-S** stand-ups midt på, **K**-mål til venstre tenner kickback i venstre outlane igjen.
+- Hver hopp/orbit/gave/fullført sett tenner en bokstav i **N-O-R-D-L-Y-S** på juletreet (nordlyset på himmelen
+  blir sterkere). Alle 7 → skyt pipa → **NORDLYS MULTIBALL** (3 kuler, ball save), skihoppet gir **JACKPOT**
+  (250k, +100k hver gang), pipa/orbit tenner den igjen.
+- Ball save ved ny ball (NORMAL 10 s, EASY 25 s), kickback, tilt (NORMAL), bonus-telling, 3 kuler, highscore-tabell
+  (5 plasser, 3 bokstaver, `pb92_scores`).
+- **EASY:** lang ball save, ingen tilt, raskere jackpot-retenning. NORMAL har 15 s ball save på første kule.
+- **Neste mål vises alltid:** DMD-ens nederste linje veksler mellom status og et mål («SHOOT THE SKI JUMP»,
+  «HIT THE LAST PRESENT», «SHOOT THE CHIMNEY!» ...), og pil-innsatsen for det nyttige skuddet blinker raskt.
+- **Plukk opp og spill:** trykk hvor som helst på tittelen = spill. Spillet lagres fortløpende (poeng, kule,
+  bonus/multiplikator, lamper, fremdrift; `pb92_save`) og auto-pauses ved app-bytte; neste oppstart tilbyr
+  **CONTINUE** (kula legges tilbake i utskytningsrenna). Game over → rett til PLAY AGAIN (initialer bare ved topp-5),
+  trykk under GAME OVER hopper fram. MUSIC ON/OFF ligger i pausemenyen.
+- **Førstegangshjelp uten tekstvegger:** stiplet midtlinje + «TAP < LEFT FLIPPER / RIGHT FLIPPER >» til hver flipper
+  er brukt 3 ganger, pulserende ring + «HOLD, THEN RELEASE / KEEP HOLDING / RELEASE!» ved stempelet de 3 første
+  utskytingene, og noen få DMD-tips én gang hver (gaver, bokstaver, for svakt hopp, fange kula).
+
+## Påskeegg / nikk (diskré)
+- MØRKETID IMPERIAL STOUT-plakat (11 %, JUL) på murveggen.
+- Tømmerhytte med pipe og krans (Julelandsby-nikk) — pipa er saucer-hullet.
+- Liten fotballspiller i rød drakt med et snømål (BOXING DAY '91-nikk).
+- Hoppbakken heter HS140 (Granåsen), hoppbakke og Nidarosdomen-silhuett i fjellet, bryggerekke à la Bakklandet.
+- Standard-highscore har ERL på 5. plass.
+
+## Verktøy (`nordlys/tools/`)
+- `node nordlys/tools/phystest.js [antall]` — tilfeldige kuler (posisjon/fart/flipper-mønstre), skudd i maks fart
+  mot alle vegger/stolper/flippere, uavhengige invarianter (ute av bordet, inne i blokker, kryssing av vegger,
+  NaN), stuck-redning (hylle + dyp kopp), skuddkart fra vugge.
+- `node nordlys/tools/soak.js [spill] [ferdighet]` — bot spiller hele spill: kulelevetid, rampe/saucer/orbit/multiball per spill.
+- `node nordlys/tools/shots.js`, `tools/trace.js` + `tools/plot.py` — skuddkart og banetegning til PNG (debug).
+- `python3 nordlys/tools/browser_test.py [mappe]` — Playwright: 1280×800 (PC + touch), 800×1280, 915×412,
+  412×915: én-trykks start, stempel hold/slipp, begge flippere samtidig (CDP multitouch), sveip-nudge,
+  pause/tilbakeknapp, multiball, full flyt drain → bonus → game over → initialer → highscore, menyer, konsollfeil,
+  frametid. `tools/shot.py` = enkelt skjermbilde.
+
+## Logg
+- 2026-12-10 (økt 10): **Pakke 2 påbegynt og spillbar** på branch `verksted` (`pakke2/`).
+  - Hele kjeden på plass: fysikk, regler, pikselkunst, DMD, lyd/musikk, touch/tastatur/gamepad, menyer,
+    highscore med initialer, PWA-skall (manifest, SW med scope `./`, ikoner), versjon 0.2.0 / `pb92-v2`.
+  - Fysikk-tuning med verktøy: flipperslag akselererer (~0,06 s, maks 34 rad/s), grep (friksjon 0,5) bare mens
+    flipperen slår gir spredning fra egen side (~-25°) til kryss (~+45°) avhengig av timing; levende fangst
+    37/40 i vugge, post pass mulig (kort tapp ~0,2 s etter slipp). Topp med flatt tak så utskutt kule faller
+    i J/U/L etter styrke (skill shot), utvidet rampemunning med trakt, større saucer-fangst.
+  - Fjernet tre steder der kula ble liggende (flatt rampetak, port/vegg-hjørne, stolpe på hyttetaket) og en
+    V-felle mellom trakt og orbitstolpe — funnet med bot + stuck-logger.
+  - Tester: `phystest.js 3000` → 3000 tilfeldige kuler (228 sim-min), 0 rømninger, 0 brudd på invarianter,
+    1358 skudd i 1750 px/s → 0 tunnelering, stuck-redning 20/20 (dytt) + 10/10 (flytt). Soak 30 spill (bot):
+    snitt kulelevetid 76 s, 6,7 hopp, 3,1 saucer, 1,0 orbit, 0,57 multiball og 1,3 jackpot per spill,
+    0 stuck. EASY: 104 s, 0,9 multiball. Nettleser (5 oppsett): alle sjekker grønne, ingen konsollfeil,
+    ~1,1–1,4 ms per frame (p95 ≤ 2,6 ms). Lyd rendret offline: musikk topp ~0,3, SFX panorert etter x.
+  - Kjent/videre: skuddvinduer for rampe/saucer/orbit er smale (~8–13 ms fra vugge) — vurder større mål eller
+    roligere rulling på flipperen etter Erlends første spilling; flere moduser (slede-jakt, gavekappløp),
+    flere animasjoner (røyk fra piper), egen høyre orbit/øvre flipper, bedre «under rampa»-visning.
+
+- 2026-12-10 (økt 11): **Klar for første prøvespilling** — «noe som lett kan plukkes opp».
+  - Mappa heter nå `nordlys/` (git mv); versjon 0.3.0, `?v=3`, SW-cache `nordlys-v3` (rydder gamle `pb92-`/`nordlys-`).
+  - Skuddvinduer (ny `tools/windows.js`, timing i 2,5 ms-steg, fra vugge / levende fra inlane):
+    rampe 78 ms (R) / 38 ms (L) fra vugge, 20 ms levende; orbit 30 ms (R, både vugge og levende); saucer 23 ms (L) /
+    20 ms (R) fra vugge; gaver 98 ms (L) / 30 ms (R). Før: rampe 13, orbit 8–13, saucer 5–8, gaver 33.
+    Svake skudd (< 500 px/s) fra vugge 39 % → 3 %.
+  - Hvordan: minimumsfart 800 px/s når kula forlater en slående flipper (retning beholdes, ingen «dribbler» ved
+    pivoten), litt gummidemping på en hvilende flipper (kula ruller roligere → bredere timing), tyngde 620 → 540,
+    hoppbakken er nå massiv fra orbitveggen til rampa (ingen kule kan gjemme seg under tilløpet — erstatter silhuett),
+    rampemunning med lomme, bredere orbit-løp (x 8–34) som krediteres når kula passerer enveisporten,
+    K-målet flyttet til bakkesida, saucer-fangst 13,5 px med en liten leppe, gavene flyttet 15 px ned.
+  - Lydmiks: musikk standard 5/10, musikkbuss ×0,6, effekter ×4,4 → musikk topp ~0,14 (RMS ~-30 dBFS) under
+    flipper/bumper ~0,18; bjeller/hi-hat flyttet ned i frekvens og dempet (HF-andel bjeller 33 % → 27 %).
+    Lydprøver i innstillinger virker også når de åpnes fra pausen.
+  - Tester: phystest 3000 kuler (231 sim-min) 0 rømninger/brudd, 1273 maks-fart-skudd 0 tunnelering, stuck-redning OK;
+    soak 30 spill NORMAL: 69 s kulelevetid, 6,8 hopp, 6,9 orbit, 3,6 pipe, 0,8 multiball per spill, 0 stuck;
+    EASY 20 spill tilsvarende. Nettleser (5 oppsett): trykk-hvor-som-helst-start, stempel, multitouch, sveip,
+    pause + MUSIC-bryter + innstillinger fra pause, **reload → CONTINUE** med samme poeng/kule, multiball,
+    full flyt til initialer → PLAY AGAIN, lav score hopper over initialer, lagring slettes ved game over.
+    Ingen konsollfeil, ~1,1–1,4 ms per frame.
+  - Merget til `main` (fotballspillet i roten er uendret); spillet ligger på `<netlify>/nordlys/`.
