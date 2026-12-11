@@ -2,7 +2,7 @@
   "name": "Boxing Day '91",
   "short_name": "Boxing Day",
   "description": "A snowbound Amiga-style football game, Boxing Day 1991.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",

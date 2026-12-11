@@ -20,11 +20,28 @@
     if (q.get('scene')) G.setScene(q.get('scene'));
   } catch (e) { /* ignore */ }
 
-  // Android back button: step back inside the game instead of leaving it (except from the title screens)
+  // Back to the advent calendar (the site root, one folder up). From the back button we return to the calendar's
+  // own history entry when we came from it, otherwise we replace this page so back never bounces into the game again.
+  G.toCalendar = function (viaBack) {
+    const home = new URL('../', location.href);
+    try {
+      const r = document.referrer ? new URL(document.referrer) : null;
+      if (viaBack && r && r.origin === location.origin && (r.pathname === home.pathname || r.pathname === home.pathname + 'index.html')) {
+        // still here after a moment (e.g. opened in a new tab)? then go there directly
+        const t = setTimeout(() => location.replace(home.href), 500);
+        window.addEventListener('pagehide', () => clearTimeout(t), { once: true });
+        history.back();
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    if (viaBack) location.replace(home.href); else location.href = home.href;
+  };
+
+  // Android back button: step back inside the game instead of leaving it; from the title screens it goes to the calendar
   try {
     history.pushState({ bd91: 1 }, '');
     window.addEventListener('popstate', () => {
-      if (G.sceneName === 'boot' || G.sceneName === 'intro') { history.back(); return; }
+      if (G.sceneName === 'boot' || G.sceneName === 'intro') { G.toCalendar(true); return; }
       history.pushState({ bd91: 1 }, '');
       G.input.injectBack();
     });

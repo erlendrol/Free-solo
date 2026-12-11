@@ -1,12 +1,12 @@
 # START AS NEW PLAYER / ?fresh=1 / COPY REPORT checks, on a tablet and a phone.
-# needs: python3 -m http.server 8091 (repo root). usage: python3 tools/testtools.py [outdir]
+# needs: python3 -m http.server 8091 (repo root; other port: PORT=nnnn). usage: python3 fotball/tools/testtools.py [outdir]
 import asyncio, sys, os
 from playwright.async_api import async_playwright
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/shotstt'
 os.makedirs(OUT, exist_ok=True)
-ORIGIN = 'http://localhost:8091'
-URL = ORIGIN + '/index.html'
+ORIGIN = f"http://localhost:{os.environ.get('PORT', '8091')}"
+URL = ORIGIN + '/fotball/index.html'
 DEVICES = {
     'tab': {'viewport': {'width': 1280, 'height': 800}, 'device_scale_factor': 2, 'has_touch': True, 'is_mobile': True},
     'phone': {'viewport': {'width': 915, 'height': 412}, 'device_scale_factor': 2.625, 'has_touch': True, 'is_mobile': True},

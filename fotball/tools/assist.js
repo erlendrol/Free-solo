@@ -1,10 +1,10 @@
 // ASSIST balance: scripted inputs per human side, goals reported.
-// usage: node tools/assist.js . [matches] [halfLenSeconds] [scenario]
+// usage: node fotball/tools/assist.js fotball [matches] [halfLenSeconds] [scenario]
 // drivers: none (no input), tap (a button now and then), bot (simple competent player), monkey (random)
 global.window = globalThis;
 global.localStorage = { getItem: () => null, setItem: () => {} };
 const fs = require('fs');
-const dir = process.argv[2] || '.';
+const dir = process.argv[2] || require('path').join(__dirname, '..'); // game folder (default: the folder above tools/)
 for (const f of ['core', 'input', 'font', 'audio', 'music', 'data', 'sprites', 'match']) eval(fs.readFileSync(`${dir}/js/${f}.js`, 'utf8'));
 const G = window.G;
 const P = G.PITCH;

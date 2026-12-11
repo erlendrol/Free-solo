@@ -1,7 +1,7 @@
 global.window = globalThis;
 global.localStorage = { getItem: () => null, setItem: () => {} };
 const fs = require('fs');
-for (const f of ['core', 'input', 'font', 'audio', 'music', 'data', 'sprites', 'match']) eval(fs.readFileSync(`${process.argv[2] || '.'}/js/${f}.js`, 'utf8'));
+for (const f of ['core', 'input', 'font', 'audio', 'music', 'data', 'sprites', 'match']) eval(fs.readFileSync(`${process.argv[2] || require('path').join(__dirname, '..')}/js/${f}.js`, 'utf8'));
 const G = window.G;
 const P = G.PITCH;
 for (const diff of [0, 1, 2, 3]) {

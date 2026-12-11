@@ -1,9 +1,9 @@
 // Random-input stress test: mashes the controls in every mode and checks invariants.
-// usage: node tools/monkey.js . [matches] [halfLenSeconds]
+// usage: node fotball/tools/monkey.js fotball [matches] [halfLenSeconds]
 global.window = globalThis;
 global.localStorage = { getItem: () => null, setItem: () => {} };
 const fs = require('fs');
-const dir = process.argv[2] || '.';
+const dir = process.argv[2] || require('path').join(__dirname, '..'); // game folder (default: the folder above tools/)
 for (const f of ['core', 'input', 'font', 'audio', 'music', 'data', 'sprites', 'match']) eval(fs.readFileSync(`${dir}/js/${f}.js`, 'utf8'));
 const G = window.G;
 const P = G.PITCH;

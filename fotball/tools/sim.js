@@ -3,7 +3,7 @@ global.window = globalThis;
 global.localStorage = { getItem: () => null, setItem: () => {} };
 global.performance = global.performance || { now: () => Date.now() };
 const fs = require('fs');
-const dir = process.argv[2];
+const dir = process.argv[2] || require('path').join(__dirname, '..'); // game folder (default: the folder above tools/)
 for (const f of ['core', 'input', 'font', 'audio', 'music', 'data', 'sprites', 'match']) {
   eval(fs.readFileSync(`${dir}/js/${f}.js`, 'utf8'));
 }

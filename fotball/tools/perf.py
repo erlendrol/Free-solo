@@ -1,4 +1,4 @@
-import asyncio, sys
+import asyncio, sys, os
 from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
@@ -6,7 +6,7 @@ async def main():
         dev = p.devices['Pixel 7 landscape'] if 'Pixel 7 landscape' in p.devices else p.devices['Pixel 5 landscape']
         ctx = await b.new_context(**dev)
         page = await ctx.new_page()
-        await page.goto('http://localhost:8091/index.html'); await page.wait_for_timeout(300)
+        await page.goto(f"http://localhost:{os.environ.get('PORT', '8091')}/fotball/index.html"); await page.wait_for_timeout(300)
         cdp = await ctx.new_cdp_session(page)
         rate = float(sys.argv[1]) if len(sys.argv)>1 else 6
         await cdp.send('Emulation.setCPUThrottlingRate', {'rate': rate})

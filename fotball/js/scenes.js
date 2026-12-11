@@ -303,6 +303,7 @@
         { label: 'OPTIONS', action: () => G.setScene('options') },
         { label: 'HOW TO PLAY', action: () => G.setScene('howto') },
         { label: 'CREDITS', action: () => G.setScene('credits') },
+        { label: 'CALENDAR', action: () => G.toCalendar && G.toCalendar(false) },
       ];
       if (G.installPrompt && !(G.isStandalone && G.isStandalone())) its.push({ label: 'INSTALL ON HOME SCREEN', action: () => G.promptInstall() });
       return its;

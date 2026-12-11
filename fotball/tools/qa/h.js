@@ -1,4 +1,4 @@
-// shared headless harness: loads the engine from a dir (default repo) into globals
+// shared headless harness: loads the engine from a dir (default: fotball/, two folders up) into globals
 global.window = globalThis;
 const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };

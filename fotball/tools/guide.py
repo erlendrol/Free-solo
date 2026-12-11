@@ -1,4 +1,4 @@
-import asyncio
+import asyncio, os
 from playwright.async_api import async_playwright
 OUT='/home/claude/shots'
 async def run(p, name, ctxargs, touch):
@@ -6,7 +6,7 @@ async def run(p, name, ctxargs, touch):
     ctx = await b.new_context(**ctxargs)
     page = await ctx.new_page()
     errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-    await page.goto('http://localhost:8091/index.html'); await page.wait_for_timeout(300)
+    await page.goto(f"http://localhost:{os.environ.get('PORT', '8091')}/fotball/index.html"); await page.wait_for_timeout(300)
     await page.evaluate(f"localStorage.clear(); G.input.touchSeen={'true' if touch else 'false'}; G.setScene('prematch',{{home:G.TEAMS[6],away:G.TEAMS[0],mode:'1p'}})")
     await page.wait_for_timeout(500)
     await page.screenshot(path=f'{OUT}/g_{name}_prematch.png')

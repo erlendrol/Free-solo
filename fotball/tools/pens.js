@@ -2,7 +2,7 @@
 global.window = globalThis;
 global.localStorage = { getItem: () => null, setItem: () => {} };
 const fs = require('fs');
-const dir = process.argv[2] || '.';
+const dir = process.argv[2] || require('path').join(__dirname, '..'); // game folder (default: the folder above tools/)
 for (const f of ['core', 'input', 'font', 'audio', 'music', 'data', 'sprites', 'match']) eval(fs.readFileSync(`${dir}/js/${f}.js`, 'utf8'));
 const G = window.G;
 let tally = { kicks: 0, goals: 0 }, wins = [0, 0], conv = [[0, 0], [0, 0]], firstWins = 0;

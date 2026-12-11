@@ -1,4 +1,4 @@
-import asyncio, random
+import asyncio, random, os
 from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
@@ -6,7 +6,7 @@ async def main():
         ctx = await b.new_context(**p.devices['Pixel 7 landscape'])
         page = await ctx.new_page()
         errs=[]; page.on('pageerror', lambda e: errs.append(str(e))); page.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-        await page.goto('http://localhost:8091/index.html'); await page.wait_for_timeout(300)
+        await page.goto(f"http://localhost:{os.environ.get('PORT', '8091')}/fotball/index.html"); await page.wait_for_timeout(300)
         await page.evaluate("localStorage.clear()")
         vp = page.viewport_size
         keys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','KeyX','KeyC','Space','KeyP']

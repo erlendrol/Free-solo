@@ -1,4 +1,4 @@
-import asyncio
+import asyncio, os
 from playwright.async_api import async_playwright
 OUT='/home/claude/shots'
 async def main():
@@ -7,7 +7,7 @@ async def main():
         ctx = await b.new_context(**p.devices['Pixel 7 landscape'])
         page = await ctx.new_page()
         errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-        await page.goto('http://localhost:8091/index.html'); await page.wait_for_timeout(300)
+        await page.goto(f"http://localhost:{os.environ.get('PORT', '8091')}/fotball/index.html"); await page.wait_for_timeout(300)
         await page.evaluate("localStorage.clear(); G.input.touchSeen=true; G.setScene('menu')"); await page.wait_for_timeout(700)
         await page.screenshot(path=f'{OUT}/p_menu.png')
         await page.evaluate("G.settings.touchSize='large'; G.setScene('match',{home:G.TEAMS[3],away:G.TEAMS[12],humanHome:0,humanAway:-1,weather:'heavy',halfLen:150,difficulty:1})")
