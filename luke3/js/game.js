@@ -377,7 +377,7 @@
         }
       }
       // mission toasts
-      let ty = s.t + (w.combo >= 2 ? 86 : 16) * u;
+      let ty = s.t + (G.portrait ? (w.combo >= 2 ? 96 : 74) : (w.combo >= 2 ? 86 : 16)) * u;
       for (const t of this.toasts) {
         const k = t.t < 0.3 ? t.t / 0.3 : t.t > 2.8 ? 1 - (t.t - 2.8) / 0.4 : 1;
         const tw = Math.min(W - 40 * u, UI().measure(ctx, t.text, 16 * u, 800) + 90 * u), th = 46 * u;
@@ -465,8 +465,10 @@
           UI().text(ctx, 'UNLOCKED', cx, y, { size: 12 * u, weight: 900, align: 'center', spacing: 3, color: '#a8f0ff' });
           y += 26 * u;
           for (const it of lu.unlocks) { UI().text(ctx, G.CAT_NAMES[it.cat] + ':  ' + it.name, cx, y, { size: 20 * u, weight: 900, align: 'center' }); y += 28 * u; }
-          // a preview of the new look
-          this.drawPreview(ctx, cx, Math.min(y + 46 * u, L.y + L.h - 140 * u), 34 * u * Math.min(1.4, L.h / (380 * u)));
+          // a preview wearing the new things
+          const eq = Object.assign({}, G.progress.d.equip);
+          for (const it of lu.unlocks) eq[it.cat] = it.id;
+          this.drawPreview(ctx, cx + 10 * u, Math.min(y + 60 * u, L.y + L.h - 150 * u), 46 * u * Math.min(1.3, L.h / (400 * u)), eq);
         } else {
           UI().text(ctx, 'Three new missions are waiting.', cx, y, { size: 16 * u, weight: 700, align: 'center', color: '#c8d4ff' });
         }
@@ -495,6 +497,9 @@
         this.missionRow(ctx, L.x + 24 * u, y, L.w - 48 * u, rowH - 6 * u, m, just);
         y += rowH;
       }
+      const s2 = w.stats;
+      const line = `${s2.delivered} delivered  ·  ${s2.flips} flips  ·  best combo ×${s2.maxCombo}  ·  ${s2.stars} stars`;
+      if (L.y + L.h - 80 * u - y > 18 * u) UI().text(ctx, line, cx, y + 8 * u, { size: UI().fitSize(ctx, line, 13 * u, L.w - 48 * u, 700), weight: 700, align: 'center', color: '#a8b4e0', shadow: false });
       ctx.restore();
       if (this.overT > 0.8) {
         const a = 0.5 + 0.5 * Math.sin(this.overT * 4);
@@ -519,8 +524,9 @@
       UI().text(ctx, m.text, x + h, cy + 1, { size: fs, weight: 700, color: m.done ? '#d8ffe8' : '#ffffff', shadow: false });
       if (prog) UI().text(ctx, prog, x + w - 12 * u, cy + 1, { size: 13 * u, weight: 800, align: 'right', color: '#a8b4e0', shadow: false });
     },
-    drawPreview(ctx, x, y, ppm) {
-      const R = G.render, eq = G.progress.d.equip;
+    drawPreview(ctx, x, y, ppm, eq) {
+      const R = G.render;
+      eq = eq || G.progress.d.equip;
       ctx.save(); ctx.translate(x, y); ctx.scale(ppm, ppm);
       R.drawSled(ctx, eq.sled);
       R.drawNisse(ctx, { crouch: 0.1, arms: 'hold', eq, pom: Math.sin(G.time * 3) * 0.2, t: G.time });

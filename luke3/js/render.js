@@ -35,8 +35,8 @@
       this.lastX = r.x;
       this.smoke = {};
     },
-    basePPM() { return Math.min(G.H / 15, G.W / (G.portrait ? 22 : 27)); },
-    anchor() { return G.portrait ? [0.25, 0.42] : [0.29, 0.44]; },
+    basePPM() { return G.portrait ? Math.min(G.W / 18, G.H / 20) : Math.min(G.H / 15, G.W / 27); },
+    anchor() { return G.portrait ? [0.21, 0.4] : [0.29, 0.44]; },
     toS(x, y) { const c = this.cam; return [(x - c.x) * c.ppm + c.ax * G.W + c.sx, (y - c.y) * c.ppm + c.ay * G.H + c.sy]; },
     kick(a) { this.cam.shake = Math.max(this.cam.shake, a); },
 
@@ -205,27 +205,31 @@
       if (world.av) this.drawAvalanche(ctx, world);
       this.drawSnowfall(ctx);
       const v = A().vignette;
-      if (v) ctx.drawImage(v, 0, 0, W, H);
+      if (v && G.quality === 0 && G.settings.quality !== 'low') ctx.drawImage(v, 0, 0, W, H);
     },
 
-    skyKey: '', skyGrad: null,
+    skyKey: '', skyC: null,
     drawSky(ctx, night) {
-      const W = G.W, H = G.H;
-      const key = H + ':' + Math.round(night * 40);
+      const W = G.W, H = G.H, S = A();
+      // the gradient and the star field are painted together into one cached picture (less overdraw)
+      const key = W + 'x' + H + ':' + G.art.key + ':' + Math.round(night * 30);
       if (key !== this.skyKey) {
         this.skyKey = key;
+        const k = Math.min(G.rs, 1.5);
+        const [c, x] = G.makeCanvas(W * k, H * k);
+        x.scale(k, k);
         const mix = (a, b) => { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const f = (s) => Math.round(((pa >> s) & 255) * (1 - night) + ((pb >> s) & 255) * night); return `rgb(${f(16)},${f(8)},${f(0)})`; };
-        const g = ctx.createLinearGradient(0, 0, 0, H);
+        const g = x.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, mix('#03061a', '#1b2d63'));
         g.addColorStop(0.45, mix('#0e1644', '#4a5a9a'));
         g.addColorStop(0.72, mix('#2a2a66', '#c98aa0'));
         g.addColorStop(1, mix('#4a3466', '#f0b080'));
-        this.skyGrad = g;
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+        x.globalAlpha = 1 - night * 0.85;
+        x.drawImage(S.stars, 0, 0, W, H * 0.75);
+        this.skyC = c;
       }
-      ctx.fillStyle = this.skyGrad; ctx.fillRect(0, 0, W, H);
-      const S = A();
-      ctx.globalAlpha = 1 - night * 0.85;
-      ctx.drawImage(S.stars, 0, 0, W, H * 0.75);
+      ctx.drawImage(this.skyC, 0, 0, W, H);
       // a few bright twinkling stars
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 14; i++) {
@@ -297,7 +301,7 @@
       const midBase = hz + vh * 0.24 + bgOff * 0.6;
       const offM = c.x * bp * 0.09;
       const hm = (lx) => midBase - vh * (0.115 + 0.045 * Math.sin(lx * 0.0019 / sc) + 0.03 * Math.sin(lx * 0.0051 / sc + 1) + 0.012 * Math.sin(lx * 0.013 / sc + 2));
-      this.hillPath(ctx, hm, offM, '#1c2852', '#10183a', midBase - vh * 0.2, H);
+      this.hillPath(ctx, hm, offM, '#1c2852', night > 0.5 ? '#3a3460' : '#20244e', midBase - vh * 0.2, midBase + vh * 0.06);
       const stepM = 11 * sc;
       const i0 = Math.floor((offM - 60 * sc) / stepM), i1 = Math.ceil((offM + W + 60 * sc) / stepM);
       for (let i = i0; i <= i1; i++) {
@@ -318,15 +322,14 @@
       }
       // the tram on its line along the hill (now and then)
       this.drawTram(ctx, hm, offM, sc);
-      let g = ctx.createLinearGradient(0, midBase - H * 0.12, 0, midBase + H * 0.05);
-      g.addColorStop(0, fogCol + '0)'); g.addColorStop(1, fogCol + '0.55)');
-      ctx.fillStyle = g; ctx.fillRect(0, midBase - H * 0.12, W, H * 0.17 + 2);
-      ctx.fillStyle = fogCol + '0.55)'; ctx.fillRect(0, midBase + H * 0.05, W, H);
+      let g = ctx.createLinearGradient(0, midBase - vh * 0.12, 0, midBase + vh * 0.05);
+      g.addColorStop(0, fogCol + '0)'); g.addColorStop(1, fogCol + '0.5)');
+      ctx.fillStyle = g; ctx.fillRect(0, midBase - vh * 0.12, W, vh * 0.17 + 2);
       // near: closer hills with bigger trees, houses with lit windows in town
       const nearBase = hz + vh * 0.42 + bgOff;
       const offN = c.x * bp * 0.22;
       const hn = (lx) => nearBase - vh * (0.14 + 0.05 * Math.sin(lx * 0.0013 / sc + 4) + 0.035 * Math.sin(lx * 0.0043 / sc) + 0.015 * Math.sin(lx * 0.011 / sc + 1));
-      this.hillPath(ctx, hn, offN, '#26336a', '#151d46', nearBase - vh * 0.22, H);
+      this.hillPath(ctx, hn, offN, '#26336a', night > 0.5 ? '#3e3a66' : '#262c58', nearBase - vh * 0.22, nearBase + vh * 0.08);
       const stepN = 16 * sc;
       const j0 = Math.floor((offN - 120 * sc) / stepN), j1 = Math.ceil((offN + W + 120 * sc) / stepN);
       for (let i = j0; i <= j1; i++) {
@@ -348,21 +351,21 @@
       g = ctx.createLinearGradient(0, nearBase - vh * 0.12, 0, nearBase + vh * 0.06);
       g.addColorStop(0, fogCol + '0)'); g.addColorStop(1, fogCol + '0.4)');
       ctx.fillStyle = g; ctx.fillRect(0, nearBase - vh * 0.12, W, vh * 0.18 + 2);
-      ctx.fillStyle = fogCol + '0.4)'; ctx.fillRect(0, nearBase + vh * 0.06, W, H);
     },
     horizon() { return G.portrait ? G.H * 0.47 : G.H * 0.54; },
     zoneOfLayer(lx, off, p) {
       // the scenery at a layer position belongs to where the rider is when it passes the rider's screen x
       return G.zoneAt((lx - this.cam.ax * G.W) / (this.basePPM() * p)).id;
     },
-    hillPath(ctx, f, off, top, bot, y0, H) {
+    hillPath(ctx, f, off, top, bot, y0, y1) {
+      const H = G.H;
       ctx.beginPath();
       ctx.moveTo(-2, H + 2);
       const st = 16;
       for (let sx = -2; sx <= G.W + st; sx += st) ctx.lineTo(sx, f(sx + off));
       ctx.lineTo(G.W + st, H + 2);
       ctx.closePath();
-      const g = ctx.createLinearGradient(0, y0, 0, H);
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
       g.addColorStop(0, top); g.addColorStop(1, bot);
       ctx.fillStyle = g; ctx.fill();
       // moonlit snow along the crest
@@ -478,7 +481,7 @@
           ctx.strokeStyle = `rgba(60,76,150,${al})`; ctx.lineWidth = wd * ppm; ctx.stroke();
           ctx.beginPath();
           for (let k = 0; k < run.length; k += 4) ctx.lineTo(run[k][0], run[k][1] + (dep - wd * 0.5) * ppm);
-          ctx.strokeStyle = `rgba(255,255,255,${al * 1.3})`; ctx.lineWidth = Math.max(1, 0.12 * ppm); ctx.stroke();
+          ctx.strokeStyle = `rgba(255,255,255,${al})`; ctx.lineWidth = Math.max(1, 0.1 * ppm); ctx.stroke();
         }
         // under-band: soft blue shade just below the rim
         ctx.beginPath();

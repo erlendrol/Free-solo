@@ -68,8 +68,8 @@
       }
       let tx = b.x + b.w / 2;
       if (b.icon) {
-        const tw = UI.measure(ctx, label, fs, 800), iw = fs * 1.2;
-        UI.icon(ctx, b.icon, tx - (tw + iw) / 2 + iw * 0.4, y + b.h / 2, fs * 0.55, '#ffffff');
+        const tw = UI.measure(ctx, label, fs, 800), iw = fs * 1.6;
+        UI.icon(ctx, b.icon, tx - (tw + iw) / 2 + iw * 0.3, y + b.h / 2, fs * 0.5, '#ffffff');
         tx += iw / 2;
       }
       const s = UI.fitSize(ctx, label, fs, b.w - 16 * u - (b.icon ? fs * 1.2 : 0), 800);

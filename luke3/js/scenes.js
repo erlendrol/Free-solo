@@ -83,7 +83,7 @@
       }
       if (this.saved) {
         const bw = 150 * u, bh = 42 * u;
-        buttons.push({ x: (W - bw) / 2, y: this.tapY() + 34 * u, w: bw, h: bh, label: 'NEW RUN', icon: 'restart', action: () => this.go(true) });
+        buttons.push({ x: (W - bw) / 2, y: this.tapY() + 52 * u, w: bw, h: bh, label: 'NEW RUN', icon: 'restart', action: () => this.go(true) });
       }
       if (G.installPrompt && !G.isStandalone()) {
         const bw = 120 * u, bh = 36 * u;
@@ -134,9 +134,14 @@
       const ly = this.logoY(), ls = this.logoSize();
       UI().logo(ctx, W / 2, ly, ls, t);
       UI().text(ctx, 'CHRISTMAS EVE  ·  GRÅKALLEN → TRONDHEIM', W / 2, ly + ls * 0.78, { size: Math.max(11, ls * 0.17), weight: 800, align: 'center', spacing: 3, color: '#cfe0ff' });
-      const a = 0.65 + 0.35 * Math.sin(t * 3.2);
-      UI().text(ctx, this.saved ? 'TAP TO CONTINUE' : 'TAP TO RIDE', W / 2, this.tapY(), { size: 26 * u, weight: 900, align: 'center', spacing: 4, alpha: a, sd: 2 });
-      if (this.saved) UI().text(ctx, G.fmtNum(this.saved.x || 0) + ' m', W / 2, this.tapY() + 22 * u, { size: 12 * u, weight: 800, align: 'center', color: '#c8d4ff', alpha: 0.9 });
+      const a = 0.75 + 0.25 * Math.sin(t * 3.2);
+      const tapTxt = this.saved ? 'TAP TO CONTINUE' : 'TAP TO RIDE';
+      const tw = UI().measure(ctx, tapTxt, 24 * u, 900) + 60 * u;
+      ctx.save(); ctx.globalAlpha = 0.55 + 0.2 * a;
+      UI().rr(ctx, W / 2 - tw / 2, this.tapY() - 24 * u, tw, 48 * u, 24 * u); ctx.fillStyle = 'rgba(8,14,44,0.75)'; ctx.fill();
+      ctx.restore();
+      UI().text(ctx, tapTxt, W / 2, this.tapY() + 1, { size: 24 * u, weight: 900, align: 'center', spacing: 4, alpha: a, sd: 1.5 });
+      if (this.saved) UI().text(ctx, G.fmtNum(this.saved.x || 0) + ' m', W / 2, this.tapY() + 36 * u, { size: 12 * u, weight: 800, align: 'center', color: '#c8d4ff', alpha: 0.9 });
       // level chip
       const c = this.chip, P = G.progress;
       UI().panel(ctx, c.x, c.y, c.w, c.h, c.h / 2, 0.6);

@@ -234,14 +234,16 @@
     const w = wCss, h = hCss;
     const r = G.RNG(1997);
     // peaky ridges that tile seamlessly (integer frequencies over the width)
+    // sums of slightly skewed triangle waves make jagged, mountain-like ridges
+    const tri = (v, sk) => { v -= Math.floor(v); return v < sk ? v / sk : (1 - v) / (1 - sk); };
     const ridge = (y0, amp, freqs, seed) => {
-      const rr2 = G.RNG(seed), ph = freqs.map(() => rr2() * TAU), wt = freqs.map((f, i) => 1 / (1 + i * 0.9));
+      const rr2 = G.RNG(seed), ph = freqs.map(() => rr2()), sk = freqs.map(() => 0.35 + rr2() * 0.3), wt = freqs.map((f, i) => 1 / (1 + i * 1.3));
       const tot = wt.reduce((a, b) => a + b, 0);
-      return (px) => y0 - (amp / tot) * freqs.reduce((a, f, i) => a + wt[i] * (1 - Math.abs(Math.sin((px / w) * Math.PI * f + ph[i]))), 0);
+      return (px) => y0 - (amp / tot) * freqs.reduce((a, f, i) => a + wt[i] * Math.pow(tri((px / w) * f + ph[i], sk[i]), 1.25), 0);
     };
     const fy = h * 0.72;                       // the waterline of the fjord
     // far mountains across the fjord, snow lit by the moon
-    const m1 = ridge(fy - h * 0.06, h * 0.5, [3, 7, 13, 27, 51], 3);
+    const m1 = ridge(fy - h * 0.05, h * 0.46, [4, 9, 17, 31, 61], 3);
     x.beginPath(); x.moveTo(0, fy + 2);
     for (let px = 0; px <= w; px += 3) x.lineTo(px, m1(px));
     x.lineTo(w, fy + 2); x.closePath();
@@ -252,7 +254,7 @@
     g = x.createLinearGradient(0, fy - h * 0.2, 0, fy);
     g.addColorStop(0, 'rgba(40,44,100,0)'); g.addColorStop(1, 'rgba(40,44,100,0.75)');
     x.fillStyle = g; x.fillRect(0, fy - h * 0.2, w, h * 0.2 + 2);
-    const m2 = ridge(fy - h * 0.01, h * 0.14, [5, 11, 23], 9);
+    const m2 = ridge(fy - h * 0.01, h * 0.13, [6, 13, 29], 9);
     x.beginPath(); x.moveTo(0, fy + 2);
     for (let px = 0; px <= w; px += 3) x.lineTo(px, m2(px));
     x.lineTo(w, fy + 2); x.closePath();
@@ -302,7 +304,7 @@
     // reflections in the fjord
     for (let i = 0; i < 60; i++) { const px = cityX - cityW * 0.9 + r() * cityW * 1.8; x.fillStyle = 'rgba(255,190,110,0.16)'; x.fillRect(px, fy + 1 + r() * 3, 0.9, 4 + r() * 10); }
     // Nidaros cathedral (floodlit stone): west front with two towers, nave, crossing tower with a copper spire
-    const kx = cityX - cityW * 0.18, ky = land(kx) + 2, s = h * 0.0024;
+    const kx = cityX - cityW * 0.18, ky = land(kx) + 2, s = h * 0.0017;
     g = x.createRadialGradient(kx, ky - 18 * s, 0, kx, ky - 18 * s, 60 * s);
     g.addColorStop(0, 'rgba(255,220,160,0.35)'); g.addColorStop(1, 'rgba(255,220,160,0)');
     x.fillStyle = g; x.fillRect(kx - 70 * s, ky - 80 * s, 140 * s, 90 * s);
