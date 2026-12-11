@@ -92,7 +92,7 @@
     const cs = getComputedStyle(probe);
     G.safe = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
     // UI unit: comfortable sizes on phones and tablets alike
-    G.u = G.clamp(Math.min(cw, ch) / 400, 0.85, 1.9);
+    G.u = G.clamp(Math.min(cw, ch) / 400, 0.85, 1.65);
     const key = cw + 'x' + ch + '@' + rs.toFixed(3);
     if (key !== G.lastKey || force) {
       G.lastKey = key;
