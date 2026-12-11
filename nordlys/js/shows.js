@@ -110,7 +110,7 @@
             d.dot(x, y + 1, 1);
           }
         }
-        if (t > 0.5) { d.rect(8, 3, W - 16, 18, 0); d.text('NORDLYS', W / 2, 4, blink(t, 8) ? 4 : 3, 'b', 'c'); d.text('MULTIBALL', W / 2, 13, 4, 'b', 'c'); }
+        if (t > 0.5) { d.rect(8, 3, W - 16, 18, 0); d.text('MIDNIGHT', W / 2, 4, blink(t, 8) ? 4 : 3, 'b', 'c'); d.text('MULTIBALL', W / 2, 13, 4, 'b', 'c'); }
       }, 5);
     },
     jackpot(value, sup) {

@@ -30,28 +30,29 @@
     constructor(s, paint) {
       this.s = s;
       const T = G.TABLE, W = T.W, H = T.H + 20;
-      const maxPx = 1024;
-      const stripU = Math.max(32, Math.floor(maxPx / s));
+      // strips are whole device pixels tall, so every strip edge and every blit is pixel-exact (no seams, no resampling)
+      const stripPx = 1024, totalPx = Math.ceil(H * s), wPx = Math.ceil(W * s);
       this.strips = [];
-      for (let y0 = 0; y0 < H; y0 += stripU) {
-        const h = Math.min(stripU, H - y0);
-        const [cv, x] = G.makeCanvas(Math.ceil(W * s), Math.ceil(h * s));
+      for (let p0 = 0; p0 < totalPx; p0 += stripPx) {
+        const hp = Math.min(stripPx, totalPx - p0);
+        const [cv, x] = G.makeCanvas(wPx, hp);
         x.imageSmoothingEnabled = true;
-        x.setTransform(s, 0, 0, s, 0, -y0 * s);
-        paint(x, y0, y0 + h);
-        this.strips.push({ cv, y0, h });
+        x.setTransform(s, 0, 0, s, 0, -p0);
+        paint(x, p0 / s, (p0 + hp) / s);
+        this.strips.push({ cv, y0: p0 / s, h: hp / s, w: wPx / s });
       }
     }
     draw(ctx, y0, y1) {
       for (const st of this.strips) {
         if (st.y0 + st.h < y0 || st.y0 > y1) continue;
-        ctx.drawImage(st.cv, 0, st.y0, G.TABLE.W, st.h);
+        ctx.drawImage(st.cv, 0, st.y0, st.w, st.h);
       }
     }
   }
 
   // a sprite: canvas with its own scale, drawn in table units (x, y = top-left in units)
-  function sprite(x0, y0, w, h, s, draw) {
+  function sprite(x0, y0, w, h, s, draw, snap) {
+    if (snap) { const fx = Math.floor(x0 * s) / s, fy = Math.floor(y0 * s) / s; w += x0 - fx; h += y0 - fy; x0 = fx; y0 = fy; }
     const [cv, x] = G.makeCanvas(Math.ceil(w * s) + 2, Math.ceil(h * s) + 2);
     x.imageSmoothingEnabled = true;
     x.setTransform(s, 0, 0, s, -x0 * s + 1, -y0 * s + 1);
@@ -164,7 +165,7 @@
     { id: 'mode2', x: 128, y: 522, kind: 'rect', w: 14, h: 10, col: 'blue', label: 'JUMP', icon: 'ski' },
     { id: 'mode3', x: 143.5, y: 522, kind: 'rect', w: 14, h: 10, col: 'gold', label: 'RUSH', icon: 'house' },
     // shots
-    { id: 'skiArrow', x: 63, y: 559, kind: 'arrow', r: 6, col: 'blue', ang: -90, label: 'SKI JUMP', lx: 67, ly: 568.5 },
+    { id: 'skiArrow', x: 63, y: 559, kind: 'arrow', r: 6, col: 'blue', ang: -90, label: 'SKI JUMP', retroLabel: 'JUMP', lx: 67, ly: 568.5 },
     { id: 'skiJackpot', x: 63, y: 579, kind: 'rect', w: 30, h: 7, col: 'red', label: 'JACKPOT' },
     { id: 'loopArrow', x: 21, y: 592, kind: 'arrow', r: 5.5, col: 'green', ang: -90 },
     { id: 'extraBall', x: 21, y: 606, kind: 'round', r: 4, col: 'red', label: 'EB' },
@@ -251,7 +252,7 @@
     const lc = mix(f[1], '#000000', 0.25);
     if (L.label && (L.kind === 'round' || L.kind === 'rect') && !L.icon) label(ctx, L.label, L.x, L.y + 0.2, L.kind === 'rect' ? Math.min(5.2, L.h * 0.75) : L.r * 1.25, lc);
     if (L.icon) { lampIcon(ctx, L, lc); label(ctx, L.label, L.x, L.y + 3.2, 3, lc, { retro: false }); }
-    if (L.label && L.kind === 'arrow') label(ctx, L.label, L.lx, L.ly, 4.4, '#cfe0ff', { outline: 1.2 });
+    if (L.label && L.kind === 'arrow') label(ctx, L.label, L.lx, L.ly, 4.4, '#cfe0ff', { outline: 1.2, retroText: L.retroLabel });
   }
   // lit insert sprite
   function makeLampOn(L, s) {
@@ -861,9 +862,24 @@
     }
     chrome(ctx, L, w); chrome(ctx, R, w);
   }
+  // split a long diagonal piece into horizontal bands with tight x-ranges (far less transparent overdraw per frame)
+  function chunked(pts, pad, s, draw, extra) {
+    const [, by0, , h] = bbox(pts.concat(extra || []), pad);
+    const out = [], band = Math.round(48 * s) / s, y0 = Math.floor(by0 * s) / s;
+    for (let y = y0; y < by0 + h; y = Math.round((y + band) * s) / s) {
+      const inBand = pts.concat(extra || []).filter((p) => p[1] >= y - pad && p[1] <= y + band + pad);
+      // include the segments crossing the band
+      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((a[1] - y) * (b[1] - y) < 0 || (a[1] - y - band) * (b[1] - y - band) < 0) inBand.push(a, b); }
+      if (!inBand.length) continue;
+      let x0 = Infinity, x1 = -Infinity;
+      for (const p of inBand) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
+      x0 = Math.floor((x0 - pad) * s) / s; x1 += pad;
+      out.push(sprite(x0, y, x1 - x0, band, s, (ctx) => { ctx.beginPath(); ctx.rect(x0, y, x1 - x0, band); ctx.clip(); draw(ctx); }, true));
+    }
+    return out;
+  }
   function makeWire(pts, s, gap, w) {
-    const [x, y, ww, hh] = bbox(pts, gap + 4);
-    return sprite(x, y, ww, hh, s, (ctx) => {
+    return chunked(pts, gap + 5, s, (ctx) => {
       // shadow on the playfield below the wire
       ctx.save(); ctx.translate(2.5, 3.5);
       stroke(ctx, railOffsets(pts, -gap), w * 1.2, 'rgba(0,0,12,0.28)'); stroke(ctx, railOffsets(pts, gap), w * 1.2, 'rgba(0,0,12,0.28)');
@@ -878,8 +894,8 @@
     let cut = run.length - 1;
     for (let i = 0; i < run.length; i++) if (run[i][1] < run[cut][1]) cut = i;
     const pts = T.bridge.incline.concat(run.slice(1, cut + 1));
-    const [x, y, ww, hh] = bbox(pts, 14);
-    return sprite(x, y, ww, hh, s, (ctx) => {
+    const portal = [[T.bridge.entry.a[0] - 6, 432], [T.bridge.entry.b[0] + 6, 432]];
+    return chunked(pts, 12, s, (ctx) => {
       const half = 6.6;
       const L = railOffsets(pts, -half), R = railOffsets(pts, half);
       const deck = L.concat(R.slice().reverse());
@@ -916,7 +932,7 @@
       noShadow(ctx);
       label(ctx, 'LYKKENS PORTAL', (m0[0] + m1[0]) / 2, m0[1] - 11.6, 2.6, '#ffe7a8', { retro: false });
       ctx.restore();
-    });
+    }, portal);
   }
   function makeApron(s) {
     return sprite(6, 848, 244, 40, s, (ctx) => {
@@ -1129,7 +1145,7 @@
       const A = {};
       A.s = s; A.retro = RETRO;
       A.base = new Layer(s, paintBase);
-      A.over = [makeWire(T.ramp.wire, s, 3.6, 1.15), makeWire(T.vuk.path, s, 3, 1), makeBridge(s), makeApron(s)];
+      A.over = [].concat(makeWire(T.ramp.wire, s, 3.6, 1.15), makeWire(T.vuk.path, s, 3, 1), makeBridge(s), [makeApron(s)]);
       A.ball = makeBall(s, T.ballR, false);
       A.snowball = makeBall(s, T.captive.r, true);
       A.shadow = makeShadow(s, T.ballR);

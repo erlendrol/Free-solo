@@ -122,7 +122,7 @@
     },
     // round, softly glowing dots at device resolution; only re-rasterised when the picture changes
     drawModern(ctx, x, y, pitch) {
-      const k = G.k, pk = Math.max(2, Math.round(pitch * k));
+      const k = G.k, pk = Math.max(2, Math.min(8, Math.round(pitch * k))), dk = pitch * k / pk;
       const M = this._m;
       if (!M || M.pk !== pk) {
         const [cv, c2] = G.makeCanvas(W * pk, H * pk);
@@ -168,18 +168,19 @@
       }
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const X = Math.round(x * k), Y = Math.round(y * k), Wd = W * pk, Hd = H * pk;
+      const X = Math.round(x * k), Y = Math.round(y * k), Wd = Math.round(W * pk * dk), Hd = Math.round(H * pk * dk);
       // bezel
       ctx.fillStyle = '#05050a';
       ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(X - 3 * k, Y - 3 * k, Wd + 6 * k, Hd + 6 * k, 3 * k); else ctx.rect(X - 3 * k, Y - 3 * k, Wd + 6 * k, Hd + 6 * k); ctx.fill();
       ctx.strokeStyle = '#3a3040'; ctx.lineWidth = Math.max(1, k * 0.6); ctx.stroke();
+      ctx.imageSmoothingEnabled = true;
       ctx.drawImage(m.cv, X, Y, Wd, Hd);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.imageSmoothingEnabled = true;
       ctx.globalAlpha = 0.45;
-      ctx.drawImage(m.small, X - pk * 0.5, Y - pk * 0.5, Wd + pk, Hd + pk);
+      const pd = pk * dk;
+      ctx.drawImage(m.small, X - pd * 0.5, Y - pd * 0.5, Wd + pd, Hd + pd);
       ctx.globalAlpha = 0.2;
-      ctx.drawImage(m.small, X - pk * 2, Y - pk * 2, Wd + pk * 4, Hd + pk * 4);
+      ctx.drawImage(m.small, X - pd * 2, Y - pd * 2, Wd + pd * 4, Hd + pd * 4);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       // glass sheen

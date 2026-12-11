@@ -142,25 +142,26 @@
       const pw = L.view.x;
       L.panelL = { x: 0, y: 0, w: pw, h: H };
       L.panelR = { x: L.view.x + vw, y: 0, w: W - L.view.x - vw, h: H };
-      const pitch = pw - s.l >= 196 ? 2 : 1;
+      const pitch = pw - s.l >= 192 ? 2 : 1;
       const dw = 96 * pitch;
-      L.dmd = { x: Math.max(s.l + 2, Math.floor((pw - dw) / 2)), y: Math.max(8, s.t + 8), pitch };
+      L.dmd = { x: Math.max(s.l, Math.floor((pw - dw) / 2)), y: Math.max(8, s.t + 8), pitch };
       L.pause = { x: W - 24 - s.r, y: s.t + 4, w: 20, h: 20 };
     }
     G.L = L;
   };
 
-  // adaptive quality: watch the real frame interval and step the resolution down when frames are late
+  // adaptive quality: watch the real frame interval in 2-second windows while playing; two slow windows in a row
+  // (average interval above 20.5 ms, i.e. frames regularly missed) step the canvas resolution down one notch
   G.perf = { acc: 0, n: 0, slow: 0, log: [] };
   G.watchPerf = function (dtMs) {
-    if (!G.scene || G.sceneName !== 'game' || G.retro() || document.hidden) return;
-    if (dtMs > 100) return;
+    if (!G.scene || G.sceneName !== 'game' || G.scene.paused || G.retro() || document.hidden) return;
+    if (dtMs > 150) return;
     const P = G.perf;
     P.acc += dtMs; P.n++;
-    if (P.n >= 120) {
+    if (P.acc >= 2000) {
       const avg = P.acc / P.n;
       P.acc = 0; P.n = 0;
-      if (avg > 20.5) P.slow++; else P.slow = Math.max(0, P.slow - 1);
+      if (avg > 20.5) P.slow++; else P.slow = 0;
       if (P.slow >= 2 && G.quality < 3 && G.k > 1) {
         P.slow = 0;
         G.quality++;

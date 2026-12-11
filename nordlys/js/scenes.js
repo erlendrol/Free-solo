@@ -277,7 +277,7 @@
       case 'skill': A.sfx('skill', 120); D.flash('SKILL SHOT', '75,000', 2, 4); R.flash(96 + d.lane * 24, 66, 'gold', 0.6, 2); R.sparks(96 + d.lane * 24, 66, 16, '#ffe080', 120); break;
       case 'superSkill': A.sfx('skill', 76); D.flash('SUPER SKILL SHOT', '250,000', 2.4, 5); flashShot(R, 'lock', 3, 0.9); R.confetti(76, 207, 30); break;
       case 'inlane': A.sfx('inlane', d.id === 'inL' ? 30 : 210); break;
-      case 'upperLane': A.sfx('inlane', d.id === 'ulLane' ? 47 : 218); break;
+      case 'upperLane': A.sfx('inlane', d.id === 'ulLane' ? 47 : 218); scene.tip('upper', 'UPPER FLIPPERS', 'MOVE WITH THE LOWER ONES', 0.2); break;
       case 'outlane': A.sfx('outlane', d.id === 'outL' ? 16 : 224); break;
       case 'drop': A.sfx('drop', 210); scene.tip('drop', 'PRESENTS!', 'ALL 3 LIGHT A MODE'); break;
       case 'bank': A.sfx('present', 210); D.flash('PRESENTS', d.already ? 'DELIVER AT THE CHIMNEY' : d.mode + ' IS LIT', 2, 3); R.flasher('flCabin', 0.5); break;
@@ -404,11 +404,11 @@
       if (!g || g.over) return;
       try { G.store.set('save', g.serialize()); } catch (e) { /* ignore */ }
     },
-    tip(key, l1, l2) {
+    tip(key, l1, l2, delay) {
       if (this.tips[key]) return;
       this.tips[key] = 1;
       G.store.set('tips', this.tips);
-      setTimeout(() => { if (G.scene === this && !this.g.over) D.flash(l1, l2 || '', 2.4, 2); }, 1800);
+      setTimeout(() => { if (G.scene === this && !this.g.over) D.flash(l1, l2 || '', 2.4, 2); }, (delay == null ? 1.8 : delay) * 1000);
     },
     noteFlip(side) {
       const k = side ? 'r' : 'l';

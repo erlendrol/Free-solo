@@ -266,7 +266,7 @@
       const a = this.aurora;
       if (a < 0.02) return;
       // curtains rendered into a small canvas (one column per pixel, no seams), then stretched over the sky
-      const AW = 128, AH = 64, X0 = 0, Y0 = 20, SX = 256 / AW, SY = 128 / AH;
+      const AW = 256, AH = 96, X0 = 0, Y0 = 20, SX = 256 / AW, SY = 128 / AH;
       if (!this.auCv) { const [cv, x] = G.makeCanvas(AW, AH); this.auCv = cv; this.auX = x; }
       const x = this.auX, tex = A.auroraTex;
       x.setTransform(1, 0, 0, 1, 0, 0);
