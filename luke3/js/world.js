@@ -536,6 +536,7 @@
       this.carry = snap.carry || 0;
       this.time = snap.time || 0;
       if (snap.stats) Object.assign(this.stats, snap.stats);
+      this.stats.dist = Math.max(+this.stats.dist || 0, sx);
       this.stats.score = this.score;
       this.zoneIdx = G.zoneAt(sx).idx;
       this.nextAvX = Math.max(sx + 600, snap.nextAvX || 0);

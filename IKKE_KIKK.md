@@ -624,14 +624,16 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     aldri i en landingssone; 69 831 hus, pipevindu truffet 279 324/279 324; deterministisk. ALL OK.
   - **physics_test** (60 turer × 240 s per bot): alle enhetssjekker grønne, 221/221 kløfter klart på minimumsfart uten
     input. Passiv bot (hopper bare steiner) 3 829 m i snitt, 16 m/s, 22 leveranser; triksbot 57 salto per tur, 111 000
-    poeng, kombo ×10,6; begge 58/60 i live etter 4 min (2 tatt av snøskredet), aldri velt på selve løypa. «Nybegynner»
-    (tilfeldige trykk, 20 % lange hold) dør av landinger etter ~70 m (median) — tutorialen lærer «hold = salto, slipp
-    før landing»; «ape» 29 m.
+    poeng, kombo ×10; begge 58/60 i live etter 4 min (2 tatt av snøskredet), aldri velt på selve løypa. «Nybegynner»
+    (tilfeldige trykk, 20 % lange hold) velter etter ~90 m i snitt — tutorialen lærer «hold = salto, slipp før
+    landing»; «ape» 31 m.
   - **progress_test** ALL OK. **browser_test** 151/151 sjekker i 5 oppsett, ingen konsollfeil.
   - **Ytelse:** JS-logikk < 1 % av tida (CDP-profil: 97 % er rastrering — headless Chrome her rastrerer lerretet på
-    CPU). Uten struping p50 1,4–1,6 ms per frame; med 4× CPU-struping p50 5–10 ms, p95 18–27 ms (inkl. CPU-rastrering
-    av 3,4 Mpx), adaptiv kvalitet tok ett trinn ned på mobil. Mindre overdraw: himmel+stjerner i ett bilde, tåke foldet
-    inn i åsene, vignett bare på full kvalitet. Ekte nettbrett er ikke målt.
+    CPU, så intervallene i full oppløsning sier lite). Uten struping p50 1,4–1,6 ms per frame (full oppløsning).
+    `perf.py 4 cpu` (4× CPU-struping, lerretet krympet så CPU-rastreringen faller bort = det en CPU betaler når GPU-en
+    rastrerer): JS + tegnekommandoer p50 1,4–3,7 ms, p95 7–10 ms, frame-intervall p50 16,7 ms (60 fps) i alle fire
+    oppsett. Med full oppløsning og 4× struping tar den adaptive kvaliteten et trinn ned på mobil. Mindre overdraw:
+    himmel+stjerner i ett bilde, tåke foldet inn i åsene, vignett bare på full kvalitet. Ekte nettbrett er ikke målt.
   - **Lyd** (offline-rendret): musikk topp 0,28–0,45, RMS −22,5…−21 dBFS; med effekter oppå topp ≤ 0,89 (limiter).
   - Kjent/videre: ikke testet på ekte Android/iPad; snøskredet er snilt mot en rytter som flyter (2/60 bot-turer);
     nybegynnere som holder for lenge velter (Alto-aktig) — vurder mer hjelp om Erlend synes det er for strengt;

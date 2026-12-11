@@ -396,7 +396,7 @@
       UI().text(ctx, title, x + w / 2, y + 24 * u, { size: 17 * u, weight: 900, align: 'center', spacing: 2, color: '#ffd34a' });
       ctx.save();
       UI().rr(ctx, x + 2, y + 40 * u, w - 4, h - 42 * u, 12 * u); ctx.clip();
-      const gy = y + h - 22 * u, ppm = Math.min(w / 6, (h - 50 * u) / 2.7);
+      const gy = y + h - 22 * u, ppm = Math.min(w / 6, (h - 62 * u) / 3.6);
       const cx = x + w * 0.42;
       const T = 2.4, k = ((t + idx * 0.3) % T) / T;
       // ground, with snow marks sliding past so it feels like riding
