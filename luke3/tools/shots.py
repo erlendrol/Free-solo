@@ -1,11 +1,12 @@
 # Screenshots for looking at the art: title, a bot riding, a few forced situations.
-# usage: (python3 -m http.server 8103 in repo root) python3 luke3/tools/shots.py [outdir] [WxH@dpr ...]
+# usage: (python3 -m http.server $L3_PORT in repo root, default 8103) python3 luke3/tools/shots.py [outdir] [WxH@dpr ...]
 import asyncio, sys, os
 from playwright.async_api import async_playwright
+PORT = os.environ.get('L3_PORT', '8103')
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/l3'
 os.makedirs(OUT, exist_ok=True)
 VIEWS = sys.argv[2:] or ['1280x800@2']
-URL = 'http://127.0.0.1:8103/luke3/index.html'
+URL = f'http://127.0.0.1:{PORT}' + os.environ.get('L3_ROOT', '') + '/luke3/index.html'
 
 async def run(b, spec):
     wh, dpr = spec.split('@')

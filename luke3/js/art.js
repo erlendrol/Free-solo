@@ -528,9 +528,22 @@
       const fk = Math.min(k, 1.25);
       S.farH = Math.round(G.portrait ? Math.min(G.H * 0.36, G.W * 0.62) : G.H * 0.46);
       S.farW = Math.round(Math.max(G.W * 2.2, S.farH * 6));
-      S.far = makeFar(S.farW, S.farH, fk);
+      // the panorama in chunks, so a frame only holds on to the part it shows (Chrome flushes a canvas early once a
+      // frame refers to more than 32 MB of pictures)
+      const far = makeFar(S.farW, S.farH, fk);
+      S.farK = far.width / S.farW;
+      S.farCW = 512;
+      S.far = [];
+      const cw = Math.round(S.farCW * S.farK);
+      for (let xd = 0; xd < far.width; xd += cw) {
+        const w = Math.min(cw, far.width - xd);
+        const [cc, cx] = mk(w, far.height);
+        cx.drawImage(far, -xd, 0);
+        S.far.push({ c: cc, x0: xd / S.farK, w: w / S.farK });
+      }
       S.stars = makeStarfield(G.W, G.H * 0.75, Math.min(k, 1.5));
-      const [v, vx] = mk(G.W * Math.min(k, 1), G.H * Math.min(k, 1));
+      // the vignette is a smooth gradient: a quarter of the resolution is plenty
+      const [v, vx] = mk(G.W * Math.min(k, 1) / 4, G.H * Math.min(k, 1) / 4);
       const vg = vx.createRadialGradient(v.width / 2, v.height * 0.45, Math.min(v.width, v.height) * 0.35, v.width / 2, v.height * 0.5, Math.hypot(v.width, v.height) * 0.62);
       vg.addColorStop(0, 'rgba(4,6,20,0)'); vg.addColorStop(1, 'rgba(4,6,20,0.55)');
       vx.fillStyle = vg; vx.fillRect(0, 0, v.width, v.height);

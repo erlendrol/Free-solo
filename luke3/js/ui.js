@@ -41,22 +41,9 @@
     button(ctx, b, pressed, focused) {
       const u = G.u, r = b.round ? b.h / 2 : Math.min(12 * u, b.h / 2.4);
       const y = b.y + (pressed ? 2 : 0);
-      ctx.save();
-      if (b.primary) {
-        ctx.shadowColor = 'rgba(255,120,80,0.45)'; ctx.shadowBlur = 16 * u;
-        const g = ctx.createLinearGradient(0, y, 0, y + b.h);
-        g.addColorStop(0, pressed ? '#c8283a' : '#ff5a5a'); g.addColorStop(1, pressed ? '#801020' : '#c41e34');
-        UI.rr(ctx, b.x, y, b.w, b.h, r); ctx.fillStyle = g; ctx.fill();
-      } else {
-        UI.rr(ctx, b.x, y, b.w, b.h, r);
-        ctx.fillStyle = b.on === false ? 'rgba(14,20,50,0.6)' : pressed ? 'rgba(60,80,150,0.85)' : 'rgba(26,36,86,0.78)'; ctx.fill();
-      }
-      ctx.restore();
-      UI.rr(ctx, b.x + 0.5, y + 0.5, b.w - 1, b.h - 1, r);
-      ctx.lineWidth = focused ? 2.2 : 1; ctx.strokeStyle = focused ? '#ffd36a' : b.primary ? 'rgba(255,210,200,0.7)' : 'rgba(170,200,255,0.35)'; ctx.stroke();
-      const hg = ctx.createLinearGradient(0, y, 0, y + b.h * 0.5);
-      hg.addColorStop(0, 'rgba(255,255,255,0.18)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
-      UI.rr(ctx, b.x + 1, y + 1, b.w - 2, b.h * 0.5, Math.min(r, b.h * 0.24)); if (b.round) { ctx.save(); UI.rr(ctx, b.x, y, b.w, b.h, r); ctx.clip(); UI.rr(ctx, b.x + 1, y + 1, b.w - 2, b.h * 0.5, 0); ctx.fillStyle = hg; ctx.fill(); ctx.restore(); } else { ctx.fillStyle = hg; ctx.fill(); }
+      // the body (fill, border, highlight and, for the main button, a soft glow) is cached per size and state
+      const e = UI.buttonBody(b.w, b.h, r, !!b.primary, !!pressed, !!focused, b.on === false, !!b.round);
+      ctx.drawImage(e.c, b.x - e.m, y - e.m, b.w + 2 * e.m, b.h + 2 * e.m);
       const label = typeof b.label === 'function' ? b.label() : b.label;
       const fs = b.fs || (b.big ? 22 : 15) * u;
       if (b.icon && !label) { UI.icon(ctx, b.icon, b.x + b.w / 2, y + b.h / 2, Math.min(b.w, b.h) * 0.42, '#ffffff'); return; }
@@ -75,8 +62,23 @@
       const s = UI.fitSize(ctx, label, fs, b.w - 16 * u - (b.icon ? fs * 1.2 : 0), 800);
       UI.text(ctx, label, tx, y + b.h / 2 + 1, { size: s, weight: 800, align: 'center', spacing: 0.8, color: b.on === false ? '#8892b8' : '#ffffff' });
     },
-    // simple line icons
+    // simple line icons (cached as small pictures: no stroke tessellation per frame)
     icon(ctx, name, x, y, s, col) {
+      const k = G.rs, key = name + '|' + s.toFixed(2) + '|' + col + '|' + k;
+      let c = iconCache.get(key);
+      if (!c) {
+        c = document.createElement('canvas');
+        const px = Math.ceil(s * 2.6 * k) + 2;
+        c.width = px; c.height = px;
+        const x2 = c.getContext('2d');
+        x2.setTransform(k, 0, 0, k, px / 2, px / 2);
+        UI.iconVec(x2, name, 0, 0, s, col);
+        cacheSet(iconCache, key, c, 80);
+      }
+      const h = c.width / k / 2;
+      ctx.drawImage(c, x - h, y - h, h * 2, h * 2);
+    },
+    iconVec(ctx, name, x, y, s, col) {
       ctx.save(); ctx.translate(x, y);
       ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = Math.max(1.5, s * 0.16); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const L = (pts) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0] * s, p[1] * s) : ctx.moveTo(p[0] * s, p[1] * s))); ctx.stroke(); };
@@ -111,52 +113,151 @@
       }
       ctx.restore();
     },
-    // the title logo: frosty letters with snow on top and a star
+    // the title logo: frosty letters with snow on top and a star. The letters (with their glow) are cached; only
+    // the twinkling star is drawn each frame.
     logo(ctx, cx, cy, size, t) {
-      const txt = 'KJELKENATT';
-      ctx.save();
-      ctx.font = `900 italic ${Math.round(size)}px ${FAMILY}`;
-      if ('letterSpacing' in ctx) ctx.letterSpacing = size * 0.02 + 'px';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      const w = ctx.measureText(txt).width;
-      const y = cy + size * 0.36;
-      ctx.shadowColor = 'rgba(120,200,255,0.55)'; ctx.shadowBlur = size * 0.35;
-      ctx.fillStyle = 'rgba(8,14,44,0.9)';
-      ctx.fillText(txt, cx + size * 0.04, y + size * 0.06);
-      ctx.shadowBlur = 0;
-      const g = ctx.createLinearGradient(0, cy - size * 0.4, 0, cy + size * 0.4);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#d8ecff'); g.addColorStop(1, '#7fb6ff');
-      ctx.fillStyle = g; ctx.fillText(txt, cx, y);
-      ctx.lineWidth = Math.max(1, size * 0.025); ctx.strokeStyle = 'rgba(30,50,120,0.6)'; ctx.strokeText(txt, cx, y);
-      // snow lying on top of the letters
-      ctx.fillStyle = '#ffffff';
-      const r = G.RNG(5);
-      let acc = 0;
-      for (let i = 0; i < txt.length; i++) {
-        const lw = ctx.measureText(txt[i]).width;
-        const lx = cx - w / 2 + acc + lw * 0.5 + size * 0.11;
-        acc += lw;
-        if (txt[i] === 'J' || txt[i] === 'A') continue;
-        const cw = lw * (0.34 + r() * 0.12);
-        ctx.beginPath();
-        ctx.ellipse(lx - lw * 0.04, cy - size * 0.355, cw, size * 0.045, 0, Math.PI, TAU);
-        ctx.ellipse(lx - lw * 0.04, cy - size * 0.355, cw, size * 0.02, 0, 0, Math.PI);
-        ctx.fill();
-        if (r() < 0.5) { ctx.beginPath(); ctx.ellipse(lx + cw * (r() - 0.5), cy - size * 0.33, size * 0.018, size * 0.04, 0, 0, TAU); ctx.fill(); }
-      }
-      ctx.restore();
+      const k = G.rs, key = Math.round(size * 4) + ':' + k;
+      let L = UI.logoC;
+      if (!L || L.key !== key) L = UI.logoC = UI.buildLogo(size, k, key);
+      ctx.drawImage(L.c, cx - L.ox, cy - L.oy, L.w, L.h);
+      const w = L.tw;
       // a twinkling star after the last letter
       const sx = cx + w / 2 + size * 0.12, sy = cy - size * 0.38;
       const tw = 0.8 + 0.2 * Math.sin((t || 0) * 3);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = 'lighter';
       const S = G.art.spr;
       ctx.drawImage(S.gold, sx - size * 0.5 * tw, sy - size * 0.5 * tw, size * tw, size * tw);
-      ctx.restore();
+      ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = '#fff6c8'; G.starPath(ctx, sx, sy, size * 0.16 * tw, size * 0.06 * tw, 4, (t || 0) * 0.3); ctx.fill();
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
       return w;
     },
+    buildLogo(size, k, key) {
+      const txt = 'KJELKENATT';
+      const font = `900 italic ${Math.round(size)}px ${FAMILY}`;
+      const setup = (x) => { x.font = font; if ('letterSpacing' in x) x.letterSpacing = size * 0.02 + 'px'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; };
+      const m = document.createElement('canvas').getContext('2d');
+      setup(m);
+      const w = m.measureText(txt).width;
+      const W = w + size * 1.4, H = size * 2.1, ox = W / 2, oy = size * 0.95;
+      const y = size * 0.36;
+      // glow: the letters painted small and scaled up (a blur without shadowBlur)
+      const glow = UI.soft(W * k, H * k, size * 0.3 * k, (x, f) => {
+        x.scale(f * k, f * k); x.translate(ox, oy); setup(x);
+        x.fillStyle = 'rgba(120,200,255,0.55)'; x.fillText(txt, size * 0.04, y + size * 0.06);
+      });
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(W * k); c.height = Math.ceil(H * k);
+      const x = c.getContext('2d');
+      x.drawImage(glow, 0, 0);
+      x.setTransform(k, 0, 0, k, ox * k, oy * k);
+      setup(x);
+      x.fillStyle = 'rgba(8,14,44,0.9)';
+      x.fillText(txt, size * 0.04, y + size * 0.06);
+      const g = x.createLinearGradient(0, -size * 0.4, 0, size * 0.4);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#d8ecff'); g.addColorStop(1, '#7fb6ff');
+      x.fillStyle = g; x.fillText(txt, 0, y);
+      x.lineWidth = Math.max(1, size * 0.025); x.strokeStyle = 'rgba(30,50,120,0.6)'; x.strokeText(txt, 0, y);
+      // snow lying on top of the letters
+      x.fillStyle = '#ffffff';
+      const r = G.RNG(5);
+      let acc = 0;
+      for (let i = 0; i < txt.length; i++) {
+        const lw = x.measureText(txt[i]).width;
+        const lx = -w / 2 + acc + lw * 0.5 + size * 0.11;
+        acc += lw;
+        if (txt[i] === 'J' || txt[i] === 'A') continue;
+        const cw = lw * (0.34 + r() * 0.12);
+        x.beginPath();
+        x.ellipse(lx - lw * 0.04, -size * 0.355, cw, size * 0.045, 0, Math.PI, TAU);
+        x.ellipse(lx - lw * 0.04, -size * 0.355, cw, size * 0.02, 0, 0, Math.PI);
+        x.fill();
+        if (r() < 0.5) { x.beginPath(); x.ellipse(lx + cw * (r() - 0.5), -size * 0.33, size * 0.018, size * 0.04, 0, 0, TAU); x.fill(); }
+      }
+      return { key, c, w: W, h: H, ox, oy, tw: w };
+    },
+    // a blurred picture without shadowBlur or filters: paint at 1/f of the size, soften with a few offset copies,
+    // then scale up with smoothing. W, H and blur in canvas pixels; paint(ctx, scale) draws at full size * scale.
+    soft(W, H, blur, paint) {
+      const d = Math.max(1, blur / 2);
+      const sw = Math.max(2, Math.ceil(W / d)), sh = Math.max(2, Math.ceil(H / d));
+      const a = document.createElement('canvas'); a.width = sw; a.height = sh;
+      const ax = a.getContext('2d');
+      paint(ax, sw / W);
+      const b = document.createElement('canvas'); b.width = sw; b.height = sh;
+      const bx = b.getContext('2d');
+      bx.globalAlpha = 0.2;
+      for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) bx.drawImage(a, ox, oy);
+      const c = document.createElement('canvas'); c.width = Math.ceil(W); c.height = Math.ceil(H);
+      const cx = c.getContext('2d');
+      cx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in cx) cx.imageSmoothingQuality = 'high';
+      cx.drawImage(b, 0, 0, W, H);
+      return c;
+    },
+    buttonBody(w, h, r, primary, pressed, focused, off, round) {
+      const k = G.rs, u = G.u;
+      const key = [w.toFixed(1), h.toFixed(1), r.toFixed(1), primary, pressed, focused, off, round, k, u.toFixed(3)].join('|');
+      let e = btnCache.get(key);
+      if (e) return e;
+      const m = primary ? Math.ceil(18 * u) : 2;
+      const W = w + 2 * m, H = h + 2 * m;
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(W * k); c.height = Math.ceil(H * k);
+      const x = c.getContext('2d');
+      if (primary) {
+        // the warm glow under the main button
+        const glow = UI.soft(W * k, H * k, 16 * u * k, (gx, f) => { gx.scale(f * k, f * k); UI.rr(gx, m, m, w, h, r); gx.fillStyle = 'rgba(255,120,80,0.45)'; gx.fill(); });
+        x.drawImage(glow, 0, 0);
+      }
+      x.setTransform(k, 0, 0, k, m * k, m * k);
+      if (primary) {
+        const g = x.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, pressed ? '#c8283a' : '#ff5a5a'); g.addColorStop(1, pressed ? '#801020' : '#c41e34');
+        UI.rr(x, 0, 0, w, h, r); x.fillStyle = g; x.fill();
+      } else {
+        UI.rr(x, 0, 0, w, h, r);
+        x.fillStyle = off ? 'rgba(14,20,50,0.6)' : pressed ? 'rgba(60,80,150,0.85)' : 'rgba(26,36,86,0.78)'; x.fill();
+      }
+      UI.rr(x, 0.5, 0.5, w - 1, h - 1, r);
+      x.lineWidth = focused ? 2.2 : 1; x.strokeStyle = focused ? '#ffd36a' : primary ? 'rgba(255,210,200,0.7)' : 'rgba(170,200,255,0.35)'; x.stroke();
+      const hg = x.createLinearGradient(0, 0, 0, h * 0.5);
+      hg.addColorStop(0, 'rgba(255,255,255,0.18)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
+      if (round) { x.save(); UI.rr(x, 0, 0, w, h, r); x.clip(); x.fillStyle = hg; x.fillRect(1, 1, w - 2, h * 0.5); x.restore(); }
+      else { UI.rr(x, 1, 1, w - 2, h * 0.5, Math.min(r, h * 0.24)); x.fillStyle = hg; x.fill(); }
+      e = { c, m };
+      cacheSet(btnCache, key, e, 64);
+      return e;
+    },
   });
+
+  const iconCache = new Map(), btnCache = new Map();
+  function cacheSet(map, key, v, max) { map.set(key, v); if (map.size > max) map.delete(map.keys().next().value); }
+
+  // ---------- FPS meter (Settings: tap the version number 5 times, or ?fps=1) ----------
+  let ovT = -1, ovTxt = [];
+  G.overlay = function (ctx) {
+    if (!G.settings.fps) return;
+    if (G.time - ovT > 0.5 || ovT < 0 || G.time < ovT) {
+      ovT = G.time;
+      const st = G.stats(90), Q = G.q();
+      ovTxt = st ? [
+        `${st.fps.toFixed(0)} fps   p95 ${st.p95.toFixed(1)} ms   js ${st.js.toFixed(1)} ms`,
+        `${Q.id}${G.settings.quality === 'auto' ? ' (auto)' : ''}   ${G.canvas.width}x${G.canvas.height}  x${G.rs.toFixed(2)}  bg x${(G.rs * Q.bg).toFixed(2)}`,
+      ] : [];
+      const lg = G.perf.log[G.perf.log.length - 1];
+      if (lg) ovTxt.push('last: ' + lg);
+    }
+    if (!ovTxt.length) return;
+    const u = Math.min(G.u, 1.2), fs = 12 * u, lh = fs * 1.35;
+    ctx.font = `600 ${Math.round(fs)}px ui-monospace, Menlo, Consolas, 'Roboto Mono', monospace`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    let w = 0;
+    for (const l of ovTxt) w = Math.max(w, ctx.measureText(l).width);
+    const x = G.safe.l + 8, y = G.H - G.safe.b - 8 - ovTxt.length * lh - 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, w + 14, ovTxt.length * lh + 8);
+    ctx.fillStyle = '#b8ffb0';
+    ovTxt.forEach((l, i) => ctx.fillText(l, x + 7, y + 5 + i * lh));
+  };
 
   // ---------- menu behaviour shared by the scenes: this.buttons, this.focus ----------
   G.Menu = {

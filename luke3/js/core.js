@@ -4,7 +4,7 @@
    pixels per CSS pixel. */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '1.0.0';
+  G.VERSION = '1.1.0';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -42,7 +42,7 @@
   };
 
   // ---------- settings ----------
-  const DEFAULTS = { music: true, sfx: true, haptics: true, quality: 'auto' };
+  const DEFAULTS = { music: true, sfx: true, haptics: true, quality: 'auto', fps: false };
   G.defaultSettings = () => JSON.parse(JSON.stringify(DEFAULTS));
   G.settings = Object.assign(G.defaultSettings(), G.store.get('settings', {}));
   G.saveSettings = () => G.store.set('settings', G.settings);
@@ -57,9 +57,21 @@
   G.W = 800; G.H = 500; G.rs = 1; G.dpr = 1;
   G.safe = { l: 0, r: 0, t: 0, b: 0 };
   G.portrait = false;
-  G.quality = 0;               // 0 = full; each step lowers the resolution and some effects
-  const Q_SCALE = [1, 0.82, 0.68, 0.55];
-  G.MAX_PX = 3.4e6;            // canvas pixel budget (tablet at DPR 2 lands just under this)
+  // Quality steps. dpr: cap on canvas pixels per CSS pixel; px: canvas pixel budget; bg: resolution of the cached
+  // background layers relative to the canvas; fx: 2 = all effects, 1 = fewer flakes/particles, slower aurora.
+  // A Tab S6 (1280x800 CSS at DPR 2) gets 2560x1600 on HIGH (capped to 3.4 Mpx), 1920x1200 on MEDIUM.
+  G.QSTEPS = [
+    { id: 'HIGH', dpr: 2, px: 3.4e6, bg: 1, fx: 2 },
+    { id: 'MEDIUM', dpr: 1.5, px: 2.4e6, bg: 0.8, fx: 2 },
+    { id: 'LOW', dpr: 1.2, px: 1.5e6, bg: 0.65, fx: 1 },
+    { id: 'LOWEST', dpr: 1, px: 1.0e6, bg: 0.55, fx: 1 },
+  ];
+  const FIXED = { high: 0, medium: 1, low: 2 };
+  // AUTO starts at HIGH with a mouse and at MEDIUM on touch screens (tablets/phones), then adapts
+  G.autoStart = () => { try { return window.matchMedia('(pointer: coarse)').matches ? 1 : 0; } catch (e) { return 0; } };
+  G.quality = 0;               // index into G.QSTEPS
+  G.MAX_PX = null;             // optional override of the pixel budget (tools)
+  G.q = () => G.QSTEPS[G.quality];
   let canvas, ctx, probe;
 
   G.initScreen = function () {
@@ -71,6 +83,7 @@
       'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
       'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);';
     document.body.appendChild(probe);
+    G.applyQuality(false);
     G.resize();
     window.addEventListener('resize', () => G.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => G.resize(), 250));
@@ -78,9 +91,11 @@
 
   G.resize = function (force) {
     const cw = Math.max(1, window.innerWidth), ch = Math.max(1, window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let rs = dpr * (G.settings.quality === 'low' ? 0.7 : 1) * Q_SCALE[G.quality];
-    if (cw * ch * rs * rs > G.MAX_PX) rs = Math.sqrt(G.MAX_PX / (cw * ch));
+    const Q = G.q();
+    const dpr = window.devicePixelRatio || 1;
+    let rs = Math.min(dpr, Q.dpr);
+    const maxPx = G.MAX_PX || Q.px;
+    if (cw * ch * rs * rs > maxPx) rs = Math.sqrt(maxPx / (cw * ch));
     rs = Math.max(0.5, rs);
     G.W = cw; G.H = ch; G.dpr = dpr; G.rs = rs;
     G.portrait = ch > cw * 1.05;
@@ -96,32 +111,69 @@
     const key = cw + 'x' + ch + '@' + rs.toFixed(3);
     if (key !== G.lastKey || force) {
       G.lastKey = key;
-      G.log(`screen ${cw}x${ch} dpr ${+(window.devicePixelRatio || 1).toFixed(2)} rs ${rs.toFixed(2)} q${G.quality}`);
+      G.log(`screen ${cw}x${ch} dpr ${+(window.devicePixelRatio || 1).toFixed(2)} rs ${rs.toFixed(2)} ${G.q().id}`);
       if (G.onResize) G.onResize();
     }
   };
-  G.lowFx = () => G.quality >= 2 || G.settings.quality === 'low';
+  G.lowFx = () => G.q().fx < 2;
 
-  // adaptive quality: watch the real frame interval in 2-second windows while playing; two slow windows in a row
-  // (average interval above 20 ms) step the resolution down one notch
-  G.perf = { acc: 0, n: 0, slow: 0, log: [] };
-  G.watchPerf = function (dtMs) {
-    if (G.settings.quality !== 'auto' || !G.scene || G.sceneName !== 'game' || G.scene.paused || document.hidden) { G.perf.acc = 0; G.perf.n = 0; return; }
-    if (dtMs > 150) return;
+  // GRAPHICS setting: HIGH / MEDIUM / LOW are fixed steps; AUTO starts at G.autoStart() and adapts
+  G.applyQuality = function (force) {
+    const s = G.settings.quality;
     const P = G.perf;
-    P.acc += dtMs; P.n++;
-    if (P.acc >= 2000) {
-      const avg = P.acc / P.n;
-      P.acc = 0; P.n = 0;
-      if (avg > 20) P.slow++; else P.slow = 0;
-      if (P.slow >= 2 && G.quality < Q_SCALE.length - 1) {
-        P.slow = 0;
-        G.quality++;
-        P.log.push(Math.round(avg * 10) / 10);
-        G.log('quality down -> ' + G.quality + ' (avg ' + avg.toFixed(1) + ' ms)');
-        G.resize(true);
-      }
+    P.start = s in FIXED ? FIXED[s] : G.autoStart();
+    P.win.length = 0; P.sum = 0; P.t = 0; P.good = 0; P.cool = 1500; P.ban = {}; P.upAt = -1e9;
+    if (G.quality !== P.start || force) { G.quality = P.start; if (canvas) G.resize(true); }
+  };
+
+  // Adaptive quality (AUTO): the real interval between animation frames is watched over the last second, checked
+  // twice a second. Sustained drops (average above 18 ms with at least 8 % of the frames above 25 ms, or an
+  // average above 24 ms) step down at once; single hitches do not. After a change the first 1.5 s are ignored.
+  // Going back up needs 30 s of smooth frames at the lower step, never past the starting step, and a step that
+  // failed within 12 s of being tried again is not tried again in this session (no oscillation).
+  G.perf = { win: [], sum: 0, long: 0, t: 0, good: 0, cool: 1500, ban: {}, upAt: -1e9, start: 0, log: [], now: 0 };
+  G.setQualityStep = function (q, why) {
+    const P = G.perf;
+    q = G.clamp(q, 0, G.QSTEPS.length - 1);
+    if (q === G.quality) return;
+    if (q > G.quality && P.now - P.upAt < 12000) P.ban[G.quality] = true;   // the step we just tried did not hold
+    if (q < G.quality) P.upAt = P.now;
+    P.log.push((q > G.quality ? 'down ' : 'up ') + G.QSTEPS[q].id + ' at ' + (P.now / 1000).toFixed(1) + ' s' + (why ? ', ' + why : ''));
+    G.log('quality ' + G.QSTEPS[G.quality].id + ' -> ' + G.QSTEPS[q].id + (why ? ' (' + why + ')' : ''));
+    G.quality = q;
+    P.win.length = 0; P.sum = 0; P.t = 0; P.good = 0; P.cool = 1500;
+    G.resize(true);
+  };
+  G.watchPerf = function (dtMs) {
+    const P = G.perf;
+    P.now += dtMs;
+    if (G.settings.quality !== 'auto' || document.hidden) { P.win.length = 0; P.sum = 0; P.good = 0; return; }
+    // one long frame is a pause, a tab switch or something being built, not slowness; a run of them is
+    if (dtMs > 150) { if (++P.long < 3) return; dtMs = 150; } else P.long = 0;
+    if (P.cool > 0) { P.cool -= dtMs; return; }
+    P.win.push(dtMs); P.sum += dtMs;
+    while (P.sum > 1000 && P.win.length > 12) P.sum -= P.win.shift();   // the last second
+    P.t += dtMs;
+    if (P.t < 500 || P.sum < 750) return;
+    P.t = 0;
+    let sum = 0, slow = 0;
+    for (const v of P.win) { sum += v; if (v > 25) slow++; }
+    const avg = sum / P.win.length, slowFrac = slow / P.win.length;
+    if ((avg > 18 && slowFrac >= 0.08) || avg > 24) {
+      if (G.quality < G.QSTEPS.length - 1) G.setQualityStep(G.quality + 1, 'avg ' + avg.toFixed(1) + ' ms, ' + Math.round(slowFrac * 100) + '% > 25 ms');
+      return;
     }
+    if (avg < 17.4 && slowFrac < 0.02) P.good += 500; else P.good = 0;
+    if (P.good >= 30000 && G.quality > P.start && !P.ban[G.quality - 1]) G.setQualityStep(G.quality - 1, 'smooth for 30 s');
+  };
+
+  // frame statistics for the FPS overlay (rAF intervals and time spent in our own code per frame)
+  G.stats = function (n) {
+    const a = G.frameDt.slice(-n), b = G.frameMs.slice(-n);
+    if (!a.length) return null;
+    const s = a.slice().sort((x, y) => x - y);
+    const avg = a.reduce((x, y) => x + y, 0) / a.length;
+    return { fps: 1000 / avg, avg, p95: s[Math.min(s.length - 1, Math.floor(s.length * 0.95))], js: b.reduce((x, y) => x + y, 0) / b.length };
   };
 
   G.goFullscreen = function () {
@@ -161,6 +213,9 @@
     try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
   };
 
+  // back to the plain CSS-pixel transform after drawing with a custom one
+  G.baseT = (c) => c.setTransform(G.rsx, 0, 0, G.rsy, 0, 0);
+
   G.makeCanvas = (w, h) => {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
@@ -177,6 +232,7 @@
     G.scene = G.scenes[name];
     G.sceneName = name;
     G.sceneTime = 0;
+    G.perf.cool = Math.max(G.perf.cool, 800);   // building a new scene may hitch once
     G.log('scene ' + name);
     if (G.scene.enter) G.scene.enter(params || {});
   };
@@ -191,6 +247,7 @@
     const t = ts / 1000;
     let dt = t - last;
     last = t;
+    const rawMs = Math.max(0, dt * 1000);
     if (dt > 0.1) dt = 0.1;
     if (dt < 0) dt = 0;
     const t0 = performance.now();
@@ -204,9 +261,9 @@
     if (G.overlay) G.overlay(ctx);
     G.frameMs.push(performance.now() - t0);
     if (G.frameMs.length > 300) G.frameMs.shift();
-    G.frameDt.push(dt * 1000);
+    G.frameDt.push(Math.min(rawMs, 1000));
     if (G.frameDt.length > 300) G.frameDt.shift();
-    G.watchPerf(dt * 1000);
+    G.watchPerf(rawMs);
   }
 
   G.start = function () {

@@ -12,6 +12,11 @@
       history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
     }
   } catch (e) { /* ignore */ }
+  // ?fps=1 / ?fps=0 switches the FPS meter on or off (remembered, like the secret tap in Settings)
+  try {
+    const f = new URLSearchParams(location.search).get('fps');
+    if (f != null) { G.settings.fps = f !== '0'; G.saveSettings(); }
+  } catch (e) { /* ignore */ }
 
   G.progress = new G.Progress(G.store);
   G.savedRun = function () {

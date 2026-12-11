@@ -1,7 +1,8 @@
 # A few candidate thumbnails (640x400) of a ride: a backflip over a house with the aurora and the city behind.
-# usage: (python3 -m http.server 8103 in repo root) python3 luke3/tools/thumb.py [outdir]
+# usage: (python3 -m http.server $L3_PORT in repo root, default 8103) python3 luke3/tools/thumb.py [outdir]
 import asyncio, sys, os
 from playwright.async_api import async_playwright
+PORT = os.environ.get('L3_PORT', '8103')
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/l3_thumb'
 os.makedirs(OUT, exist_ok=True)
 async def main():
@@ -9,7 +10,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
         ctx = await b.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1, has_touch=True, is_mobile=True)
         page = await ctx.new_page()
-        await page.goto('http://127.0.0.1:8103/luke3/index.html?fresh=1'); await page.wait_for_timeout(700)
+        await page.goto(f'http://127.0.0.1:{PORT}/luke3/index.html?fresh=1'); await page.wait_for_timeout(700)
         await page.evaluate("""(()=>{
           G.setScene('game',{seed:31337}); G.scene.tut=null; G.scene.banner=null; G.progress.d.equip.scarf='rod';
           const T=G.scene.world.t; T.ensure(4000);

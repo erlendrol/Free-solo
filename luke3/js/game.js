@@ -314,8 +314,8 @@
       if (!isFinite(gy)) return;
       const [sx, sy] = G.render.toS(b, gy), ppm = G.render.cam.ppm;
       if (sx < -50 || sx > G.W + 50) return;
-      ctx.strokeStyle = '#e8e8f0'; ctx.lineWidth = Math.max(1.5, 0.06 * ppm);
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy - 2.6 * ppm); ctx.stroke();
+      const lw = Math.max(1.5, 0.06 * ppm);
+      ctx.fillStyle = '#e8e8f0'; ctx.fillRect(sx - lw / 2, sy - 2.6 * ppm, lw, 2.6 * ppm);
       ctx.fillStyle = '#ffd34a';
       const wv = Math.sin(G.time * 5) * 0.1;
       ctx.beginPath(); ctx.moveTo(sx, sy - 2.6 * ppm); ctx.lineTo(sx + (1.3 + wv) * ppm, sy - 2.3 * ppm); ctx.lineTo(sx, sy - 2.0 * ppm); ctx.fill();

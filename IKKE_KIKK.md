@@ -699,6 +699,21 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
 - Etter velt: resultatskjerm, ett trykk hvor som helst = ny tur. Avbrutt tur lagres hvert 2. s → tittelskjermen
   viser **TAP TO CONTINUE** (+ NEW RUN), og turen fortsetter på et trygt sted med «TAP TO CONTINUE».
 
+## Grafikk og FPS-måler (fra økt 14)
+- **SETTINGS → GRAPHICS: AUTO / HIGH / MEDIUM / LOW** (trykk for å bla, lagres i `l3_settings.quality`). Trinnene
+  (`G.QSTEPS` i `core.js`): HIGH = maks DPR 2 / 3,4 Mpx / bakgrunnsfliser i full oppløsning; MEDIUM = DPR 1,5 /
+  2,4 Mpx / fliser ×0,8; LOW = DPR 1,2 / 1,5 Mpx / fliser ×0,65, færre snøfnugg/partikler, nordlys 15 Hz, ingen
+  vignett; LOWEST (bare AUTO) = DPR 1 / 1 Mpx / ×0,55. Tab S6 (1280×800 CSS, DPR 2): HIGH 2332×1458, MEDIUM 1920×1200.
+- **AUTO** starter på HIGH med mus og på MEDIUM med touch (nettbrett/mobil). Ser på ekte rAF-intervaller det siste
+  sekundet, sjekker to ganger i sekundet: snitt > 18 ms med ≥ 8 % rammer > 25 ms (eller snitt > 24 ms) → ett trinn
+  ned med én gang. Enkeltstående hakk teller ikke (én ramme > 150 ms ignoreres), 1,5 s karantene etter hvert bytte og
+  0,8 s etter sceneskifte. Opp igjen først etter 30 s med jevne rammer, aldri over starttrinnet, og et trinn som
+  sviktet innen 12 s etter et forsøk prøves ikke igjen i økten (ingen pendling). Innstillinger viser «AUTO (MEDIUM)».
+- **FPS-måler:** `?fps=1` (huskes; `?fps=0` slår av) eller trykk **fem ganger på versjonsnummeret** nede til høyre i
+  SETTINGS («FPS METER ON/OFF»). Viser nede til venstre: fps, p95 frametid, JS-tid per ramme, trinn (+ «auto»),
+  lerretsstørrelse, oppløsning (×rs) og flisoppløsning, og siste AUTO-bytte («down LOW at 12.3 s, avg …»). Nevnt i
+  rulleteksten under GRAPHICS.
+
 ## Innhold
 - **Triks:** salto (250 p), dobbel (750), trippel (1500) …, grind på gjerder/lyslenker/møneflater (20 p/m), sprett
   (50), levering (400, 600 midt i en salto), steinhopp (30), lang svevetid. Kombo = triks uten å kjøre vanlig på bakken
@@ -722,8 +737,8 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
 
 ## Arkitektur (`luke3/js/`)
 - `core.js` — `G`, utils, lagring (`l3_` + minne), innstillinger, skjerm i CSS-piksler med `G.rs` lerretspiksler per
-  CSS-piksel (DPR maks 2, maks 3,4 Mpx), adaptiv kvalitet (snitt > 20 ms i to 2 s-vinduer → lavere oppløsning,
-  4 trinn; fra trinn 2 færre effekter), scener, løkke, wake lock, vibrasjon.
+  CSS-piksel, kvalitetstrinn `G.QSTEPS` + `G.applyQuality` + AUTO (`G.watchPerf`, se «Grafikk og FPS-måler»),
+  `G.stats` til FPS-måleren, `G.baseT`, scener, løkke, wake lock, vibrasjon.
 - `terrain.js` — **løypegeneratoren** (ren logikk). Seedet PRNG, kubiske Hermite-biter i meter (y nedover). Bare tre
   slags brudd: konvekse knekker (kanter, møner), stup nedover og kløfter — aldri en vegg mot rytteren. Seksjoner:
   `start`, `roll`, `kicker`, `gap`, `cliff`, `house` (tak = bakke: snøfonn opp på taket, møne, takfall, veggstup;
@@ -746,17 +761,37 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   Munkholmen) og ett hurtiglagret bilde per hus (planker/laft, varme vinduer med adventsstjerne eller lysestake, dør
   med krans, snø på taket som *er* bakken, istapper, julelys, pipe).
 - `render.js` — kamera (følger rytteren, zoomer ut med fart og stor høyde så bakken holdes i bildet, gir plass til
-  snøskredet), himmel + stjerner i ett hurtigbilde, live nordlys (160×56 ImageData per frame, strukket additivt, også
-  speilet i isen), tre parallakselag (panorama, skogsåser med hytter og Gråkallbanen som passerer med bjelle, nærmere
-  åser med lykter i byen), grantrær langs løypa, kløfter, snøen (gradient, drivbånd, kantlys, glitter), stupflater, is,
-  kjelkespor, hus, gjerder/lyslenker, objekter, partikler (snøsprut, gnister, røyk fra pipene, konfetti, spor),
-  rytteren (vektor: kjelke etter valg, nisse med skjegg, lue som slenger, **skjerf som verlet-kjede**), snøskred,
-  snøfall i dybde, vignett.
+  snøskredet), himmel + stjerner i ett hurtigbilde, live nordlys (160×56 ImageData, også speilet i isen), tre
+  parallakselag (panorama, skogsåser med hytter og Gråkallbanen som passerer med bjelle, nærmere åser med lykter i
+  byen), grantrær langs løypa, kløfter, snøen (gradient, drivbånd, kantlys, glitter), stupflater, is, kjelkespor, hus,
+  gjerder/lyslenker, objekter, partikler (snøsprut, gnister, røyk fra pipene, konfetti, spor), rytteren (kjelke etter
+  valg, nisse med skjegg, lue som slenger, **skjerf som verlet-kjede**), snøskred, snøfall i dybde, vignett.
+  **Fra økt 14 er en ramme nesten bare teksturerte firkanter og rektangler** (ingen store stier, tykke streker,
+  shadowBlur eller filter per ramme — det er det mobil-GPU-er (Ganesh: tessellering/MSAA) sliter med):
+  - himmelen tegnes bare ned til det panoramaet/åsene dekker (hurtigbildet er 0,7 H høyt); nordlyset regnes 30 Hz
+    (15 på LOW) med drift som sub-teksel-forskyvning; panoramaet ligger i 512 px-biter;
+  - de to åslagene males i **fliser** (256 lerretspiksler brede, `tileStore/paintTile/drawTiles`) med åser, kam, trær,
+    hytter, lykter, trikkeledning og tåke; tegnes på hele piksler (1:1 på HIGH), én flis males på forhånd til høyre,
+    gamle gjenbrukes; alt under flisene er én ensfarget rektangel. Trikken tegnes per ramme;
+  - **snøen**: overflaten slås sammen til nesten rette biter (≤ 0,3 px avvik), hver bit er en skjæret firkant:
+    grunnfarge = samme skjermforankrede gradient som før (uttrykt i bitens skjærte koordinater, så stup og husvegger
+    får ingen søm), drivbånd/skyggebånd som tynne gjennomskinnelige firkanter per bit, kantlys oppå. Kløftdyp, is og
+    kjelkespor er også skjærte firkanter (`band`, `seg`);
+  - hurtigbilder i meter (`meterSprite`, tegnes skalert med kameraet): stupflater, kløftvegger, snøhauger (flagget
+    vaier per ramme), og **rytteren** som tre deler — kjelke, kropp (bøy kvantisert i 1/12) og lue (tuppvinkel i
+    0,025 rad) — med LRU-cache (40 av hver). Skjerfet er firkanter + prikker. `drawSled/drawNisse` er fortsatt vektor
+    for menyene;
+  - partikler i to pass (vanlig, så additivt), konfetti/strek som firkanter; lysende/varme ting er sprite-glød;
+  - Chrome tømmer et lerrets opptak midt i rammen når én ramme refererer > 32 MB bilder (målt her: 32 MB OK, 36 MB →
+    synkron rastrering i JS). HIGH på 1280×800@2 bruker ~24 MB, derfor vignett i ¼ oppløsning, panorama i biter og
+    lav himmelbit. `phases.py` viser MB per ramme.
 - `audio.js` / `music.js` — WebAudio-synth: egen sang «Kjelkenatt» (D-dur, 92 bpm, to deler) i fire lag som tones inn
   med fart/kombo (pad + bass → melodi → bjeller, motstemme, takt → slædebjeller), egen rolig tittelversjon, korte
   jingler. Kontinuerlig snøsus (fart), vind i lufta, skinneskrap, skredbuldring; effekter panorert etter skjermposisjon.
   Kompressor + limiter.
-- `input.js` (én knapp + menyer), `ui.js` (tekst, glasspaneler, knapper med ikoner, logo), `game.js` (turen: HUD,
+- `input.js` (én knapp + menyer), `ui.js` (tekst, glasspaneler, knapper med ikoner, logo; fra økt 14 hurtiglagres
+  logoen, knappekroppene og ikonene, og gløden lages ved å tegne smått og skalere opp i stedet for shadowBlur;
+  FPS-måleren `G.overlay`), `game.js` (turen: HUD,
   popup-ord, toasts, hint, pause, fortsett, resultat, nivå opp), `scenes.js` (tittel med en bot som kjører i bakgrunnen,
   oppdrag, garderobe, rekorder, innstillinger, how-to, rulletekst), `main.js` (oppstart, `?fresh=1`, tilbakeknapp,
   installering, SW).
@@ -773,9 +808,16 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   musikk/fortsett, Android-tilbake, auto-pause, reload → CONTINUE → TAP, oppdrag-toast, velt → resultat → ett trykk,
   nivå opp → TRY IT ON → garderobe (låst/ulåst), alle menyer, lagring, KALENDER og tilbake fra tittel → `../`,
   konsollfeil, frametid.
-- `python3 luke3/tools/perf.py [struping] [adaptiv] [visninger]` — frametid med CPU-struping via CDP.
+- `python3 luke3/tools/perf.py [struping] [adaptiv 1|0|cpu] [visninger]` — frametid med CPU-struping via CDP
+  (rAF-intervaller måles utenfor spillet, likt for alle versjoner). Miljø: `L3_Q=auto|high|medium|low`,
+  `L3_ROOT=/sti` (en annen kopi, for før/etter), `L3_GPU=1` (SwiftShader med akselerert lerret = GPU-kodeveien).
+- `python3 luke3/tools/phases.py [cpu|gpu] [kvalitet] [WxH@dpr …]` — kostnad per tegnefase (tvinger lerretet ferdig
+  etter hver fase), kall per fase, MB bilder per ramme; `gpu` = SwiftShader/Ganesh, sammenlign mot «1 screen».
+- `python3 luke3/tools/looks.py [mappe] [high,medium,low] [WxH@dpr] [steder …]` — frosne, like bilder av hver
+  løypedetalj per kvalitetstrinn (seedet Math.random), også mot en gammel kopi med `L3_ROOT`.
 - `python3 luke3/tools/shots.py`, `features.py` (hver løypedetalj), `thumb.py` (lukebilde), `icons.py` (ikoner malt
   med spillets egen tegnekode).
+- Alle nettleserverktøy leser porten fra `L3_PORT` (standard 8103).
 
 ## Logg
 - 2026-12-11 (økt 13, luke 3): **KJELKENATT bygget fra bunnen**, versjon 1.0.0, `?v=1`, SW-cache `luke3-v1`.
@@ -807,3 +849,34 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   Rot-SW `kalender-v2`, `?v=2`. `kalender/tools/test_kalender.py` leser nå lukestatus og cache-navn fra filene
   (ingen hardkodet «luke 3 lukket»): 75/75 grønt. Røyktest av `/luke3/` fra main uten konsollfeil.
   README nevner fortsatt ikke luke 3 — oppdateres når Erlend har åpnet den.
+- 2026-12-11 (økt 14, luke 3 ytelse): Erlend: «Fantastic fun! … it lagged a bit on the Tab S6.» Versjon 1.1.0,
+  `?v=2`, SW-cache `luke3-v2`.
+  - **Måling først** (`phases.py`, ny): i headless rastrerer Chrome lerretet på CPU, så GPU-kodeveien ble målt med
+    SwiftShader + akselerert lerret (Skia Ganesh som på nettbrettet). Spor viste `PathStencilCoverOp`,
+    `StrokeTessellateOp` og `PathInnerTriangulateOp` hver ramme (store konkave fyll og tykke streker → tessellering /
+    MSAA). Kostnad per ramme på 1280×800@2 (enhet «scr» = én gjennomskinnelig fullskjermsfylling): **snøen 13,9 scr**
+    (fyll + 8 tykke streker med runde ledd), **åslagene 13,1** (åsstier, kamstreker, tåkegradienter, ~65 trær),
+    himmel/nordlys 4,7, HUD 1,9 (rund knapp med klipp, streket ikon), rytteren 1,0 (34 små stier), kjelkesporet 0,9
+    (én lang strek!), vignett ~1; hele rammen ≈ 41 scr. shadowBlur ble brukt på logoen (hver ramme på tittelen) og på
+    røde knapper.
+  - **Gjort** (se «Grafikk og FPS-måler» og `render.js` under Arkitektur): fliser for åslagene, snøen som skjærte
+    firkanter med samme skjermforankrede gradient, hurtigbilder for stup/kløfter/snøhauger/rytterdeler, firkanter i
+    stedet for streker (spor, gjerder, lyslenker, skjerf, partikler, BEST-flagg), himmel/nordlys bare der de synes,
+    nordlys 30/15 Hz, hurtiglagret logo/knapper/ikoner uten shadowBlur, kvalitetstrinn + AUTO + FPS-måler.
+    `alpha: false` beholdt; `desynchronized` er **ikke** slått på (front-buffer/riving på Android kan ikke prøves her).
+  - **Etter** (samme tur, seed 2024): SwiftShader/GPU 1280×800@2 hel ramme 737 ms → **265 ms på HIGH** (15 scr:
+    himmel 4,0, snø 2,7, åser 2,4, vignett 2,2, HUD 1,0, rytter 0,1, spor 0) → **184 ms på MEDIUM**; 412×915@2,6
+    381 → 147 (HIGH) → 96 ms (MEDIUM). `perf.py` med `L3_GPU=1` (ende-til-ende rAF-intervall, p50): nettbrett
+    600 → 233 (HIGH) → 150 ms (MEDIUM), mobil 283 → 100 → 67 ms. CPU-rastrering (`phases.py cpu`, HIGH): 62,7 →
+    56,5 ms per ramme (snø 4,9 → 7,9, åser 14,1 → 11,7, himmel 25,3 → 18,7), MEDIUM 35,9 ms. `perf.py 4` (4× struping,
+    CPU-rastrering, p50 intervall): nettbrett 300 → 250 (HIGH) → 167 ms (MEDIUM), mobil 133 → 100 → 67 ms;
+    `perf.py 4 cpu` (bare JS + tegnekall) p50/p95 nettbrett 1,4/9,2 → 1,3/7,3 ms, mobil 1,7/9,7 → 1,4/9,2 ms.
+    AUTO under struping her (headless klarer ingen trinn): MEDIUM → LOW ~1 s etter karantenen, → LOWEST 2,5 s senere.
+  - Fant underveis: Chrome tvinger synkron rastrering når en ramme refererer > 32 MB bilder (første versjon av
+    flisene ga 34 MB på HIGH → 290 ms «JS» i `fillText`); nå ~24 MB.
+  - **Utseende:** `looks.py` (ny) før/etter på alle løypedetaljer + 412×915 og 800×1280: HIGH er likt dagens (kliffer
+    og husvegger uten søm, logo/knapper med samme glød); MEDIUM litt mykere fliser, LOW mykere og uten vignett.
+  - **Tester:** terrain_test ALL OK, physics_test ALL OK (bots som før), progress_test ALL OK, browser_test 151/151
+    i 5 oppsett uten konsollfeil. Verktøyene tar `L3_PORT`.
+  - Ikke målt på ekte Tab S6. Be Erlend om `?fps=1` (eller fem trykk på versjonsnummeret) og tallene fra måleren på
+    HIGH og AUTO. Kan ytterligere spares: himmel+nordlys i ett 30 Hz-bilde, HUD-tekst i hurtigbilde.

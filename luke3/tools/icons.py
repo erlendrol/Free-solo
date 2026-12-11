@@ -1,7 +1,8 @@
 # Paints the app icons in the browser with the game's own drawing code.
-# usage: (python3 -m http.server 8103 in repo root) python3 luke3/tools/icons.py
+# usage: (python3 -m http.server $L3_PORT in repo root, default 8103) python3 luke3/tools/icons.py
 import asyncio, base64, os
 from playwright.async_api import async_playwright
+PORT = os.environ.get('L3_PORT', '8103')
 OUT = os.path.join(os.path.dirname(__file__), '..', 'icons')
 JS = """(size, mask) => {
   const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
@@ -33,7 +34,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
         pg = await b.new_page(viewport={'width': 400, 'height': 400})
-        await pg.goto('http://127.0.0.1:8103/luke3/index.html?fresh=1')
+        await pg.goto(f'http://127.0.0.1:{PORT}/luke3/index.html?fresh=1')
         await pg.wait_for_timeout(800)
         for name, size, mask in [('icon-192.png', 192, False), ('icon-512.png', 512, False), ('icon-maskable-512.png', 512, True)]:
             d = await pg.evaluate(f"({JS})({size}, {'true' if mask else 'false'})")

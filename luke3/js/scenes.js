@@ -335,7 +335,11 @@
         { label: () => 'MUSIC: ' + (G.settings.music ? 'ON' : 'OFF'), icon: 'music', action: () => { G.settings.music = !G.settings.music; G.saveSettings(); G.audio.applyVolumes(); if (G.settings.music) G.audio.ensureSong(G.music.title); } },
         { label: () => 'SOUND: ' + (G.settings.sfx ? 'ON' : 'OFF'), icon: 'sound', action: () => { G.settings.sfx = !G.settings.sfx; G.saveSettings(); G.audio.applyVolumes(); G.audio.sfx('select'); } },
         { label: () => 'VIBRATION: ' + (G.settings.haptics ? 'ON' : 'OFF'), action: () => { G.settings.haptics = !G.settings.haptics; G.saveSettings(); G.vibrate(30); } },
-        { label: () => 'GRAPHICS: ' + G.settings.quality.toUpperCase(), action: () => { const q = ['auto', 'high', 'low']; G.settings.quality = q[(q.indexOf(G.settings.quality) + 1) % 3]; G.saveSettings(); G.quality = 0; G.resize(true); } },
+        { label: () => 'GRAPHICS: ' + (G.settings.quality === 'auto' ? 'AUTO (' + G.q().id + ')' : G.settings.quality.toUpperCase()), action: () => {
+          const q = ['auto', 'high', 'medium', 'low'];
+          G.settings.quality = q[(q.indexOf(G.settings.quality) + 1) % q.length];
+          G.saveSettings(); G.applyQuality(true);
+        } },
         { label: 'CREDITS', icon: 'info', action: () => G.setScene('credits') },
         { label: () => (this.confirm > 0 ? 'SURE? TAP AGAIN' : 'START OVER'), action: () => {
           if (this.confirm > 0) { G.resetAll(); this.confirm = 0; G.setScene('title'); return; }
@@ -346,12 +350,29 @@
       let y = Math.max(s.t + 70 * u, (H - (items.length * (bh + gap))) / 2 + 20 * u);
       this.buttons = [backButton(this)].concat(items.map((it) => { const b = Object.assign({ x: (W - bw) / 2, y, w: bw, h: bh }, it); y += bh + gap; return b; }));
     },
-    update(dt) { Attract.update(dt); if (this.confirm > 0) this.confirm -= dt; },
+    update(dt) { Attract.update(dt); if (this.confirm > 0) this.confirm -= dt; if (this.note) { this.note.t += dt; if (this.note.t > 1.8) this.note = null; } },
+    // five taps on the version number switch the FPS meter on or off
+    verRect() { const u = G.u; return { x: G.W - G.safe.r - 80 * u, y: G.H - G.safe.b - 34 * u, w: 80 * u, h: 34 * u }; },
+    onPointerDown(ptr) {
+      if (UI().inRect(this.verRect(), ptr.x, ptr.y)) {
+        const now = G.time;
+        if (!this.taps || now - this.taps.t0 > 3) this.taps = { n: 0, t0: now };
+        if (++this.taps.n >= 5) {
+          this.taps = null;
+          G.settings.fps = !G.settings.fps; G.saveSettings();
+          G.audio.sfx('select');
+          this.note = { text: 'FPS METER ' + (G.settings.fps ? 'ON' : 'OFF'), t: 0 };
+        }
+        return;
+      }
+      this.menuDown(ptr);
+    },
     render(ctx) {
       backdrop(ctx, 0.55);
       header(ctx, 'SETTINGS', G.safe.t + 34 * G.u);
       this.drawButtons(ctx);
       UI().text(ctx, 'v' + G.VERSION, G.W - G.safe.r - 10, G.H - G.safe.b - 12, { size: 11 * G.u, weight: 700, align: 'right', color: '#6a76a0', shadow: false });
+      if (this.note) UI().text(ctx, this.note.text, G.W / 2, G.H - G.safe.b - 16 * G.u, { size: 13 * G.u, weight: 900, align: 'center', spacing: 2, color: '#b8ffb0', alpha: Math.min(1, (1.8 - this.note.t) * 3) });
     },
   });
 
@@ -451,6 +472,7 @@
         ['A sled ride on Christmas Eve', 16, '#cfe0ff'], ['from Skistua and Gråkallen, through Bymarka,', 16, '#cfe0ff'], ['past Theisendammen and Byåsen,', 16, '#cfe0ff'], ['down to Bakklandet and the cathedral.', 16, '#cfe0ff'], ['', 24],
         ['MADE BY', 12, '#a8b4e0'], ['Claude', 22, '#ffffff'], ['for door 3 of the calendar, December 2026', 14, '#cfe0ff'], ['', 24],
         ['EVERYTHING ON SCREEN', 12, '#a8b4e0'], ['is painted by code while you play —', 16, '#cfe0ff'], ['no images, no samples, no fonts to download.', 16, '#cfe0ff'], ['', 24],
+        ['GRAPHICS', 12, '#a8b4e0'], ['AUTO in Settings adapts to your device.', 16, '#cfe0ff'], ['Tap the version number there five times', 16, '#cfe0ff'], ['for a frame-rate meter.', 16, '#cfe0ff'], ['', 24],
         ['MUSIC', 12, '#a8b4e0'], ['"Kjelkenatt" — an original tune', 16, '#cfe0ff'], ['that grows with your speed', 16, '#cfe0ff'], ['', 24],
         ['THANKS FOR RIDING', 12, '#a8b4e0'], ['God jul!', 30, '#ffd34a'],
       ];

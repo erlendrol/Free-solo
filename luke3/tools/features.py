@@ -1,12 +1,13 @@
 # Screenshots of each kind of course feature (teleports a bot rider just before one), plus the snow slide
-# and a crash. usage: (python3 -m http.server 8103 in repo root) python3 luke3/tools/features.py [outdir] [WxH@dpr]
+# and a crash. usage: (python3 -m http.server $L3_PORT in repo root, default 8103) python3 luke3/tools/features.py [outdir] [WxH@dpr]
 import asyncio, sys, os
 from playwright.async_api import async_playwright
+PORT = os.environ.get('L3_PORT', '8103')
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/l3_feat'
 os.makedirs(OUT, exist_ok=True)
 spec = sys.argv[2] if len(sys.argv) > 2 else '1280x800@2'
 wh, dpr = spec.split('@'); W, H = map(int, wh.split('x'))
-URL = 'http://127.0.0.1:8103/luke3/index.html'
+URL = f'http://127.0.0.1:{PORT}/luke3/index.html'
 FEATS = [('gap', 0.55), ('cliff', 0.6), ('lake', 1.2), ('fence', 0.9), ('garland', 0.9), ('house', 1.0), ('longhouse', 1.0), ('pile', 0.8), ('rocks', 0.9)]
 
 async def main():

@@ -1,12 +1,13 @@
 # Browser test: layouts, one-button input (touch / mouse / keyboard), pause + back + auto-pause on hide,
 # continue after reload, crash -> results -> one-tap restart, missions + level up + wardrobe, menus,
 # calendar link, console errors, frame times.
-# usage: (python3 -m http.server 8103 in repo root) python3 luke3/tools/browser_test.py [outdir] [views...]
+# usage: (python3 -m http.server $L3_PORT in repo root, default 8103) python3 luke3/tools/browser_test.py [outdir] [views...]
 import asyncio, sys, os, json
 from playwright.async_api import async_playwright
+PORT = os.environ.get('L3_PORT', '8103')
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/l3_test'
 os.makedirs(OUT, exist_ok=True)
-BASE = 'http://127.0.0.1:8103'
+BASE = f'http://127.0.0.1:{PORT}'
 URL = BASE + '/luke3/index.html'
 ALL = {'pc': (1280, 800, 1, False), 'tab_land': (1280, 800, 2, True), 'tab_port': (800, 1280, 2, True), 'phone_land': (915, 412, 2.625, True), 'phone_port': (412, 915, 2.625, True)}
 PICK = sys.argv[2:] or list(ALL)
@@ -176,10 +177,10 @@ async def run(b, name):
     # ---- calendar link and Android back from the title ----
     await tap_button(lambda bb: bb['l'] == 'KALENDER')
     await page.wait_for_timeout(700)
-    check(page.url.rstrip('/').endswith(':8103'), f'{name}: KALENDER goes to ../ ({page.url})')
+    check(page.url.rstrip('/').endswith(':' + PORT), f'{name}: KALENDER goes to ../ ({page.url})')
     await page.goto(URL); await page.wait_for_timeout(700)
     await page.evaluate("history.back()"); await page.wait_for_timeout(800)
-    check(page.url.rstrip('/').endswith(':8103'), f'{name}: back on the title goes to ../ ({page.url})')
+    check(page.url.rstrip('/').endswith(':' + PORT), f'{name}: back on the title goes to ../ ({page.url})')
     await page.goto(URL); await page.wait_for_timeout(600)
     perf = await page.evaluate("(()=>{const st=(a)=>{a=a.slice().sort((x,y)=>x-y); return {avg:+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2), p95:+a[Math.floor(a.length*0.95)].toFixed(2)}}; return {js:st(G.frameMs), interval:st(G.frameDt), quality:G.quality}})()")
     print('  frame ms', perf)
