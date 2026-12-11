@@ -2,7 +2,7 @@
 /* Core: namespace, utilities, storage, settings, screen layout, scene manager, main loop */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '0.5.0';
+  G.VERSION = '0.5.1';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

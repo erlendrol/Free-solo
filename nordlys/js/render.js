@@ -440,13 +440,13 @@
       if (b && b.rail && b.rail.kind === 'sleigh') { ctx.save(); ctx.translate(0, -2.2); ctx.scale(0.95, 0.95); G.drawSpr(ctx, A.ball); ctx.restore(); }
       G.drawSpr(ctx, A.sleighFront);
       ctx.restore();
-      // Rudolph's nose glows
+      // the lead reindeer's bell glints
       if (!A.retro && (o.state === 'ready' || flying)) {
-        const ra = right ? -ang : ang, lx = -35.8 * sc, ly = -4.5 * sc;
+        const ra = right ? -ang : ang, lx = -33.6 * sc, ly = -3.0 * sc;
         let nx = lx * Math.cos(ra) - ly * Math.sin(ra); const ny = sy + lx * Math.sin(ra) + ly * Math.cos(ra);
         nx = o.x + (right ? -nx : nx);
         ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 8);
-        this.glow(ctx, A, nx, ny, 'red', 0.5);
+        this.glow(ctx, A, nx, ny, 'gold', 0.4);
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       }
     },

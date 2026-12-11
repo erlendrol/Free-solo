@@ -1101,7 +1101,7 @@
   function UIrr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
 
   // ---------- the reindeer sleigh (side view, facing left; the ball rides at 0,0) ----------
-  function reindeer(ctx, x, y, frame, rudolph, dark) {
+  function reindeer(ctx, x, y, frame, lead, dark) {
     const body = dark ? '#5a3418' : '#7a4a24', belly = dark ? '#3a200c' : '#c8a070';
     // legs (galloping: stretched or tucked)
     ctx.strokeStyle = dark ? '#2a1606' : '#4a2a10'; ctx.lineWidth = 0.6; ctx.lineCap = 'round';
@@ -1118,15 +1118,15 @@
     // antlers
     ctx.strokeStyle = '#efe0c0'; ctx.lineWidth = 0.35;
     ctx.beginPath(); ctx.moveTo(x - 3.3, y - 3.4); ctx.lineTo(x - 2.6, y - 5.2); ctx.lineTo(x - 1.8, y - 5.6); ctx.moveTo(x - 2.85, y - 4.6); ctx.lineTo(x - 3.6, y - 5.4); ctx.moveTo(x - 3.7, y - 3.5); ctx.lineTo(x - 4.2, y - 5); ctx.stroke();
-    if (rudolph) { glowDot(ctx, x - 4.9, y - 2.7, 2.6, '#ff3040', 0.8); disc(ctx, x - 4.85, y - 2.7, 0.55, '#ff2030'); }
-    else disc(ctx, x - 4.8, y - 2.7, 0.35, '#1a0c06');
+    disc(ctx, x - 4.8, y - 2.7, 0.35, '#1a0c06');
+    if (lead) { glowDot(ctx, x - 2.6, y - 1.2, 1.8, '#ffd060', 0.6); disc(ctx, x - 2.6, y - 1.2, 0.55, '#ffd040'); } // bell on the collar
   }
   function makeSleighTeam(s, frame) {
     return sprite(-36, -12, 48, 20, s, (ctx) => {
       // reins
       ctx.strokeStyle = 'rgba(255,215,110,0.85)'; ctx.lineWidth = 0.35;
       ctx.beginPath(); ctx.moveTo(-5.6, -1.4); ctx.quadraticCurveTo(-14, 0.5, -26.5, -2.2); ctx.moveTo(-5.6, -1.4); ctx.quadraticCurveTo(-12, -0.8, -16.5, -2.4); ctx.stroke();
-      // two pairs and Rudolph in front (the far animal of a pair a little darker and higher)
+      // two pairs and a lead reindeer with a bell in front (the far animal of a pair a little darker and higher)
       const f2 = frame ? 0 : 1;
       reindeer(ctx, -16.5, -2.6, f2, false, true); reindeer(ctx, -24.5, -2.6, frame, false, true);
       reindeer(ctx, -15, -0.9, frame, false, false); reindeer(ctx, -23, -0.9, f2, false, false);
