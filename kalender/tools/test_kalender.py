@@ -6,7 +6,7 @@
 # nav: calendar -> fotball -> CALENDAR (menu) and Android back (title screens -> calendar), calendar -> nordlys.
 # sw:  root SW only handles the calendar's own files; fotball/ registers its own SW (scope /fotball/); offline;
 #      upgrade path from the old root football SW (git ref OLD_REF, default 0b4976d) to the calendar.
-import asyncio, os, socket, subprocess, sys, tempfile, time
+import asyncio, re, os, socket, subprocess, sys, tempfile, time
 from playwright.async_api import async_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +18,8 @@ WHAT = sys.argv[1] if len(sys.argv) > 1 else 'all'
 OUT = sys.argv[2] if len(sys.argv) > 2 else '/tmp/kalender-test'
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails = []
+CAL_CACHE = re.search(r"const CACHE = '([^']+)'", open(os.path.join(ROOT, 'sw.js')).read()).group(1)
+DOOR_STATUS = re.findall(r"status: '(open|closed)'", open(os.path.join(ROOT, 'kalender', 'doors.js')).read().split('window.KALENDER_DOORS', 1)[1])
 
 
 def check(ok, msg):
@@ -107,22 +109,25 @@ async def ui(b):
               fit: doors.every(d => r(d).left >= 0 && r(d).right <= innerWidth + 0.5 && r(d).top >= 0 && r(d).bottom <= innerHeight + 0.5),
               hscroll: document.scrollingElement.scrollWidth > innerWidth,
               w: Math.round(r(doors[0]).width),
-              closed: (() => { const d = doors.find(x => x.dataset.n === '3'); return d && { text: [...d.querySelectorAll('.num, .soon')].map(e => e.textContent.trim()).join(' '), all: d.textContent.replace(/\\s+/g, ''), href: d.getAttribute('href'), aria: d.getAttribute('aria-label'), imgs: d.querySelectorAll('img').length }; })(),
+              want: KALENDER_DOORS.map(d => d.status === 'open' ? 'door is-ready' : 'door is-locked'),
+              closed: (() => { const d = doors.find(x => x.classList.contains('is-locked')); return d && { n: d.dataset.n, text: [...d.querySelectorAll('.num, .soon')].map(e => e.textContent.trim()).join(' '), all: d.textContent.replace(/\\s+/g, ''), href: d.getAttribute('href'), aria: d.getAttribute('aria-label'), imgs: d.querySelectorAll('img').length }; })(),
             };
         })()""")
-        check(info['n'] == info['cfg'] == 3, f"{name}: {info['n']} doors rendered from the config ({info['cfg']})")
-        check(info['cls'][:2] == ['door is-ready', 'door is-ready'] and info['cls'][2] == 'door is-locked', f"{name}: doors 1-2 ready, 3 locked {info['cls']}")
+        check(info['n'] == info['cfg'] >= 3, f"{name}: {info['n']} doors rendered from the config ({info['cfg']})")
+        check(info['cls'] == info['want'], f"{name}: door states follow the config {info['cls']}")
         check(info['fit'] and not info['hscroll'], f"{name}: all doors fit on screen (door width {info['w']} px), no sideways scrolling")
         c = info['closed']
-        check(c and c['text'] == '3 Kommer snart' and c['all'] == '3Kommersnart' and c['href'] is None and c['imgs'] == 0 and info['tags'][2] == 'DIV',
-              f"{name}: closed door shows only number + 'Kommer snart', no link/image ({c})")
         await page.screenshot(path=f'{OUT}/{name}-closed.png')
-        # the closed door can't be opened
         url0 = page.url
-        await press(page, '.door[data-n="3"]', touch)
-        await page.wait_for_timeout(500)
-        check(page.url == url0 and await page.evaluate("document.querySelector('.door[data-n=\"3\"]').classList.contains('wiggle')"),
-              f'{name}: tapping the closed door only wiggles it')
+        if c:
+            cn = c['n']
+            check(c['text'] == f'{cn} Kommer snart' and c['all'] == f'{cn}Kommersnart' and c['href'] is None and c['imgs'] == 0 and info['tags'][int(cn) - 1] == 'DIV',
+                  f"{name}: closed door shows only number + 'Kommer snart', no link/image ({c})")
+            # the closed door can't be opened
+            await press(page, f'.door[data-n="{cn}"]', touch)
+            await page.wait_for_timeout(500)
+            check(page.url == url0 and await page.evaluate(f"document.querySelector('.door[data-n=\"{cn}\"]').classList.contains('wiggle')"),
+                  f'{name}: tapping the closed door only wiggles it')
         # open door 1: animation, then remembered
         await press(page, '.door[data-n="1"]', touch)
         await page.wait_for_timeout(120)
@@ -133,11 +138,15 @@ async def ui(b):
         check(st == ['door is-open', '[1]'], f'{name}: door 1 open and remembered {st}')
         await press(page, '.door[data-n="2"]', touch)
         await page.wait_for_timeout(1900)
+        n_open = await page.evaluate("KALENDER_DOORS.filter(d => d.status === 'open').length")
+        if n_open >= 3:
+            await press(page, '.door[data-n="3"]', touch)
+            await page.wait_for_timeout(1900)
         fitx = await page.evaluate("""[...document.querySelectorAll('.door.is-open')].map(d => {
             const t = d.querySelector('.gtitle'), p = d.querySelector('.play').getBoundingClientRect(), i = d.querySelector('.inside').getBoundingClientRect();
             return t.scrollWidth <= t.clientWidth + 1 && p.bottom <= i.bottom + 0.5 && p.top > d.querySelector('.thumb').getBoundingClientRect().bottom;
         })""")
-        check(fitx == [True, True], f'{name}: opened cards fit (title not cut, button inside) {fitx}')
+        check(fitx == [True] * min(n_open, 3), f'{name}: opened cards fit (title not cut, button inside) {fitx}')
         await page.screenshot(path=f'{OUT}/{name}-open.png')
         # frame timing over ~2 s
         ft = await page.evaluate("""new Promise(res => { const ts = []; let n = 0; const f = (t) => { ts.push(t); if (++n < 120) requestAnimationFrame(f); else { const d = ts.slice(1).map((v, i) => v - ts[i]).sort((a, b) => a - b); res([d[d.length >> 1], d[Math.floor(d.length * 0.95)]].map(v => +v.toFixed(1))); } }; requestAnimationFrame(f); })""")
@@ -145,7 +154,7 @@ async def ui(b):
         await page.reload()
         await page.wait_for_timeout(700)
         st = await page.evaluate("[...document.querySelectorAll('.door')].map(d => d.className)")
-        check(st == ['door is-open', 'door is-open', 'door is-locked'], f'{name}: after reload the opened doors stay open without animation {st}')
+        check(st == ['door is-open' if x == 'open' else 'door is-locked' for x in DOOR_STATUS], f'{name}: after reload the opened doors stay open without animation {st}')
         check(not errs, f'{name}: no console errors {errs[:3]}')
         await ctx.close()
     # no localStorage at all -> in-memory fallback
@@ -159,7 +168,7 @@ async def ui(b):
     await page.tap('.door[data-n="2"]')
     await page.wait_for_timeout(1800)
     st = await page.evaluate("[...document.querySelectorAll('.door')].map(d => d.className)")
-    check(st == ['door is-ready', 'door is-open', 'door is-locked'] and not errs, f'no localStorage: opening works from memory {st} {errs[:2]}')
+    check(st == ['door is-open' if i == 1 else ('door is-ready' if x == 'open' else 'door is-locked') for i, x in enumerate(DOOR_STATUS)] and not errs, f'no localStorage: opening works from memory {st} {errs[:2]}')
     # sound toggle (off by default) does not throw
     await page.tap('#sound')
     await page.wait_for_timeout(200)
@@ -274,8 +283,8 @@ async def sw(b):
     check(scope == ORIGIN + '/', f'root SW registered with scope / ({scope})')
     await page.reload()
     st = await wait_sw(page, lambda s: s['ctrl'] == '/sw.js')
-    check(st['ctrl'] == '/sw.js' and st['caches'] == ['kalender-v1'], f'root SW controls the calendar, cache {st}')
-    urls = await page.evaluate("caches.open('kalender-v1').then(c => c.keys()).then(ks => ks.map(k => new URL(k.url).pathname))")
+    check(st['ctrl'] == '/sw.js' and st['caches'] == [CAL_CACHE], f'root SW controls the calendar, cache {st}')
+    urls = await page.evaluate("caches.open('" + CAL_CACHE + "').then(c => c.keys()).then(ks => ks.map(k => new URL(k.url).pathname))")
     check(all(u in ('/', '/index.html', '/manifest.webmanifest') or u.startswith('/kalender/') for u in urls) and '/kalender/img/luke1.webp' in urls,
           f'calendar cache holds only calendar files ({len(urls)} files)')
     seen = []
@@ -318,7 +327,7 @@ async def sw(b):
     await page.goto(ORIGIN + '/fotball/')
     await page.wait_for_function("window.G && G.sceneName === 'boot'", timeout=5000)
     st = await wait_sw(page, lambda s: ORIGIN + '/fotball/' in s['regs'] and 'fotball-v1' in s['caches'])
-    check(st['regs'] == [ORIGIN + '/', ORIGIN + '/fotball/'] and 'fotball-v1' in st['caches'] and 'kalender-v1' in st['caches'],
+    check(st['regs'] == [ORIGIN + '/', ORIGIN + '/fotball/'] and 'fotball-v1' in st['caches'] and CAL_CACHE in st['caches'],
           f'/fotball/ registers its own SW with scope /fotball/ {st}')
     await page.reload()
     st = await wait_sw(page, lambda s: s['ctrl'] == '/fotball/sw.js')
@@ -351,8 +360,8 @@ async def sw(b):
     await page.goto(ORIGIN + '/')
     await page.wait_for_selector('.door', timeout=6000)
     check(True, 'after the deploy / shows the calendar (old SW is network-first)')
-    st = await wait_sw(page, lambda s: 'kalender-v1' in s['caches'] and not any(c.startswith('bd91-') for c in s['caches']))
-    check('kalender-v1' in st['caches'] and not any(c.startswith('bd91-') for c in st['caches']) and st['regs'] == [ORIGIN + '/'],
+    st = await wait_sw(page, lambda s: CAL_CACHE in s['caches'] and not any(c.startswith('bd91-') for c in s['caches']))
+    check(CAL_CACHE in st['caches'] and not any(c.startswith('bd91-') for c in st['caches']) and st['regs'] == [ORIGIN + '/'],
           f'new root SW took over and removed the old bd91- caches {st}')
     await page.reload()
     await page.wait_for_selector('.door', timeout=6000)

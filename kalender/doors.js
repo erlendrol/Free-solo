@@ -32,5 +32,13 @@ window.KALENDER_DOORS = [
     color: '#2456b0',
     thumb: 'kalender/img/luke2.webp',
   },
-  { n: 3, status: 'closed', color: '#1f6e4b' },
+  {
+    n: 3,
+    status: 'open',
+    href: 'luke3/',
+    title: 'KJELKENATT',
+    subtitle: 'Kjelketur fra Gråkallen ned til byen',
+    color: '#1f6e4b',
+    thumb: 'kalender/img/luke3.webp',
+  },
 ];

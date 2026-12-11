@@ -2,11 +2,11 @@
  * replaces it on devices that had it). It only ever handles the calendar's own files: the root page and
  * everything in kalender/ (+ the manifest). Each game folder (fotball/, nordlys/, luke3/ ...) has its own
  * service worker, so requests there are left alone (plain `return`). Network first, cache after 3 s. */
-const CACHE = 'kalender-v1';
+const CACHE = 'kalender-v2';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './kalender/doors.js', './kalender/scene.js', './kalender/kalender.js', './kalender/kalender.css',
-  './kalender/img/luke1.webp', './kalender/img/luke2.webp',
+  './kalender/img/luke1.webp', './kalender/img/luke2.webp', './kalender/img/luke3.webp',
   './kalender/icons/icon-192.png', './kalender/icons/icon-512.png', './kalender/icons/icon-maskable-512.png',
 ];
 const ROOT = new URL('./', self.location).pathname; // "/"

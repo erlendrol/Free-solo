@@ -666,3 +666,144 @@ og et nytt **øvre spillefelt — byen** er satt inn mellom himmelen og hovedsku
     oppsett, `windows.js` viser ekte ms.
   - Kjent/videre: magnet og vari-target er ikke laget; trikken er vanskelig fra høyre flipper; sledeturen tar ~2,5 s der
     kula er ute av spill (bevisst show); kalenderens bilde for luke 2 viser fortsatt v0.4-bordet.
+
+---
+
+# 🎁 Luke 3 — KJELKENATT (kjelkespill, branch `luke3`)
+
+> Bakgrunn: Erlend ga opp fotballspillet etter 30 s (virtuell stikke på nettbrett), men elsket flipperen («flashbacks to
+> Pinball Dreams»), ba om moderne grafikk i full oppløsning og ting som «lett kan plukkes opp». Luke 3 er derfor et
+> spill med **én knapp**, laget for nettbrett/mobil (stående og liggende) med PC som bonus.
+
+## Hva
+**KJELKENATT** — et originalt énknappsspill i ånden til Alto's Adventure (alt eget: navn, grafikk, musikk, regler).
+Nissen raser på kjelke fra Skistua/Gråkallen gjennom Bymarka mot Trondheim på julaftensnatta: rullende bakker,
+hopp, kløfter, stup, hustak, frosne vann, gjerder og lyslenker å grinde på, snøhauger å sprette på, steiner og
+tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til et snøskred bakfra.
+
+## Rammer
+- Ligger i `luke3/` (selvstendig: egen `index.html`, css, js, `manifest.webmanifest` med `scope`/`start_url` `./`,
+  `sw.js` med scope `./` og cache-prefiks `luke3-`, ikoner). Ingenting importeres fra andre mapper.
+- Vanilla HTML/CSS/JS, klassiske script-tags, ingen build. Lagring med prefiks `l3_` (+ minne-fallback).
+- Kjør lokalt: `python3 -m http.server 8103` i repo-roten → `http://localhost:8103/luke3/`.
+- Ingen bilder/samples/webfonter: alt males med Canvas 2D og spilles med WebAudio. Systemfont (Roboto på Android).
+- KALENDER-knappen og Android-tilbake fra tittelskjermen går til `../`.
+
+## Kontroller
+- **Touch/mus:** trykk = hopp (fra bakken, og ~0,12 s etter at kjelken har forlatt en kant). Hold i lufta = baklengs
+  salto (rotasjonen starter etter ~0,09 s, så korte trykk spinner aldri). Slipp = stopp rotasjonen. Land omtrent
+  flatt: < 14° PERFECT (fartsøkning), < 34° bra, < 60° WOBBLY (mister fart), ellers velt. Når du ikke holder, retter
+  nissen seg forsiktig inn mot bakken under (inntil ~86° unna, 3,2 rad/s).
+- **Tastatur:** Space / ↑ / W / Enter. P/Esc = pause. **Gamepad:** A (+ Start = pause).
+- Pauseknapp oppe til høyre, auto-pause når appen skjules, Android-tilbake = pause/fortsett i spillet.
+- Etter velt: resultatskjerm, ett trykk hvor som helst = ny tur. Avbrutt tur lagres hvert 2. s → tittelskjermen
+  viser **TAP TO CONTINUE** (+ NEW RUN), og turen fortsetter på et trygt sted med «TAP TO CONTINUE».
+
+## Innhold
+- **Triks:** salto (250 p), dobbel (750), trippel (1500) …, grind på gjerder/lyslenker/møneflater (20 p/m), sprett
+  (50), levering (400, 600 midt i en salto), steinhopp (30), lang svevetid. Kombo = triks uten å kjøre vanlig på bakken
+  i > 1,15 s; poeng × kombo. Skjerfet blir lengre med komboen.
+- **Gaver og piper:** samle gaver (telleren i HUD), sveve/kjøre over en pipe med gave i sekken = levert (gyllen glød,
+  gnister, bjeller). Uten gave: «NO PRESENTS».
+- **Snøskred** (første etter 1500–2200 m, så hver 1700–2700 m): tar igjen raskt, holder så tempo med en rytter som
+  flyter; den som blir sittende på minimumsfart blir tatt. Pil «« 12 m» og lyd når det er nær; kameraet gir plass.
+- **Soner** (navnebanner): GRÅKALLEN (0–500 m) → BYMARKA → THEISENDAMMEN (frosne vann) → BYÅSEN (hus) → BAKKLANDET
+  (fargerike trehus, lange møner), deretter runde to fra Bymarka med høyere vanskegrad. Natta lysner sakte mot
+  morgengry etter ~4,5 km.
+- **Oppdrag:** tre om gangen per nivå (15 håndlagde nivåer, deretter genererte). Fullføres underveis (toast) eller
+  over flere turer («in total»). Alle tre → **NEW RANK** (FJØSNISSE → LÅVENISSE → … → JULENISSE ★n) og en ny ting
+  i **garderoben**: kjelker (KJELKE, RATTKJELKE, AKEBRETT, PULK, GULLSLEDE), luer (NISSELUE, MARIUSLUE,
+  REINSDYRGEVIR, STJERNELUE, KRONE), skjerf (RØDT, SVART-HVITT, NORDLYS, GULL) og spor (GNISTER, NORDLYS, STJERNER,
+  REGNBUE). Kosmetisk, samme fysikk.
+- **Rekorder:** beste distanse/poeng, topp 5, totaler; gult «BEST»-flagg i løypa der rekorden står.
+- **Førstegangshint:** TAP TO JUMP (prikk som trykkes) → HOLD TO BACKFLIP (ring som fylles) når et hopp gir nok
+  svevetid → «NICE! LAND FLAT FOR SPEED», og «ride over a chimney» etter første gave. Slås av etter første salto.
+  Egen animert HOW TO RIDE (tre små demoer + tre tips, nesten ingen tekst).
+
+## Arkitektur (`luke3/js/`)
+- `core.js` — `G`, utils, lagring (`l3_` + minne), innstillinger, skjerm i CSS-piksler med `G.rs` lerretspiksler per
+  CSS-piksel (DPR maks 2, maks 3,4 Mpx), adaptiv kvalitet (snitt > 20 ms i to 2 s-vinduer → lavere oppløsning,
+  4 trinn; fra trinn 2 færre effekter), scener, løkke, wake lock, vibrasjon.
+- `terrain.js` — **løypegeneratoren** (ren logikk). Seedet PRNG, kubiske Hermite-biter i meter (y nedover). Bare tre
+  slags brudd: konvekse knekker (kanter, møner), stup nedover og kløfter — aldri en vegg mot rytteren. Seksjoner:
+  `start`, `roll`, `kicker`, `gap`, `cliff`, `house` (tak = bakke: snøfonn opp på taket, møne, takfall, veggstup;
+  lange hus med flatt møne å grinde på), `lake` (is, nesten friksjonsfritt), `fence` (gjerde fra bakkenivå eller
+  lyslenke 2,5 m oppe), `pile`, `rocks`. Introsekvens de første ~400 m. Vekter per sone, vanskegrad 0→1 over
+  250–5750 m. **Rettferdighet:** kløftbredden beregnes så en kjelke på minimumsfart uten å hoppe alltid klarer den
+  (luftmotstand + margin); `clearAfter` simulerer den lengste mulige flyturen (maksfart + hopp) fra hver kant, møne,
+  skinneende og snøhaug, og ingen stein/kløft legges der man kan lande; steiner står enten ≥ 30 m fra hverandre eller
+  i klynge. Stjernebuer følger ballistiske baner fra kantene.
+- `world.js` — **rytteren** (ren logikk), fast 240 Hz-steg: bakke (gravitasjon langs tangenten, snø/is/møne-friksjon,
+  kvadratisk luftmotstand, min 8,5 m/s, myk tak 26 m/s, boost til 30), avgang på konvekse kurver når v²κ > g·cosθ,
+  luft (spinn, hjelperetting), landing (vinkel → kvalitet/velt, fart = projeksjon på bakken, boost for perfekt og
+  salto), skinner (fanges ovenfra, gjerder kan kjøres rett opp på), snøhauger (sprett, tilgivende), steiner (boks),
+  kløftkant (rett under kanten klatrer man opp), piper, plukk, snøskred, kombo, statistikk, hendelser, snapshot/
+  `restoreAt` (fortsett) og `Bot` (passiv / triks / klønete / nybegynner / ape).
+- `progress.js` — oppdrag, nivåer, rangnavn, kosmetikk, totaler, topp 5, robust lasting.
+- `art.js` — prosedyrisk maling til sprites i enhetsoppløsning: glød, stjerne, gaver (5), grantrær (belyste for løypa,
+  tonede silhuetter for lagene), steiner, tømmerstokk, hytter, trikken, månen, stjernehimmel, **panorama** (fjell over
+  fjorden med «trekantbølge»-tinder, byen på neset med lys, Nidarosdomen flombelyst med kobberspir, tårnet med rødt lys,
+  Munkholmen) og ett hurtiglagret bilde per hus (planker/laft, varme vinduer med adventsstjerne eller lysestake, dør
+  med krans, snø på taket som *er* bakken, istapper, julelys, pipe).
+- `render.js` — kamera (følger rytteren, zoomer ut med fart og stor høyde så bakken holdes i bildet, gir plass til
+  snøskredet), himmel + stjerner i ett hurtigbilde, live nordlys (160×56 ImageData per frame, strukket additivt, også
+  speilet i isen), tre parallakselag (panorama, skogsåser med hytter og Gråkallbanen som passerer med bjelle, nærmere
+  åser med lykter i byen), grantrær langs løypa, kløfter, snøen (gradient, drivbånd, kantlys, glitter), stupflater, is,
+  kjelkespor, hus, gjerder/lyslenker, objekter, partikler (snøsprut, gnister, røyk fra pipene, konfetti, spor),
+  rytteren (vektor: kjelke etter valg, nisse med skjegg, lue som slenger, **skjerf som verlet-kjede**), snøskred,
+  snøfall i dybde, vignett.
+- `audio.js` / `music.js` — WebAudio-synth: egen sang «Kjelkenatt» (D-dur, 92 bpm, to deler) i fire lag som tones inn
+  med fart/kombo (pad + bass → melodi → bjeller, motstemme, takt → slædebjeller), egen rolig tittelversjon, korte
+  jingler. Kontinuerlig snøsus (fart), vind i lufta, skinneskrap, skredbuldring; effekter panorert etter skjermposisjon.
+  Kompressor + limiter.
+- `input.js` (én knapp + menyer), `ui.js` (tekst, glasspaneler, knapper med ikoner, logo), `game.js` (turen: HUD,
+  popup-ord, toasts, hint, pause, fortsett, resultat, nivå opp), `scenes.js` (tittel med en bot som kjører i bakgrunnen,
+  oppdrag, garderobe, rekorder, innstillinger, how-to, rulletekst), `main.js` (oppstart, `?fresh=1`, tilbakeknapp,
+  installering, SW).
+
+## Verktøy (`luke3/tools/`)
+- `node luke3/tools/terrain_test.js [seeds] [meter]` — generator-invarianter: ingen NaN, helninger −0,62…1,12,
+  sammenheng, bare konvekse knekker, alle kløfter klares fra minimumsfart til boostfart med/uten hopp, ingen stein i en
+  landingssone (6 farter × hopp/ikke fra hver avgang innen 160 m), steinavstander, pipevindu, determinisme.
+- `node luke3/tools/physics_test.js [turer] [sekunder]` — landingsterskler, salto-telling, hopp/hold/slipp, kløfter på
+  minimumsfart, stein, gjerde, snøhaug, pipe, snøskred, fortsett; deretter botene på mange seeds.
+- `node luke3/tools/progress_test.js` — oppdrag/nivåer/opplåsing/totaler/topp 5/ødelagt lagring.
+- `python3 luke3/tools/browser_test.py [mappe] [visninger]` — Playwright, 5 oppsett (PC 1280×800 mus/tastatur,
+  nettbrett liggende/stående, mobil liggende/stående med CDP-touch): trykk-start, hopp/hold/slipp, Space, pause/
+  musikk/fortsett, Android-tilbake, auto-pause, reload → CONTINUE → TAP, oppdrag-toast, velt → resultat → ett trykk,
+  nivå opp → TRY IT ON → garderobe (låst/ulåst), alle menyer, lagring, KALENDER og tilbake fra tittel → `../`,
+  konsollfeil, frametid.
+- `python3 luke3/tools/perf.py [struping] [adaptiv] [visninger]` — frametid med CPU-struping via CDP.
+- `python3 luke3/tools/shots.py`, `features.py` (hver løypedetalj), `thumb.py` (lukebilde), `icons.py` (ikoner malt
+  med spillets egen tegnekode).
+
+## Logg
+- 2026-12-11 (økt 13, luke 3): **KJELKENATT bygget fra bunnen**, versjon 1.0.0, `?v=1`, SW-cache `luke3-v1`.
+  - Alt over er på plass: generator, fysikk, triks/kombo, gaver → piper, snøskred, soner, oppdrag/nivåer/garderobe,
+    rekorder, hint, how-to, pause/fortsett, PWA, ikoner, lukebilde `luke3/icons/thumb-640x400.png`.
+  - **terrain_test** 2000 seeds × 6000 m (50 s): 18 050 kløfter (bredde p50 4,8 m, maks 6,2 m), 180 500 testflyturer
+    lander alle forbi kløfta (minste margin 2,2 m); stup p50 7,0 m, maks 9,1 m; helninger −0,55…0,95; 26 754 steiner
+    aldri i en landingssone; 69 831 hus, pipevindu truffet 279 324/279 324; deterministisk. ALL OK.
+  - **physics_test** (60 turer × 240 s per bot): alle enhetssjekker grønne, 221/221 kløfter klart på minimumsfart uten
+    input. Passiv bot (hopper bare steiner) 3 829 m i snitt, 16 m/s, 22 leveranser; triksbot 57 salto per tur, 111 000
+    poeng, kombo ×10; begge 58/60 i live etter 4 min (2 tatt av snøskredet), aldri velt på selve løypa. «Nybegynner»
+    (tilfeldige trykk, 20 % lange hold) velter etter ~90 m i snitt — tutorialen lærer «hold = salto, slipp før
+    landing»; «ape» 31 m.
+  - **progress_test** ALL OK. **browser_test** 151/151 sjekker i 5 oppsett, ingen konsollfeil.
+  - **Ytelse:** JS-logikk < 1 % av tida (CDP-profil: 97 % er rastrering — headless Chrome her rastrerer lerretet på
+    CPU, så intervallene i full oppløsning sier lite). Uten struping p50 1,4–1,6 ms per frame (full oppløsning).
+    `perf.py 4 cpu` (4× CPU-struping, lerretet krympet så CPU-rastreringen faller bort = det en CPU betaler når GPU-en
+    rastrerer): JS + tegnekommandoer p50 1,4–3,7 ms, p95 7–10 ms, frame-intervall p50 16,7 ms (60 fps) i alle fire
+    oppsett. Med full oppløsning og 4× struping tar den adaptive kvaliteten et trinn ned på mobil. Mindre overdraw:
+    himmel+stjerner i ett bilde, tåke foldet inn i åsene, vignett bare på full kvalitet. Ekte nettbrett er ikke målt.
+  - **Lyd** (offline-rendret): musikk topp 0,28–0,45, RMS −22,5…−21 dBFS; med effekter oppå topp ≤ 0,89 (limiter).
+  - Kjent/videre: ikke testet på ekte Android/iPad; snøskredet er snilt mot en rytter som flyter (2/60 bot-turer);
+    nybegynnere som holder for lenge velter (Alto-aktig) — vurder mer hjelp om Erlend synes det er for strengt;
+    morgengry kommer først etter ~4,5 km; flere lydnyanser (trikk, kirkeklokker i byen) og flere husfasonger kunne
+    vært artig.
+- 2026-12-11 (økt 13, luka åpnes): `luke3` flettet inn i `main`; luke 3 satt til `open` i `kalender/doors.js`
+  («KJELKENATT» – «Kjelketur fra Gråkallen ned til byen», bilde `kalender/img/luke3.webp` laget fra
+  `luke3/icons/thumb-640x400.png`). Bildet for luke 2 byttet til NORDLYS 0.5 (trikkespiral + reinsdyrslede).
+  Rot-SW `kalender-v2`, `?v=2`. `kalender/tools/test_kalender.py` leser nå lukestatus og cache-navn fra filene
+  (ingen hardkodet «luke 3 lukket»): 75/75 grønt. Røyktest av `/luke3/` fra main uten konsollfeil.
+  README nevner fortsatt ikke luke 3 — oppdateres når Erlend har åpnet den.
