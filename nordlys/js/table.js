@@ -7,7 +7,10 @@
      y  172-412  upper playfield (the town): upper-left flipper + its lane, the cathedral lock,
                  the snowball (captive ball), the upper-right flipper + its lane, the sleigh toy
      y  412-600  main shots: sleigh loop (left orbit), ski jump ramp, bells, bridge ramp, chimney (VUK), presents
-     y  600-880  tree, slingshots, inlanes/outlanes, main flippers, apron */
+     y  600-880  tree, slingshots, inlanes/outlanes, main flippers, apron
+   Over the table (no collision, drawn with depth): the ski jump flight + wire, the bridge, the chimney wireform,
+   GRÅKALLBANEN (a tram line on a viaduct from the centre lane over the town, spiralling down round the Tyholt tower
+   into the ski jump wire) and the reindeer sleigh that carries a ball from the tram station down the chimney. */
 (function () {
   const G = (window.G = window.G || {});
 
@@ -107,6 +110,10 @@
         pts: [[232, 431], [194, 444], ...arc(200, 476, 13, -125, 20, 10), [200, 523], [224, 555], [232, 561]] },
       // centre bell holder (peaked top so nothing can rest on it)
       { id: 'lysBlock', rad: 1.5, e: 0.4, style: 'block', pts: [[99, 456], [99, 450], [120, 442], [141, 450], [141, 456], [99, 456]] },
+      // the tram lane (between the ski jump hill and the bells): right-hand guide
+      { id: 'tramR', rad: 1.5, e: 0.4, style: 'guide', pts: [[99, 456], [99, 474]] },
+      // the reindeer stable on the right side of the town (R-E-N targets on its left face; peaked roof)
+      { id: 'stable', rad: 1.5, e: 0.4, style: 'stable', pts: [[190, 328], [201, 318], [213, 327], [213, 368], [203, 368], [190, 328]] },
       // bridge ramp mouth: left post wall
       { id: 'bridgeL', rad: 1.5, e: 0.4, style: 'guide', pts: [[141, 456], [153, 469]] },
       // outlane / inlane separators
@@ -128,6 +135,7 @@
       { x: 104, y: 191, r: 2.5, e: 0.6 }, // cathedral door posts
       { x: 98, y: 228, r: 2.5, e: 0.6 },
       { x: 153, y: 470, r: 2.5, e: 0.6 }, // bridge mouth post
+      { x: 99, y: 475, r: 2.5, e: 0.6 },  // tram lane post
       { x: 24, y: 692, r: 3, e: 0.6 },   // separator tops
       { x: 216, y: 692, r: 3, e: 0.6 },
       { x: 42, y: 722, r: 3, e: 0.6 },   // sling corners
@@ -156,6 +164,8 @@
       { id: 'Y', a: [114.5, 459.5], b: [125.5, 459.5], letter: 'Y' },
       { id: 'S', a: [128, 459.5], b: [139, 459.5], letter: 'S' },
       { id: 'K', a: [46.2, 553.2], b: [40.2, 566.8], letter: 'K' }, // on the hill face next to the orbit
+      // R-E-N (reindeer) on the stable's face: the upper-left flipper's long shot
+      ...bank([190, 328], [203, 368], 3, 3.2, ['R', 'E', 'N']).map((t) => Object.assign(t, { letter: t.id, group: 'ren' })),
     ],
     rollovers: [
       { id: 'J', x: 96, y: 66, r: 6, group: 'top' },
@@ -175,7 +185,8 @@
     ],
     // trigger lines (no collision); `dir` = direction that counts
     triggers: [
-      { id: 'spinner', a: [10, 502], b: [32, 502], dir: [0, -1], both: true },
+      { id: 'spinner', a: [10, 502], b: [32, 502], dir: [0, -1], spin: 0 },
+      { id: 'tramSpin', a: [81, 483], b: [98, 483], dir: [0, -1], spin: 1 },
       // reindeer boost: the sleigh lane pulls a ball that makes it this far round the top loop
       { id: 'boost', a: [10, 530], b: [32, 530], dir: [0, -1], boost: 830 },
       { id: 'orbitIn', a: [10, 470], b: [32, 470], dir: [0, -1] },
@@ -183,6 +194,7 @@
       { id: 'laneExit', a: [233, 150], b: [247, 150], dir: [0, -1] },
     ],
     spinner: { x: 21, y: 502, w: 20 },
+    spinners: [{ id: 'spinner', x: 21, y: 502, w: 20 }, { id: 'tramSpin', x: 89.5, y: 483, w: 16 }],
     // the chimney: a scoop whose up-kicker (VUK) sends the ball up a wireform to the upper-right flipper
     saucer: { id: 'saucer', x: 200, y: 476, capR: 13.5, maxV: 1100 },
     // the cathedral lock (hole at the back of the alcove)
@@ -228,6 +240,54 @@
       path: [[200, 476], [210, 462], [219, 446], [224, 420], [226, 380], [226, 300], [225, 250], [223, 222], [220, 204], [218, 196], [216, 196], [215, 200]],
       v: 430,
     },
+  };
+
+  // ---------- GRÅKALLBANEN: the tram line over the town ----------
+  // the run climbs from the lane mouth over the bridge to the station by the Tyholt tower, then a helix spirals
+  // down round the tower and joins the ski jump wire (back to the right inlane)
+  const HX = 182, HY = 112;
+  const tramRun = chaikin([[90, 444], [91, 425], [96, 396], [106, 362], [119, 325], [133, 288], [146, 252], [156, 218], [163, 186], [167, 156], [168.6, 132], [169, 118], [169, 112]], 3);
+  const helix = [];
+  for (let a = 180; a <= 675; a += 7.5) {
+    const u = (a - 180) / 495, r = 13.5 - u * 2.5, t = (a * Math.PI) / 180;
+    helix.push([HX + r * Math.cos(t), HY + r * Math.sin(t)]);
+  }
+  const hEnd = helix[helix.length - 1];
+  const tramOut = chaikin([hEnd, [hEnd[0] + 5, hEnd[1] + 4.6], [200, 110], [206, 112.4], [212, 112]], 2).slice(1);
+  T.tram = {
+    entry: { a: [81.5, 474], b: [97.5, 474], dir: [0, -1] },
+    incline: [[89.5, 476], [89.5, 460], [90, 444]],
+    run: tramRun, helix, path: tramRun.concat(helix.slice(1), tramOut),
+    helixC: [HX, HY], helixR: 13.5,
+    stationI: tramRun.length - 1, helixEndI: tramRun.length - 2 + helix.length,
+    decel: 1700, vRun: 250, vHelix: 300,
+    zIncline: 14, zTop: 30, zOut: 10,
+  };
+
+  // ---------- the reindeer sleigh: parked by the moon, waits at the tram station when lit, carries the ball
+  // over the town and drops it down the chimney ----------
+  T.sleigh = {
+    home: [196, 66], station: [169, 112],
+    deliver: chaikin([[169, 112], [158, 98], [138, 80], [110, 70], [80, 78], [58, 104], [52, 140], [60, 178], [80, 214], [108, 252], [138, 292], [166, 334], [190, 380], [205, 420], [205, 450], [200, 474]], 3),
+    back: chaikin([[200, 474], [212, 440], [222, 380], [224, 300], [218, 220], [208, 150], [200, 100], [196, 66]], 3),
+    toStation: chaikin([[196, 66], [186, 80], [174, 98], [169, 112]], 2),
+    v: 250, vBack: 300,
+    zHome: 44, zStation: 34, zPeak: 62, zDrop: 14,
+  };
+
+  // ---------- depth: a part at height z is drawn PZ units higher (towards the player's eye) and a little larger;
+  // its shadow falls down and to the right ----------
+  T.proj = { dy: 0.5, ds: 1 / 60, shx: 1.2, shy: 2, shzx: 0.3, shzy: 0.25 };
+  // heights along each rail (shared by the physics and the art)
+  T.rz = {
+    skiIncline: (s, len) => (s / len) * 10,
+    skiWire: (s, len) => Math.max(0, 10 * (1 - s / len)),
+    bridgeIncline: (s, len) => (s / len) * 14,
+    bridgeRun: (s, len) => Math.max(0, Math.min(14, (len - s) * 0.45)),
+    vuk: (s, len) => Math.min(12, s * 0.5, (len - s) * 0.5),
+    tramIncline: (s, len) => (s / len) * T.tram.zIncline,
+    // climbs to the station, then the helix and the link down to the ski wire
+    tramPath: (s, len, st) => (s <= st ? T.tram.zIncline + (T.tram.zTop - T.tram.zIncline) * Math.min(1, s / st) * (2 - Math.min(1, s / st)) : T.tram.zTop + (T.tram.zOut - T.tram.zTop) * ((s - st) / (len - st))),
   };
 
   T.ramp.wire = chaikin(T.ramp.wire, 3);

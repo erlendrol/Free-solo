@@ -1,5 +1,5 @@
 # Quick screenshot helper: python3 tools/shot.py WxH[,touch] out.png [js-to-run-after-load] [wait-ms]
-import asyncio, sys
+import asyncio, sys, os
 from playwright.async_api import async_playwright
 async def main():
     size, out = sys.argv[1], sys.argv[2]
@@ -16,7 +16,7 @@ async def main():
         errs = []
         page.on('pageerror', lambda e: errs.append(str(e)))
         page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' else None)
-        await page.goto('http://localhost:8092/nordlys/index.html')
+        await page.goto('http://localhost:' + os.environ.get('NORDLYS_PORT', '8092') + '/nordlys/index.html')
         await page.wait_for_timeout(600)
         if js:
             r = await page.evaluate(js)

@@ -3,9 +3,9 @@
 # Reports JS time per frame (G.frameMs) and real frame intervals (G.frameDt) while a bot plays, plus the
 # resolution steps the adaptive quality took. Note: headless Chrome here rasterises on the CPU (SwiftShader),
 # so the intervals are pessimistic compared with a phone/tablet GPU.
-import asyncio, sys, json
+import asyncio, sys, json, os
 from playwright.async_api import async_playwright
-URL = 'http://localhost:8092/nordlys/index.html'
+URL = 'http://localhost:' + os.environ.get('NORDLYS_PORT', '8092') + '/nordlys/index.html'
 THR = float(sys.argv[1]) if len(sys.argv) > 1 else 4
 GFX = sys.argv[2] if len(sys.argv) > 2 else 'modern'
 ADAPT = (sys.argv[3] if len(sys.argv) > 3 else '1') == '1'

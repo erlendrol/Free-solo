@@ -6,18 +6,24 @@
   const G = (window.G = window.G || {});
   const LETTERS = 'NORDLYS';
   const PHYS_DT = 1 / 480;
-  const SAVE_V = 2;
+  const SAVE_V = 3;
   const LOCKS = 2; // balls to lock for MIDNIGHT MULTIBALL (the third ball is the one in play)
-  const SHOTS = ['ski', 'bridge', 'loop', 'chimney', 'lock', 'snowball'];
-  const SHOT_NAME = { ski: 'SKI JUMP', bridge: 'BRIDGE', loop: 'SLEIGH LOOP', chimney: 'CHIMNEY', lock: 'CATHEDRAL', snowball: 'SNOWBALL', sleigh: 'SLEIGH', drops: 'PRESENTS', bells: 'BELLS' };
+  // the seven aurora shots of the NORDLYS finale (one per letter)
+  const SHOTS = ['ski', 'bridge', 'loop', 'chimney', 'lock', 'snowball', 'tram'];
+  const SHOT_NAME = { ski: 'SKI JUMP', bridge: 'BRIDGE', loop: 'SLEIGH LOOP', chimney: 'CHIMNEY', lock: 'CATHEDRAL', snowball: 'SNOWBALL', sleigh: 'SLEIGH', drops: 'PRESENTS', bells: 'BELLS', tram: 'TRAM', reindeer: 'REINDEER' };
+  const STATIONS = ['ST.OLAV', 'MUNKVOLL', 'LIAN']; // Gråkallbanen stops (three rides = end of the line)
+  const JACKPOTS = ['ski', 'bridge', 'tram'];
+  const COMBO_T = 5; // seconds between major shots for a combo (the table runs 10% slow)
   // the four timed modes, started at the chimney once the presents are down
   const MODES = [
     { id: 'hunt', name: 'PRESENT HUNT', short: 'HUNT', time: 40, easyTime: 60, goal: 3, easyGoal: 2 },
     { id: 'ride', name: 'SLEIGH RIDE', short: 'RIDE', time: 40, easyTime: 60, goal: 4, easyGoal: 3 },
     { id: 'jump', name: 'GRANASEN', short: 'JUMP', time: 45, easyTime: 60, goal: 3, easyGoal: 2 },
     { id: 'rush', name: 'CHIMNEY RUSH', short: 'RUSH', time: 40, easyTime: 60, goal: 3, easyGoal: 2 },
+    { id: 'tram', name: 'TRAM RUN', short: 'TRAM', time: 45, easyTime: 60, goal: 3, easyGoal: 2 },
   ];
-  const RIDE_SHOTS = ['loop', 'ski', 'bridge', 'sleigh'];
+  const NM = MODES.length;
+  const RIDE_SHOTS = ['loop', 'ski', 'bridge', 'sleigh', 'tram'];
   const RUSH_SHOTS = ['chimney', 'lock'];
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -35,7 +41,8 @@
       this.stats = {
         stuckNudges: 0, stuckMoves: 0, escapes: 0, drains: 0, saves: 0, ramps: 0, rampFails: 0, bridges: 0, saucers: 0, orbits: 0,
         locks: 0, jackpots: 0, supers: 0, multiballs: 0, modesStarted: 0, modesDone: 0, wizards: 0, snowballs: 0, toyHits: 0,
-        extraBalls: 0, tilts: 0, combos: 0, skills: 0, upperFlips: 0,
+        extraBalls: 0, tilts: 0, combos: 0, skills: 0, upperFlips: 0, trams: 0, tramFails: 0, helixes: 0, deliveries: 0, renDone: 0,
+        sleighLit: 0, tramSpins: 0,
       };
       this.score = 0;
       this.ball = 1;
@@ -59,6 +66,7 @@
         bridges: this.bridges, snowTops: this.snowTops, extraBallLit: this.extraBallLit, extraBallGiven: this.extraBallGiven,
         lockLit: this.lockLit, locked: this.locked, feats: Object.assign({}, this.feats), wizardLit: this.wizardLit || this.mb === 'wizard',
         jackpotValue: this.jackpotValue, mbCount: this.mbCount, cycles: this.cycles,
+        ren: this.ren.slice(), stations: this.stations, trams: this.trams, sleighLit: this.sleighLit, deliveries: this.deliveries,
         drops: this.w.drops.map((d) => d.active), kickback: this.w.kickbackLit, t: Date.now(),
       };
     }
@@ -75,10 +83,13 @@
       this.lanes = arr(o.lanes, 3, bool) || this.lanes;
       this.bells = arr(o.bells, 3, bool) || this.bells;
       this.letters = arr(o.letters, 7, bool) || this.letters;
-      this.modes = arr(o.modes, 4, (v) => clamp(Math.round(num(v, 0)), 0, 2)) || this.modes;
-      this.modeLetter = arr(o.modeLetter, 4, bool) || this.modeLetter;
+      this.modes = arr(o.modes, NM, (v) => clamp(Math.round(num(v, 0)), 0, 2)) || this.modes;
+      this.modeLetter = arr(o.modeLetter, NM, bool) || this.modeLetter;
       this.modeLit = bool(o.modeLit);
-      for (const k of ['presents', 'jumps', 'bestJump', 'loops', 'bridges', 'snowTops', 'extraBallGiven', 'mbCount', 'cycles']) this[k] = Math.max(0, num(o[k], this[k]));
+      this.ren = arr(o.ren, 3, bool) || this.ren;
+      for (const k of ['presents', 'jumps', 'bestJump', 'loops', 'bridges', 'snowTops', 'extraBallGiven', 'mbCount', 'cycles', 'trams', 'deliveries']) this[k] = Math.max(0, num(o[k], this[k]));
+      this.stations = clamp(Math.round(num(o.stations, 0)), 0, STATIONS.length - 1);
+      this.sleighLit = bool(o.sleighLit);
       this.jackpotValue = clamp(num(o.jackpotValue, 500000), 500000, 1e9);
       this.extraBallLit = bool(o.extraBallLit);
       this.lockLit = bool(o.lockLit);
@@ -99,9 +110,9 @@
 
     resetGameProgress() {
       this.letters = [false, false, false, false, false, false, false];
-      this.feats = { mb: false, jackpot: false, super: false };
-      this.modes = [0, 0, 0, 0]; // 0 not played, 1 played (failed), 2 completed
-      this.modeLetter = [false, false, false, false];
+      this.feats = { mb: false, jackpot: false, super: false, sleigh: false };
+      this.modes = MODES.map(() => 0); // 0 not played, 1 played (failed), 2 completed
+      this.modeLetter = MODES.map(() => false);
       this.cur = null;           // running mode
       this.modeLit = false;
       this.presents = 0;
@@ -117,9 +128,15 @@
       this.lockLit = false;
       this.locked = 0;
       this.jackpotValue = 500000;
-      this.jackpotLit = { ski: false, bridge: false };
+      this.jackpotLit = { ski: false, bridge: false, tram: false };
       this.superLit = false;
       this.mbJackpots = 0;
+      this.jpRound = 0;
+      this.ren = [false, false, false];
+      this.stations = 0;   // Gråkallbanen stops reached (3 = end of the line -> sleigh)
+      this.trams = 0;
+      this.sleighLit = false;
+      this.deliveries = 0;
       this.wizardLit = false;
       this.wiz = null;
       this.cycles = 0;
@@ -132,6 +149,7 @@
       this.bonusX = 1;
       this.lanes = [false, false, false];
       this.bells = this.bells && !first ? this.bells : [false, false, false];
+      this.ren = this.ren && !first ? this.ren : [false, false, false];
       this.tiltMeter = 0;
       this.tilted = false;
       this.w.flipperPower = true;
@@ -169,32 +187,38 @@
         return { text: 'AURORA: ' + left.length + ' SHOTS LEFT', shots: left };
       }
       if (this.mb === 'midnight') {
-        if (this.superLit) return { text: 'SUPER JACKPOT: CATHEDRAL', shots: ['lock'] };
-        const js = ['ski', 'bridge'].filter((s) => this.jackpotLit[s]);
-        return { text: js.length === 2 ? 'JACKPOT: SKI JUMP+BRIDGE' : 'JACKPOT: ' + js.map((s) => SHOT_NAME[s]).join(''), shots: js };
+        const js = JACKPOTS.filter((s) => this.jackpotLit[s]);
+        if (this.superLit) return { text: 'SUPER JACKPOT: CATHEDRAL', shots: ['lock'].concat(js) };
+        return { text: js.length === 3 ? 'JACKPOTS: SKI/BRIDGE/TRAM' : 'JACKPOT: ' + js.map((s) => SHOT_NAME[s]).join('+'), shots: js };
       }
       if (this.cur) {
         const m = this.cur;
         const lit = this.modeShots();
         const left = m.goal - m.n;
-        const what = m.def.id === 'hunt' ? 'FIND IT: ' + SHOT_NAME[lit[0]] : m.def.id === 'jump' ? 'JUMP ' + left + ' MORE' : m.def.id === 'rush' ? left + ' MORE CHIMNEYS' : left + ' MORE LOOPS/RAMPS';
+        const what = m.def.id === 'hunt' ? 'FIND IT: ' + SHOT_NAME[lit[0]] : m.def.id === 'jump' ? 'JUMP ' + left + ' MORE' : m.def.id === 'rush' ? left + ' MORE CHIMNEYS' : m.def.id === 'tram' ? 'RIDE THE TRAM ' + left + ' MORE' : left + ' MORE LOOPS/RAMPS';
         return { text: what, shots: lit, timer: m.t, mode: m.def };
       }
       if (this.wizardLit) return { text: 'NORDLYS IS LIT: CHIMNEY!', shots: ['chimney'] };
       if (this.lockLit) return { text: 'LOCK: BRIDGE/CATHEDRAL', shots: ['lock', 'bridge'] };
       if (this.modeLit) return { text: 'CHIMNEY: START ' + this.nextMode().short, shots: ['chimney'] };
+      if (this.sleighLit) return { text: 'SLEIGH WAITS: RIDE THE TRAM', shots: ['tram'] };
       if (this.extraBallLit) return { text: 'EXTRA BALL: SLEIGH LOOP', shots: ['loop'] };
       const down = this.w.drops.filter((d) => !d.active).length;
       if (down > 0) return { text: down === 2 ? 'HIT THE LAST PRESENT' : 'HIT ' + (3 - down) + ' MORE PRESENTS', shots: ['drops'] };
       const bells = this.bells.filter(Boolean).length;
       if (bells > 0) return { text: 'RING ' + (3 - bells) + ' MORE BELL' + (bells === 2 ? '' : 'S'), shots: ['bells'] };
+      const ren = this.ren.filter(Boolean).length;
+      if (ren > 0) return { text: 'R-E-N: ' + (3 - ren) + ' MORE REINDEER', shots: ['reindeer'] };
+      if (this.stations === STATIONS.length - 1) return { text: 'TRAM TO LIAN LIGHTS SLEIGH', shots: ['tram'] };
       if (this.lanes.filter(Boolean).length === 2) return { text: '1 MORE J-U-L LANE', shots: ['lanes'] };
-      const rot = Math.floor(this.time / 4) % 5;
+      const rot = Math.floor(this.time / 4) % 7;
       return [
         { text: 'PRESENTS LIGHT A MODE', shots: ['drops'] },
         { text: 'BELLS LIGHT THE LOCK', shots: ['bells'] },
         { text: 'SHOOT THE SKI JUMP', shots: ['ski'] },
+        { text: 'RIDE THE TRAM', shots: ['tram'] },
         { text: 'RIDE THE SLEIGH LOOP', shots: ['loop'] },
+        { text: 'R-E-N CALLS THE SLEIGH', shots: ['reindeer'] },
         { text: 'CROSS THE BRIDGE', shots: ['bridge'] },
       ][rot];
     }
@@ -212,6 +236,7 @@
       if (m.def.id === 'hunt') return [m.target];
       if (m.def.id === 'ride') return RIDE_SHOTS;
       if (m.def.id === 'jump') return ['ski'];
+      if (m.def.id === 'tram') return ['tram'];
       return RUSH_SHOTS;
     }
 
@@ -255,6 +280,7 @@
       this.tilted = true;
       this.w.flipperPower = false;
       this.w.kickbackLit = false;
+      this.w.sleighLit = false;
       this.ballSave = 0;
       this.stats.tilts++;
       if (this.cur) this.endMode(false, true);
@@ -294,7 +320,10 @@
         case 'rollover': this.onRollover(a, b); break;
         case 'drop': this.onDrop(a, b); break;
         case 'standup': this.onStandup(a); break;
-        case 'spin': this.add(this.orbitT > this.time - 3 ? 400 : 200, 20); this.fx('spin', {}); break;
+        case 'spin':
+          if (a === 'tramSpin') { this.stats.tramSpins++; this.add(this.cur && this.cur.def.id === 'tram' ? 900 : 300, 30); this.fx('spin', { id: a }); }
+          else { this.add(this.orbitT > this.time - 3 ? 400 : 200, 20); this.fx('spin', { id: a }); }
+          break;
         case 'spinStart': break;
         case 'boost': this.fx('boost', {}); break;
         case 'trigger': this.onTrigger(a, b, c); break;
@@ -307,7 +336,16 @@
         case 'bridgeTop': this.onBridge(); break;
         case 'bridgeFail': this.fx('rampFail', { bridge: true }); break;
         case 'bridgeExit': this.fx('bridgeExit', {}); break;
-        case 'saucer': this.onSaucer(a); break;
+        case 'saucer': this.onSaucer(a, c); break;
+        case 'tramEnter': this.fx('tramEnter', { v: b }); break;
+        case 'tramClimb': this.fx('tramClimb', {}); break;
+        case 'tramFail': this.stats.tramFails++; this.fx('tramFail', {}); break;
+        case 'tramTop': this.onTram(a, b); break;
+        case 'helix': this.stats.helixes++; this.add(5000, 500); this.fx('helix', {}); break;
+        case 'tramWire': this.fx('tramWire', {}); break;
+        case 'sleighBoard': this.onBoard(a); break;
+        case 'sleighDrop': this.fx('sleighDrop', {}); break;
+        case 'sleighHome': this.fx('sleighHome', {}); break;
         case 'saucerEject': this.fx('saucerEject', {}); break;
         case 'vukExit': this.fx('vukExit', {}); break;
         case 'lock': this.onLock(a, c); break;
@@ -327,7 +365,7 @@
     shot(name, base) {
       const t = this.time;
       // combos: major shots in quick succession
-      if (t - this.lastShotT < 4.5 && name !== 'sleigh') {
+      if (t - this.lastShotT < COMBO_T && name !== 'sleigh') {
         this.combo++;
         if (this.combo >= 1) {
           const val = 25000 * (this.combo + 1);
@@ -358,16 +396,18 @@
         }
       }
       // midnight multiball jackpots
-      if (this.mb === 'midnight' && (name === 'ski' || name === 'bridge') && this.jackpotLit[name]) {
+      if (this.mb === 'midnight' && JACKPOTS.indexOf(name) >= 0 && this.jackpotLit[name]) {
         this.jackpotLit[name] = false;
         this.mbJackpots++;
+        this.jpRound++;
         this.stats.jackpots++;
         const v = this.jackpotValue;
         this.add(v, 0);
         this.jackpotValue += 100000;
         this.fx('jackpot', { value: v, where: name });
         if (!this.feats.jackpot) { this.feats.jackpot = true; this.awardLetter('jackpot'); }
-        if (!this.jackpotLit.ski && !this.jackpotLit.bridge && !this.superLit) { this.superLit = true; this.fx('superLit', {}); }
+        // any two jackpots light the super jackpot at the cathedral (the third stays lit)
+        if (this.jpRound >= 2 && !this.superLit) { this.superLit = true; this.fx('superLit', {}); }
       }
       // running mode
       if (this.cur) this.modeShot(name);
@@ -435,6 +475,8 @@
         this.fx('standup', { id: 'K', relit: !was });
         return;
       }
+      const ri = ['R', 'E', 'N'].indexOf(s.id);
+      if (ri >= 0) { this.onReindeer(ri); return; }
       const i = ['L', 'Y', 'S'].indexOf(s.id);
       this.add(5000, 500);
       this.bells[i] = true;
@@ -468,6 +510,57 @@
           this.ballSave = this.easy ? 25 : this.ball === 1 ? 15 : 10;
         }
       }
+    }
+
+    // ---------- R-E-N, Gråkallbanen and the reindeer sleigh ----------
+    onReindeer(i) {
+      this.add(5000, 500);
+      const was = this.ren[i];
+      this.ren[i] = true;
+      this.fx('reindeer', { i, again: was });
+      if (this.cur && this.cur.def.id === 'hunt' && this.cur.target === 'reindeer') this.modeShot('reindeer');
+      if (this.ren.every(Boolean)) {
+        this.add(25000, 2500);
+        this.stats.renDone++;
+        this.after(0.5, () => { this.ren = [false, false, false]; });
+        if (!this.sleighLit) this.lightSleigh('ren'); else this.fx('renDone', {});
+      }
+    }
+    lightSleigh(src) {
+      if (this.sleighLit || this.tilted) return;
+      this.sleighLit = true;
+      this.stats.sleighLit++;
+      this.w.sleighLit = true;
+      this.fx('sleighLit', { src });
+    }
+    onTram(b, v) {
+      this.trams++;
+      this.stats.trams++;
+      const val = 20000 * Math.min(6, this.trams);
+      this.add(val, 2500);
+      // the next stop on the line; the last one (LIAN) calls the sleigh
+      const stop = STATIONS[this.stations];
+      const end = this.stations === STATIONS.length - 1;
+      this.stations = end ? 0 : this.stations + 1;
+      this.fx('tram', { n: this.trams, val, stop, end, boarding: this.w.sleighLit });
+      if (end) { this.add(100000, 5000); if (!this.sleighLit) this.lightSleigh('lian'); }
+      this.shot('tram');
+    }
+    onBoard() {
+      this.sleighLit = false;
+      this.w.sleighLit = false;
+      this.fx('sleighBoard', {});
+    }
+    // the sleigh landed the ball in the chimney: Santa's delivery
+    onDelivery() {
+      this.deliveries++;
+      this.stats.deliveries++;
+      const val = 150000 + 50000 * Math.min(5, this.deliveries);
+      this.add(val, 10000);
+      this.fx('delivery', { n: this.deliveries, val });
+      if (!this.feats.sleigh) { this.feats.sleigh = true; this.awardLetter('sleigh'); }
+      // a delivered present lights the next mode, so the chimney starts it straight away
+      if (!this.mb && !this.cur && !this.wizardLit) this.modeLit = true;
     }
 
     giveExtraBall() {
@@ -523,9 +616,10 @@
     }
 
     // ---------- chimney: modes, wizard, presents ----------
-    onSaucer(b) {
+    onSaucer(b, via) {
       this.stats.saucers++;
       let hold = 0.7;
+      if (via === 'sleigh' && !this.tilted) { this.onDelivery(); hold = 1.2; }
       this.shot('chimney');
       if (this.tilted) hold = 0.5;
       else if (this.wizardLit && !this.mb && !this.cur) { this.startWizard(); hold = 3.0; }
@@ -556,7 +650,7 @@
       this.fx('modeStart', { mode: def, i });
     }
     pickHunt(prev) {
-      const pool = ['ski', 'bridge', 'loop', 'chimney', 'lock', 'snowball', 'drops', 'bells'].filter((s) => s !== prev);
+      const pool = ['ski', 'bridge', 'loop', 'chimney', 'lock', 'snowball', 'drops', 'bells', 'tram', 'reindeer'].filter((s) => s !== prev);
       return pool[Math.floor(Math.random() * pool.length)];
     }
     modeShot(name) {
@@ -575,6 +669,8 @@
         m.n++; const d = this.lastJump || 100; m.best = Math.max(m.best, d); val = Math.round(d * 1500);
       } else if (id === 'rush' && RUSH_SHOTS.indexOf(name) >= 0) {
         m.n++; val = 150000 + 50000 * m.n;
+      } else if (id === 'tram' && name === 'tram') {
+        m.n++; val = 120000 + 40000 * m.n;
       } else return;
       m.total += val;
       this.add(val, 5000);
@@ -610,7 +706,7 @@
         this.add(v, 0);
         this.fx('superJackpot', { value: v });
         if (!this.feats.super) { this.feats.super = true; this.awardLetter('super'); }
-        this.after(1.0, () => { if (this.mb === 'midnight') { this.jackpotLit = { ski: true, bridge: true }; this.fx('jackpotLit', {}); } });
+        this.after(1.0, () => { if (this.mb === 'midnight') { this.jackpotLit = { ski: true, bridge: true, tram: true }; this.jpRound = 0; this.fx('jackpotLit', {}); } });
         this.after(1.6, () => w.ejectLock());
         return;
       }
@@ -637,7 +733,8 @@
       this.lockLit = false;
       this.superLit = false;
       this.mbJackpots = 0;
-      this.jackpotLit = { ski: true, bridge: true };
+      this.jackpotLit = { ski: true, bridge: true, tram: true };
+      this.jpRound = 0;
       this.ballSave = Math.max(this.ballSave, this.easy ? 25 : 15);
       if (this.cur) this.endMode(false);
       this.fx('mbStart', {});
@@ -679,7 +776,7 @@
     endMultiball() {
       const was = this.mb;
       this.mb = null;
-      this.jackpotLit = { ski: false, bridge: false };
+      this.jackpotLit = { ski: false, bridge: false, tram: false };
       this.superLit = false;
       if (was === 'wizard') {
         const total = this.wiz ? this.wiz.total : 0;
@@ -687,9 +784,9 @@
         // a new cycle: modes and letters start over
         this.cycles++;
         this.letters = [false, false, false, false, false, false, false];
-        this.feats = { mb: false, jackpot: false, super: false };
-        this.modes = [0, 0, 0, 0];
-        this.modeLetter = [false, false, false, false];
+        this.feats = { mb: false, jackpot: false, super: false, sleigh: false };
+        this.modes = MODES.map(() => 0);
+        this.modeLetter = MODES.map(() => false);
         this.wiz = null;
       } else this.fx('mbEnd', {});
     }
@@ -799,6 +896,7 @@
         }
       }
       w.divert = this.lockLit && !this.mb && !this.tilted;
+      w.sleighLit = this.sleighLit && !this.tilted;
       // chimney
       if (w.saucer.ball) {
         this.saucerHold -= dt;
@@ -809,7 +907,7 @@
     }
 
     stepPhysics(dt) {
-      this.acc += dt;
+      this.acc += dt * G.PHYS.timeScale;
       let n = 0;
       while (this.acc >= PHYS_DT && n < 64) { this.w.step(PHYS_DT); this.acc -= PHYS_DT; n++; }
       if (n >= 64) this.acc = 0;
@@ -892,5 +990,7 @@
   G.SHOTS = SHOTS;
   G.SHOT_NAME = SHOT_NAME;
   G.SAVE_V = SAVE_V;
+  G.STATIONS = STATIONS;
+  G.JACKPOTS = JACKPOTS;
   G.LOCKS = LOCKS;
 })();

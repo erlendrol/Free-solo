@@ -1,7 +1,8 @@
 'use strict';
 // Rules walkthrough: forces every rule path headless and checks the state machine.
 // modes -> letters, bells -> lock -> MIDNIGHT MULTIBALL -> jackpots -> super jackpot -> NORDLYS wizard,
-// combos, skill shots, extra ball, save/restore (v2) and rejection of an old save.  usage: node tools/rulestest.js
+// combos, skill shots, extra ball, R-E-N / tram stations -> sleigh -> delivery down the chimney,
+// save/restore (v3) and rejection of older saves.  usage: node tools/rulestest.js
 const G = require('./load.js')({ rules: true });
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
@@ -34,11 +35,11 @@ function lockShot(g) {
   g.onLock(b);
 }
 
-// ---- 1. the four modes, each completed, light N-O-R-D ----
+// ---- 1. the five modes, each completed, light N-O-R-D-L ----
 {
   const g = mk();
   inPlay(g);
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < G.MODES.length; k++) {
     dropAll(g);
     ok(g.modeLit, 'presents light the mode (' + k + ')');
     run(g, 1.6);
@@ -53,9 +54,11 @@ function lockShot(g) {
         const tgt = g.cur.target;
         if (tgt === 'drops') { const d = g.w.drops.find((x) => x.active); d.active = false; g.onDrop(d); }
         else if (tgt === 'bells') { g.onStandup({ id: 'L' }); g.onStandup({ id: 'Y' }); g.onStandup({ id: 'S' }); }
+        else if (tgt === 'reindeer') { g.onStandup({ id: 'R' }); }
         else g.shot(tgt);
       } else if (m.def.id === 'ride') g.shot('loop');
       else if (m.def.id === 'jump') g.onJump(null, 600 + i * 50);
+      else if (m.def.id === 'tram') g.onTram(null, 250);
       else { g.shot('chimney'); }
       run(g, 1);
       inPlay(g);
@@ -94,15 +97,19 @@ function lockShot(g) {
   run(g, 4);
   ok(g.w.balls.length === 3, 'three balls in multiball (' + g.w.balls.length + ')');
   const lt = g.lettersLit;
-  ok(lt === 5, 'multiball start lit a letter (' + lt + ')');
+  ok(lt === 6, 'multiball start lit a letter (' + lt + ')');
   for (const b of g.w.balls) { if (b.mode === 'play') { b.x = 60; b.y = 800; b.vx = 0; b.vy = 0; } }
-  g.shot('ski');
-  ok(has('jackpot') && g.lettersLit === 6, 'ski jump jackpot + letter');
-  g.shot('bridge');
-  ok(g.superLit, 'both jackpots light the super jackpot');
-  lockShot(g);
-  ok(has('superJackpot') && g.lettersLit === 7, 'super jackpot + 7th letter');
+  ok(g.jackpotLit.ski && g.jackpotLit.bridge && g.jackpotLit.tram, 'three jackpots lit (ski, bridge, tram)');
+  g.shot('tram');
+  ok(has('jackpot') && g.lettersLit === 7, 'tram jackpot + 7th letter');
   ok(g.wizardLit, 'all seven letters light NORDLYS');
+  ok(!g.superLit, 'one jackpot does not light the super yet');
+  g.shot('bridge');
+  ok(g.superLit && g.jackpotLit.ski, 'any two jackpots light the super jackpot, the third stays lit');
+  lockShot(g);
+  ok(has('superJackpot') && g.feats.super, 'super jackpot');
+  run(g, 1.2);
+  ok(g.jackpotLit.ski && g.jackpotLit.bridge && g.jackpotLit.tram, 'super relights all three jackpots');
   run(g, 3);
   // end the multiball: drain all but one
   g.ballSave = 0;
@@ -116,21 +123,30 @@ function lockShot(g) {
   ok(g.mb === 'wizard', 'chimney starts NORDLYS wizard');
   run(g, 6);
   ok(g.w.balls.length >= 4, 'wizard has four balls (' + g.w.balls.length + ')');
-  for (const s of G.SHOTS) g.shot(s);
-  ok(has('superAurora'), 'all six aurora shots -> super aurora');
+  ok(G.SHOTS.length === 7, 'seven aurora shots');
+  for (const s of G.SHOTS.slice(0, 6)) g.shot(s);
+  ok(!has('superAurora'), 'six aurora shots are not enough');
+  g.shot('tram');
+  ok(has('superAurora'), 'all seven aurora shots -> super aurora');
   g.ballSave = 0;
   while (g.w.balls.length > 1) g.onDrain(g.w.balls[g.w.balls.length - 1]);
   run(g, 0.5);
   ok(!g.mb && has('wizardEnd') && g.lettersLit === 0 && g.cycles === 1, 'wizard ends, a new cycle starts');
 
   // ---- 4. save/restore ----
-  g.letters[0] = true; g.modes[1] = 2; g.locked = 1; g.bestJump = 133.3; g.score = 1234567;
+  g.letters[0] = true; g.modes[1] = 2; g.modes[4] = 1; g.locked = 1; g.bestJump = 133.3; g.score = 1234567;
+  g.ren = [true, false, true]; g.stations = 2; g.sleighLit = true; g.deliveries = 2;
   const s = JSON.parse(JSON.stringify(g.serialize()));
+  ok(s.v === 3, 'save format v3');
   const g2 = new G.Game({ restore: s });
-  ok(g2.score === 1234567 && g2.letters[0] && g2.modes[1] === 2 && g2.locked === 1 && g2.bestJump === 133.3 && g2.ballInLane(), 'restore v2');
+  ok(g2.score === 1234567 && g2.letters[0] && g2.modes[1] === 2 && g2.modes[4] === 1 && g2.locked === 1 && g2.bestJump === 133.3 && g2.ballInLane(), 'restore v3');
+  ok(g2.ren[0] && !g2.ren[1] && g2.ren[2] && g2.stations === 2 && g2.sleighLit && g2.deliveries === 2, 'restore v3: reindeer, tram stop, sleigh');
   const old = { v: 1, mode: 'normal', score: 999, ball: 2, letters: 5, lanes: [true, false, true] };
   const g3 = new G.Game({ restore: old });
   ok(g3.score === 0 && g3.ball === 1 && Array.isArray(g3.letters) && g3.lettersLit === 0, 'old v1 save is ignored');
+  const v2 = Object.assign({}, s, { v: 2, modes: [2, 2, 1, 0] });
+  const g5 = new G.Game({ restore: v2 });
+  ok(g5.score === 0 && g5.ball === 1 && g5.modes.length === 5 && g5.modes.every((m) => m === 0), 'v2 save (before the tram) is ignored');
   const bad = Object.assign({}, s, { score: 'x', ball: 99, letters: 'oops', modes: [5, -1, 'a'], locked: 7 });
   const g4 = new G.Game({ restore: bad });
   ok(g4.score === 0 && g4.ball === 3 && g4.locked <= 1 && g4.modes.every((m) => m >= 0 && m <= 2), 'corrupt save is clamped');
@@ -155,6 +171,43 @@ function lockShot(g) {
   dropAll(e); run(e, 1.6); chimney(e); run(e, 3.5); inPlay(e);
   run(e, 70); inPlay(e);
   ok(e.lettersLit === 1, 'EASY: a played (failed) mode still lights a letter');
+}
+// ---- 6. R-E-N, Gråkallbanen stations, the sleigh and Santa's delivery (through the physics) ----
+{
+  const g = mk();
+  inPlay(g);
+  g.onStandup({ id: 'R' }); g.onStandup({ id: 'E' });
+  ok(!g.sleighLit && g.goals().shots[0] === 'reindeer', 'R-E-N partly hit: goal points at the reindeer');
+  g.onStandup({ id: 'N' });
+  ok(g.sleighLit && has('sleighLit'), 'R-E-N lights the sleigh');
+  ok(g.goals().shots[0] === 'tram', 'goal: ride the tram to the sleigh');
+  run(g, 2.5);
+  ok(g.w.sl.state === 'ready', 'sleigh waits at the tram station (' + g.w.sl.state + ')');
+  const lettersBefore = g.lettersLit;
+  // a real tram ride: up the lane, over the town, onto the sleigh, down the chimney
+  const b = g.w.balls.find((x) => x.mode === 'play');
+  g.flip(0, false);
+  b.x = 89.5; b.y = 492; b.vx = 0; b.vy = -620;
+  let t = 0;
+  while (t < 8 && !has('delivery')) { g.update(1 / 60); t += 1 / 60; }
+  ok(has('tram') && has('sleighBoard') && has('delivery'), 'tram -> sleigh -> delivery down the chimney (' + t.toFixed(1) + ' s)');
+  ok(!g.sleighLit && g.deliveries === 1 && g.lettersLit === lettersBefore + 1, 'delivery lights a NORDLYS letter');
+  ok(g.cur && g.cur.def === G.MODES[0], 'the delivered present starts a mode at once');
+  run(g, 4);
+  ok(g.w.sl.state === 'home' || g.w.sl.state === 'back', 'empty sleigh flies home (' + g.w.sl.state + ')');
+  // three tram rides reach LIAN and light the sleigh again
+  const g6 = mk(); inPlay(g6);
+  for (let i = 0; i < 3; i++) g6.onTram(null, 250);
+  ok(g6.sleighLit && fx.some((e) => e[0] === 'tram' && e[1].end), 'three tram stops (LIAN) light the sleigh');
+  ok(g6.stations === 0, 'tram line starts over');
+  ok(fx.filter((e) => e[0] === 'combo').length >= 1, 'tram rides combo');
+  // tram fail: a weak ball rolls back
+  const g7 = mk(); const b7 = inPlay(g7); g7.flip(0, false);
+  b7.x = 89.5; b7.y = 486; b7.vx = 0; b7.vy = -260;
+  run(g7, 1.5);
+  ok(fx.some((e) => e[0] === 'tramFail') && !fx.some((e) => e[0] === 'tram'), 'weak tram shot rolls back');
+  // tram spinner scores
+  ok(g7.stats.tramSpins > 0 || fx.some((e) => e[0] === 'spin'), 'tram lane spinner spins');
 }
 console.log(fails ? fails + ' FAILURE(S)' : 'ALL RULES CHECKS PASSED');
 process.exit(fails ? 1 : 0);

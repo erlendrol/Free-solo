@@ -23,6 +23,9 @@
     flipMu: 0.5,       // ... on the flipper rubber while it swings (grip)
     restV: 70,         // below this normal speed contacts do not bounce
     dt: 1 / 480,
+    // the whole table runs at this fraction of real time (ball, flippers, kickers, ramps, toys): every shot keeps
+    // its geometry and tuning, it just happens 10% slower. Game timers (ball save, modes, display) stay real time.
+    timeScale: 0.9,
   };
 
   function segData(a, b, rad, e, type, id, extra) {
@@ -75,7 +78,8 @@
       this.gates = this.segs.filter((s) => s.type === 'gate');
       this.rollovers = T.rollovers.map((r) => Object.assign({ lit: false, flash: 0 }, r));
       this.triggers = T.triggers.map((t) => Object.assign({}, t));
-      this.spin = { angle: 0, w: 0 };
+      this.spins = (T.spinners || [T.spinner]).map((sp) => ({ id: sp.id, angle: 0, w: 0 }));
+      this.spin = this.spins[0];
       this.saucer = Object.assign({ ball: null, timer: 0, ignore: 0 }, T.saucer);
       this.flippers = T.flippers.map((f) => {
         const o = Object.assign({ w: 0, dadt: 0, pressed: false }, f);
@@ -90,6 +94,10 @@
       this.cap = { s: 0, v: 0, x: C.m[0], y: C.m[1], cool: 0, flash: 0 };
       const S = T.sleighToy;
       this.toy = { x: (S.x0 + S.x1) / 2, y: S.y, v: 0, ph: 0, cool: 0, flash: 0, speed: S.speed, on: true };
+      // the reindeer sleigh (carrier): home -> station (when lit) -> carry -> back
+      const SL = T.sleigh;
+      this.sleighLit = false;
+      this.sl = { state: 'home', path: null, s: 0, v: 0, ball: null, x: SL.home[0], y: SL.home[1], z: SL.zHome, dx: -1, dy: 0, t: 0 };
       this.buildRamp();
       this.buildGrid();
     }
@@ -109,6 +117,16 @@
       this.bridgeRun = mk(Bq.path);
       this.bridgeEntry = segData(Bq.entry.a, Bq.entry.b, 0, 0, 'trigger', 'bridgeEntry', { dir: Bq.entry.dir });
       this.vukPath = mk(T.vuk.path);
+      const Tm = T.tram;
+      if (Tm) {
+        this.tramIncline = mk(Tm.incline);
+        this.tramPath = mk(Tm.path);
+        this.tramStationS = this.tramPath.cum[Tm.stationI];
+        this.tramHelixEndS = this.tramPath.cum[Tm.helixEndI];
+        this.tramEntry = segData(Tm.entry.a, Tm.entry.b, 0, 0, 'trigger', 'tramEntry', { dir: Tm.entry.dir });
+        const SL = T.sleigh;
+        this.slDeliver = mk(SL.deliver); this.slBack = mk(SL.back); this.slTo = mk(SL.toStation);
+      }
     }
 
     buildGrid() {
@@ -147,6 +165,7 @@
       if (i >= 0) this.balls.splice(i, 1);
       if (this.saucer.ball === b) this.saucer.ball = null;
       if (this.lock.ball === b) this.lock.ball = null;
+      if (this.sl && this.sl.ball === b) { this.sl.ball = null; if (this.sl.state === 'carry') { this.sl.state = 'back'; this.sl.path = this.slBack; this.sl.s = 0; this.sl.rev = false; } }
     }
     serveBall() {
       const P0 = this.T.plunger;
@@ -198,15 +217,16 @@
       if (this.lock.ignore > 0) this.lock.ignore -= dt;
       this.stepCaptive(dt);
       this.stepToy(dt);
-      // spinner
-      const sp = this.spin;
-      if (Math.abs(sp.w) > 0.01) {
+      // spinners
+      for (const sp of this.spins) {
+        if (Math.abs(sp.w) <= 0.01) continue;
         const before = Math.floor(sp.angle / Math.PI);
         sp.angle += sp.w * dt;
         sp.w *= Math.exp(-dt * 1.6);
         if (Math.abs(sp.w) < 2.5) sp.w *= Math.exp(-dt * 6);
-        if (Math.floor(sp.angle / Math.PI) !== before) this.emit('spin');
+        if (Math.floor(sp.angle / Math.PI) !== before) this.emit('spin', sp.id);
       }
+      this.stepSleigh(dt);
 
       for (let i = 0; i < this.balls.length; i++) {
         const b = this.balls[i];
@@ -444,10 +464,10 @@
       for (const t of this.triggers) {
         if (segCross(ox, oy, b.x, b.y, t.a[0], t.a[1], t.b[0], t.b[1])) {
           const along = b.vx * t.dir[0] + b.vy * t.dir[1];
-          if (t.id === 'spinner') {
+          if (t.spin != null) {
             const v = Math.abs(b.vy);
-            this.spin.w = Math.sign(-b.vy || 1) * Math.min(80, v * 0.06);
-            this.emit('spinStart', v);
+            this.spins[t.spin].w = Math.sign(-b.vy || 1) * Math.min(80, v * 0.06);
+            this.emit('spinStart', v, t.id);
           } else if (t.boost) {
             if (along > 220) { const nv = Math.max(along, t.boost); b.vx *= 0.5; b.vy = -nv; this.emit('boost', b, nv); }
           } else if (along > 0) this.emit('trigger', t.id, b, along);
@@ -464,6 +484,11 @@
       if (segCross(ox, oy, b.x, b.y, be.ax, be.ay, be.bx, be.by)) {
         const along = b.vx * be.dir[0] + b.vy * be.dir[1];
         if (along > 0) { this.enterRail(b, 'bridge', along); return; }
+      }
+      const te = this.tramEntry;
+      if (te && segCross(ox, oy, b.x, b.y, te.ax, te.ay, te.bx, te.by)) {
+        const along = b.vx * te.dir[0] + b.vy * te.dir[1];
+        if (along > 0) { this.enterRail(b, 'tram', along); return; }
       }
       // cathedral lock
       const Lk = this.lock;
@@ -602,7 +627,7 @@
     enterRail(b, kind, v) {
       if (kind === 'ski') { this.enterRamp(b, v); return; }
       b.mode = 'rail';
-      b.rail = { kind, phase: kind === 'bridge' ? 'incline' : 'run', s: 0, v: v, t: 0 };
+      b.rail = { kind, phase: kind === 'bridge' || kind === 'tram' ? 'incline' : 'run', s: 0, v: v, t: 0 };
       b.vx = 0; b.vy = 0;
       this.emit(kind + 'Enter', b, v);
       this.placeOnRail(b);
@@ -621,30 +646,42 @@
       return null;
     }
 
+    // b.lvl = which over-the-table layer the ball is drawn with (1 bridge/wires, 2 tram, 3 flight/sleigh)
     placeOnRail(b) {
-      const r = b.rail;
+      const r = b.rail, Z = this.T.rz;
+      if (r.kind === 'sleigh') { b.x = this.sl.x; b.y = this.sl.y; b.z = this.sl.z; b.lvl = 3; return; }
+      if (r.kind === 'tram') {
+        const path = r.phase === 'incline' ? this.tramIncline : this.tramPath;
+        const p = this.pathPoint(path, r.s);
+        b.x = p[0]; b.y = p[1];
+        b.z = r.phase === 'incline' ? Z.tramIncline(r.s, path.len) : Z.tramPath(r.s, path.len, this.tramStationS);
+        b.lvl = 2;
+        return;
+      }
+      b.lvl = 1;
       if (r.kind === 'bridge' || r.kind === 'vuk') {
         const path = r.kind === 'vuk' ? this.vukPath : r.phase === 'incline' ? this.bridgeIncline : this.bridgeRun;
         const p = this.pathPoint(path, r.s);
         b.x = p[0]; b.y = p[1];
-        if (r.kind === 'vuk') b.z = Math.min(12, r.s * 0.5, (path.len - r.s) * 0.5);
-        else if (r.phase === 'incline') b.z = (r.s / path.len) * 14;
-        else b.z = Math.max(0, Math.min(14, (path.len - r.s) * 0.45));
+        if (r.kind === 'vuk') b.z = Z.vuk(r.s, path.len);
+        else if (r.phase === 'incline') b.z = Z.bridgeIncline(r.s, path.len);
+        else b.z = Z.bridgeRun(r.s, path.len);
         return;
       }
       if (r.phase === 'incline') {
         const p = this.pathPoint(this.rampIncline, r.s);
-        b.x = p[0]; b.y = p[1]; b.z = (r.s / this.rampIncline.len) * 10;
+        b.x = p[0]; b.y = p[1]; b.z = Z.skiIncline(r.s, this.rampIncline.len);
       } else if (r.phase === 'flight') {
         const F = this.T.ramp.flight;
         const u = r.t;
         b.x = F.from[0] + (F.to[0] - F.from[0]) * u;
         b.y = F.from[1] + (F.to[1] - F.from[1]) * u;
         b.z = 10 + Math.sin(u * Math.PI) * r.peak;
+        b.lvl = 3;
       } else {
         const p = this.pathPoint(this.rampWire, r.s);
         b.x = p[0]; b.y = p[1];
-        b.z = Math.max(0, 10 * (1 - r.s / this.rampWire.len));
+        b.z = Z.skiWire(r.s, this.rampWire.len);
       }
     }
 
@@ -660,6 +697,8 @@
 
     stepRail(b, dt) {
       const r = b.rail;
+      if (r.kind === 'sleigh') { this.placeOnRail(b); return; } // carried: the sleigh moves it
+      if (r.kind === 'tram') { this.stepTram(b, r, dt); return; }
       if (r.kind === 'vuk') {
         r.v += (this.T.vuk.v - r.v) * Math.min(1, dt * 3);
         r.s += r.v * dt;
@@ -736,6 +775,118 @@
         }
       }
       this.placeOnRail(b);
+    }
+
+    // ---------- GRÅKALLBANEN ----------
+    stepTram(b, r, dt) {
+      const Tm = this.T.tram;
+      if (r.phase === 'incline') {
+        r.v -= Tm.decel * dt;
+        r.s += r.v * dt;
+        if (r.s >= this.tramIncline.len) { r.phase = 'run'; r.s = 0; r.lap = 0; this.emit('tramClimb', b, r.v); }
+        else if (r.s <= 0) {
+          // not enough speed: roll back out of the lane
+          const p = this.pathPoint(this.tramIncline, 0), L = Math.hypot(p[2], p[3]);
+          b.mode = 'play'; b.rail = null; b.z = 0;
+          b.x = p[0]; b.y = p[1] + 1;
+          b.vx = (-p[2] / L) * Math.abs(r.v); b.vy = (-p[3] / L) * Math.abs(r.v);
+          this.emit('tramFail', b);
+          return;
+        }
+        this.placeOnRail(b);
+        return;
+      }
+      const st = this.tramStationS;
+      const target = r.s < st ? Tm.vRun : Tm.vHelix;
+      r.v += (target - r.v) * Math.min(1, dt * 2.5);
+      const s0 = r.s;
+      r.s += r.v * dt;
+      if (s0 < st && r.s >= st) {
+        // the station by the Tyholt tower: the shot counts here; a waiting sleigh takes the ball
+        const board = this.sleighLit && (this.sl.state === 'ready' || this.sl.state === 'toStation');
+        this.emit('tramTop', b, r.v);
+        if (board && b.mode === 'rail') { this.boardSleigh(b); return; }
+      }
+      if (r.s > st) {
+        // one ring of the helix every ~2*pi*r
+        const lap = Math.floor((r.s - st) / (2 * Math.PI * 12.5));
+        if (lap > (r.lap || 0) && r.s < this.tramHelixEndS) { r.lap = lap; this.emit('helix', b, lap); }
+      }
+      if (r.s >= this.tramPath.len) {
+        // down the helix onto the ski jump wire
+        b.rail = { kind: 'ski', phase: 'wire', s: 0, v: Math.max(240, Math.min(360, r.v)), t: 0, fromTram: true };
+        this.emit('tramWire', b);
+      }
+      this.placeOnRail(b);
+    }
+
+    // ---------- the reindeer sleigh ----------
+    boardSleigh(b) {
+      const SL = this.T.sleigh, o = this.sl;
+      b.rail = { kind: 'sleigh', phase: 'carry', s: 0, v: 0, t: 0 };
+      o.state = 'carry'; o.path = this.slDeliver; o.s = 0; o.v = 120; o.ball = b; o.t = 0;
+      o.x = SL.station[0]; o.y = SL.station[1]; o.z = SL.zStation;
+      this.placeOnRail(b);
+      this.emit('sleighBoard', b);
+    }
+    stepSleigh(dt) {
+      const o = this.sl, SL = this.T.sleigh;
+      if (!SL || !this.slDeliver) return;
+      o.t += dt;
+      const follow = (path, z0, z1, zMid) => {
+        const p = this.pathPoint(path, o.s), u = Math.min(1, o.s / path.len);
+        o.x = p[0]; o.y = p[1];
+        const L = Math.hypot(p[2], p[3]) || 1; o.dx = p[2] / L; o.dy = p[3] / L;
+        o.z = zMid == null ? z0 + (z1 - z0) * u : (u < 0.3 ? z0 + (zMid - z0) * Math.sin((u / 0.3) * Math.PI / 2) : zMid + (z1 - zMid) * ((u - 0.3) / 0.7) * ((u - 0.3) / 0.7));
+      };
+      if (o.state === 'home') {
+        o.x = SL.home[0]; o.y = SL.home[1] + Math.sin(o.t * 1.6) * 1.2; o.z = SL.zHome; o.dx = -1; o.dy = 0;
+        if (this.sleighLit) { o.state = 'toStation'; o.path = this.slTo; o.s = 0; }
+      } else if (o.state === 'toStation') {
+        o.s += 70 * dt;
+        follow(this.slTo, SL.zHome, SL.zStation);
+        if (o.s >= this.slTo.len) { o.state = 'ready'; o.t = 0; }
+        else if (!this.sleighLit) { o.state = 'back'; o.path = this.slTo; o.s = this.slTo.len - o.s; o.rev = true; }
+      } else if (o.state === 'ready') {
+        o.x = SL.station[0]; o.y = SL.station[1] + Math.sin(o.t * 2.2) * 0.8; o.z = SL.zStation; o.dx = -1; o.dy = 0;
+        if (!this.sleighLit) { o.state = 'back'; o.path = this.slTo; o.s = 0; o.rev = true; }
+      } else if (o.state === 'carry') {
+        o.v = Math.min(SL.v, o.v + 260 * dt);
+        o.s += o.v * dt;
+        follow(this.slDeliver, SL.zStation, SL.zDrop, SL.zPeak);
+        const b = o.ball;
+        if (b && b.rail && b.rail.kind === 'sleigh') this.placeOnRail(b);
+        if (o.s >= this.slDeliver.len) {
+          o.ball = null;
+          o.state = 'back'; o.path = this.slBack; o.s = 0; o.rev = false;
+          if (b && b.rail && b.rail.kind === 'sleigh') this.dropFromSleigh(b);
+        }
+      } else if (o.state === 'back') {
+        o.s += SL.vBack * dt * (o.rev ? 0.3 : 1);
+        if (o.rev) {
+          // back up from (or towards) the station to the moon
+          const s = Math.max(0, this.slTo.len - o.s);
+          const p = this.pathPoint(this.slTo, s);
+          o.x = p[0]; o.y = p[1]; o.z = SL.zStation + (SL.zHome - SL.zStation) * (1 - s / this.slTo.len); o.dx = 1; o.dy = 0;
+          if (s <= 0) { o.state = 'home'; o.rev = false; this.emit('sleighHome'); }
+        } else {
+          follow(this.slBack, SL.zDrop, SL.zHome, SL.zPeak - 10);
+          if (o.s >= this.slBack.len) { o.state = 'home'; this.emit('sleighHome'); }
+        }
+      }
+    }
+    // the sleigh drops the ball down the chimney (or onto the cabin roof if the chimney is busy)
+    dropFromSleigh(b) {
+      const S = this.saucer;
+      b.rail = null; b.z = 0;
+      if (!S.ball) {
+        b.mode = 'saucer'; b.x = S.x; b.y = S.y; b.vx = 0; b.vy = 0;
+        S.ball = b;
+        this.emit('saucer', b, 0, 'sleigh');
+      } else {
+        b.mode = 'play'; b.x = 214; b.y = 446; b.vx = -40; b.vy = 30;
+        this.emit('sleighDrop', b);
+      }
     }
 
     ballBall(a, b) {
