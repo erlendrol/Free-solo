@@ -8,6 +8,21 @@
   const TAU = Math.PI * 2;
   const A = () => G.art.spr;
   const hash = (i, s) => G.hash(i, s);
+  // depth of field (NISSERENNET): resolution share of the hill tiles, blur radius in tile pixels, colour filter
+  // and haze laid over them (night / dawn)
+  const DOF = {
+    mid: { k: 0.42, blur: 2.4, fx: 'saturate(0.7) brightness(0.95)', haze0: 'rgba(52,58,120,0.26)', haze1: 'rgba(150,130,175,0.26)' },
+    near: { k: 0.5, blur: 2.0, fx: 'saturate(0.8)', haze0: 'rgba(52,58,120,0.16)', haze1: 'rgba(150,130,175,0.16)' },
+    far: { k: 0.5, blur: 2.2, fx: 'saturate(0.65) brightness(0.92)', haze: 'rgba(60,64,128,0.22)' },
+  };
+  const hasFilter = (() => { try { const c = document.createElement('canvas').getContext('2d'); if (!('filter' in c)) return false; c.filter = 'blur(2px)'; return c.filter === 'blur(2px)'; } catch (e) { return false; } })();
+  // draws a picture blurred (and colour-filtered) once, when a cache is built; without canvas filters (older
+  // Safari) the low resolution of the cache alone gives the softness
+  function softDraw(x, src, dx, dy, dw, dh, blur, fx) {
+    if (hasFilter) x.filter = 'blur(' + blur.toFixed(2) + 'px)' + (fx ? ' ' + fx : '');
+    x.drawImage(src, dx, dy, dw, dh);
+    if (hasFilter) x.filter = 'none';
+  }
   const AUR_W = 160, AUR_H = 56, AUR_PAD = 8;   // aurora texture (+ spare columns for the drift between updates)
 
   const R = (G.render = {
@@ -207,7 +222,7 @@
       const Ls = this.layerDefs();
       // nothing behind the forest hills shows below their lowest point, and the sky (with the aurora) not below the
       // far panorama's lower ridge either (it is opaque from there down)
-      const skyBottom = Math.min(H, Ls[0].low + bgOff * Ls[0].f + 3);
+      const skyBottom = Math.min(H, Ls[0].low + bgOff * Ls[0].f + 3 + (this.dof ? 10 : 0));
       const S = A(), farY = this.horizon() - S.farH * 0.72 + bgOff * 0.3;
       this.drawSky(ctx, night, Math.min(skyBottom, farY + S.farH * 0.705));
       this.drawLayers(ctx, night, bgOff, Ls, skyBottom, farY);
@@ -234,8 +249,12 @@
     },
     // caches that depend on the resolution and the quality step
     cacheKey: '',
+    // NISSERENNET: a depth-of-field look. The far layers (sky, stars, moon, panorama, the two hill layers) are
+    // painted soft, a little paler and hazier into their cached pictures; nothing is filtered per frame.
+    dof: false,
+    setDof(on) { this.dof = !!on; },
     checkCaches() {
-      const key = G.art.key + ':' + G.quality;
+      const key = G.art.key + ':' + G.quality + ':' + (this.dof ? 'dof' : '');
       if (key === this.cacheKey) return;
       this.cacheKey = key;
       this.tl = null; this.gbk = -1; this.skyKey = ''; this.ldKey = '';
@@ -281,7 +300,7 @@
     drawSky(ctx, night, yMax) {
       const W = G.W, H = G.H, S = A();
       // the gradient and the star field are painted together into one cached picture (less overdraw)
-      const key = W + 'x' + H + ':' + G.art.key + ':' + Math.round(night * 30);
+      const key = W + 'x' + H + ':' + G.art.key + ':' + Math.round(night * 30) + (this.dof ? ':dof' : '');
       if (key !== this.skyKey) {
         this.skyKey = key;
         // only the upper part can ever show (the far panorama is opaque below ~0.6 H): keeps the picture small
@@ -297,8 +316,9 @@
         g.addColorStop(0.72, mix('#2a2a66', '#c98aa0'));
         g.addColorStop(1, mix('#4a3466', '#f0b080'));
         x.fillStyle = g; x.fillRect(0, 0, W, H);
-        x.globalAlpha = 1 - night * 0.85;
-        x.drawImage(S.stars, 0, 0, W, H * 0.75);
+        x.globalAlpha = (1 - night * 0.85) * (this.dof ? 0.7 : 1);
+        if (this.dof) softDraw(x, S.stars, 0, 0, W, H * 0.75, 1.3, 'saturate(0.8)');
+        else x.drawImage(S.stars, 0, 0, W, H * 0.75);
         this.skyC = c;
       }
       const sc = this.skyC, sh = Math.min(yMax, this.skyH);
@@ -309,14 +329,14 @@
       for (let i = 0; i < 14; i++) {
         const sx = hash(i, 3) * W, sy = hash(i, 4) * H * 0.5, tw = 0.5 + 0.5 * Math.sin(this.t * (1.5 + hash(i, 5) * 2) + i);
         const s = (6 + hash(i, 6) * 8) * (0.6 + tw * 0.5);
-        ctx.globalAlpha = (0.35 + tw * 0.5) * (1 - night);
+        ctx.globalAlpha = (0.35 + tw * 0.5) * (1 - night) * (this.dof ? 0.55 : 1);
         ctx.drawImage(S.cold, sx - s, sy - s, s * 2, s * 2);
       }
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       // moon
       const ms = Math.min(W, H) * 0.42;
-      ctx.drawImage(S.moon, W * (G.portrait ? 0.74 : 0.8) - ms / 2, H * 0.15 - ms / 2 + night * H * 0.25, ms, ms);
+      ctx.drawImage(this.dof ? this.moonDof() : S.moon, W * (G.portrait ? 0.74 : 0.8) - ms / 2, H * 0.15 - ms / 2 + night * H * 0.25, ms, ms);
       // aurora: a small picture re-rendered 30 times a second (15 on LOW), stretched over the sky; the drift with
       // the camera is a sub-texel offset, so it moves smoothly between updates
       const au = this.aur;
@@ -326,7 +346,7 @@
       const f = G.clamp((yMax - ay) / ah, 0, 1);
       if (f > 0) {
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.95 * (1 - night * 0.8);
+        ctx.globalAlpha = (this.dof ? 0.7 : 0.95) * (1 - night * 0.8);
         ctx.drawImage(au.c, drift - au.o, 0, AUR_W, AUR_H * f, 0, ay, W, ah * f);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
@@ -361,6 +381,41 @@
       au.x.putImageData(au.img, 0, 0);
     },
 
+    // the moon, soft
+    moonDof() {
+      const S = A();
+      if (this.moonD && this.moonD.src === S.moon) return this.moonD.c;
+      const n = Math.ceil(S.moon.width * 0.6), m = 8;
+      const [c, x] = G.makeCanvas(n + 2 * m, n + 2 * m);
+      softDraw(x, S.moon, m, m, n, n, 1.6, 'saturate(0.8)');
+      this.moonD = { src: S.moon, c };
+      return c;
+    },
+    // the far panorama, soft and hazy: one wide blur over all chunks (so the seams stay invisible), at half
+    // resolution, cut again into chunks
+    farDof() {
+      const S = A();
+      if (this.farD && this.farD.src === S.far) return this.farD;
+      const d = DOF.far, f = d.k * S.farK;
+      const w = Math.ceil(S.farW * f), h = Math.ceil(S.farH * f), M = Math.ceil(d.blur * 3) + 2;
+      const [tc, t] = G.makeCanvas(w + 2 * M, h + M);
+      // the panorama repeats: put its ends on both sides, and stretch the last row down
+      for (const ox of [-w, 0, w]) for (const ch of S.far) t.drawImage(ch.c, M + ox + ch.x0 * f, 0, ch.w * f, h);
+      t.drawImage(tc, 0, h - 1, tc.width, 1, 0, h, tc.width, M);
+      const [oc, o] = G.makeCanvas(w, h);
+      softDraw(o, tc, -M, 0, tc.width, tc.height, d.blur, d.fx);
+      o.globalCompositeOperation = 'source-atop'; o.fillStyle = d.haze; o.fillRect(0, 0, w, h);
+      const out = [], cw = 512;
+      for (let x0 = 0; x0 < w; x0 += cw) {
+        const ww = Math.min(cw, w - x0);
+        const [cc, cx] = G.makeCanvas(ww, h);
+        cx.drawImage(oc, -x0, 0);
+        out.push({ c: cc, x0: x0 / f, w: ww / f });
+      }
+      this.farD = { src: S.far, ch: out, k: h / S.farH };
+      return this.farD;
+    },
+
     // ---------- the two hill layers, painted into tiles ----------
     ldKey: '', ld: null,
     layerDefs() {
@@ -391,14 +446,18 @@
       const fh = G.clamp(skyBottom - farY, 0, S.farH);
       let off = (c.x * bp * 0.022 + S.farW * 0.18) % S.farW;
       if (off < 0) off += S.farW;
+      const far = this.dof ? this.farDof() : { ch: S.far, k: S.farK };
+      const gapH = fh >= S.farH ? skyBottom - (farY + S.farH) + (this.dof ? 12 : 0) : 0;
       if (fh > 0) {
         for (let k = -1; k <= 1; k++) {
           const dx = -off + k * S.farW;
           if (dx > W || dx + S.farW < 0) continue;
-          for (const ch of S.far) {
+          for (const ch of far.ch) {
             const x = dx + ch.x0;
             if (x > W || x + ch.w < 0) continue;
-            ctx.drawImage(ch.c, 0, 0, ch.c.width, fh * S.farK, x, farY, ch.w, fh);
+            ctx.drawImage(ch.c, 0, 0, ch.c.width, Math.min(ch.c.height, fh * far.k), x, farY, ch.w, fh);
+            // when the camera swings far up or down the panorama can end above the hills: carry its last row on
+            if (gapH > 0) ctx.drawImage(ch.c, 0, ch.c.height - 1, ch.c.width, 1, x, farY + fh - 0.5, ch.w, gapH + 0.5);
           }
         }
       }
@@ -422,10 +481,13 @@
       const tl = this.tl || (this.tl = {});
       let st = tl[L.id];
       if (!st) {
-        const k = G.rsx * G.q().bg, TWP = this.TWP;
-        st = tl[L.id] = { map: new Map(), pool: [], k, tw: TWP / k, cw: TWP + 8, ch: Math.ceil((L.bot - L.top) * k), nf };
+        const d = this.dof ? DOF[L.id] : null;
+        const k = G.rsx * G.q().bg * (d ? d.k : 1), TWP = this.TWP;
+        // with the blur: wider margins (so neighbouring tiles blur alike) and a spare strip below
+        const mg = d ? Math.ceil(d.blur * 3) + 4 : 4, mv = d ? Math.ceil(d.blur * 3) + 2 : 0;
+        st = tl[L.id] = { map: new Map(), pool: [], k, tw: TWP / k, mg, mv, d, cw: TWP + 2 * mg, ch: Math.ceil((L.bot - L.top) * k), nf };
       }
-      if (st.nf !== nf) { for (const t of st.map.values()) st.pool.push(t); st.map.clear(); st.nf = nf; }
+      if (st.nf !== nf) { for (const t of st.map.values()) st.pool.push(t); st.map.clear(); st.nf = nf; st.fill = null; }
       return st;
     },
     tile(st, L, i) {
@@ -434,6 +496,8 @@
       t = st.pool.pop() || document.createElement('canvas');
       if (t.width !== st.cw || t.height !== st.ch) { t.width = st.cw; t.height = st.ch; }
       this.paintTile(t.getContext('2d'), st, L, i);
+      // soft tiles are paler and hazier than the plain colour below them: take that colour from the tile itself
+      if (st.d && !st.fill) { const q = t.getContext('2d').getImageData(st.mg + (this.TWP >> 1), st.ch - 1, 1, 1).data; st.fill = 'rgb(' + q[0] + ',' + q[1] + ',' + q[2] + ')'; }
       st.map.set(i, t);
       st.built++;
       return t;
@@ -449,27 +513,43 @@
       for (let i = i0; i <= i1; i++) {
         const x = Math.round((i * TW - off) * rx);
         const x2 = Math.round(((i + 1) * TW - off) * rx);
-        ctx.drawImage(this.tile(st, L, i), 4, 0, this.TWP, st.ch, x, y, f === 1 ? this.TWP : x2 - x, f === 1 ? st.ch : dh);
+        ctx.drawImage(this.tile(st, L, i), st.mg, 0, this.TWP, st.ch, x, y, f === 1 ? this.TWP : x2 - x, f === 1 ? st.ch : dh);
       }
       G.baseT(ctx);
       // paint the next one ahead of time, and let go of the ones that have scrolled past
       if (!st.built) this.tile(st, L, i1 + 1);
       for (const [i, t] of st.map) if (i < i0 - 1 || i > i1 + 2) { st.map.delete(i); if (st.pool.length < 3) st.pool.push(t); }
       const yb = (y + st.ch * f) / ry;
-      if (yb < H) { ctx.fillStyle = nf ? L.bot1 : L.bot0; ctx.fillRect(0, yb - 0.5, W, H - yb + 1); }
+      if (yb < H) { ctx.fillStyle = st.fill || (nf ? L.bot1 : L.bot0); ctx.fillRect(0, yb - 0.5, W, H - yb + 1); }
     },
-    paintTile(x, st, L, i) {
+    paintTile(x0, st, L, i) {
+      if (!st.d) { this.paintTileArt(x0, st, L, i, 0); return; }
+      // soft: painted into a scratch canvas with a spare strip below, then blurred, paled and hazed into the tile
+      const d = st.d, H2 = st.ch + st.mv;
+      const tc = this.dofTmp || (this.dofTmp = document.createElement('canvas'));
+      if (tc.width !== st.cw || tc.height !== H2) { tc.width = st.cw; tc.height = H2; }
+      const t = tc.getContext('2d');
+      this.paintTileArt(t, st, L, i, st.mv);
+      x0.setTransform(1, 0, 0, 1, 0, 0);
+      x0.clearRect(0, 0, st.cw, st.ch);
+      softDraw(x0, tc, 0, 0, st.cw, H2, d.blur, d.fx);
+      x0.globalCompositeOperation = 'source-atop';
+      x0.fillStyle = st.nf ? d.haze1 : d.haze0;
+      x0.fillRect(0, 0, st.cw, st.ch);
+      x0.globalCompositeOperation = 'source-over';
+    },
+    paintTileArt(x, st, L, i, extra) {
       const TW = st.tw, k = st.k, sc = L.sc, S = A();
-      const lx0 = i * TW - 4 / k, lx1 = (i + 1) * TW + 4 / k;
+      const lx0 = i * TW - st.mg / k, lx1 = (i + 1) * TW + st.mg / k;
       x.setTransform(1, 0, 0, 1, 0, 0);
-      x.clearRect(0, 0, st.cw, st.ch);
+      x.clearRect(0, 0, st.cw, st.ch + extra);
       x.setTransform(k, 0, 0, k, -lx0 * k, -L.top * k);
       // the hill
       x.beginPath();
-      x.moveTo(lx0 - 4, L.bot + 4);
+      x.moveTo(lx0 - 4, L.bot + 4 + extra / k);
       const a = Math.floor(lx0 / 8) * 8 - 8;
       for (let lx = a; lx <= lx1 + 8; lx += 8) x.lineTo(lx, L.crest(lx));
-      x.lineTo(lx1 + 12, L.bot + 4);
+      x.lineTo(lx1 + 12, L.bot + 4 + extra / k);
       x.closePath();
       const g = x.createLinearGradient(0, L.g0, 0, L.g1);
       g.addColorStop(0, L.top0); g.addColorStop(1, st.nf ? L.bot1 : L.bot0);
@@ -1015,8 +1095,9 @@
       return e;
     },
     // draw a metre sprite with a transform: screen point (sx, sy), rotation a, then a local offset (ox, oy)/rotation b
+    rsc: 1,          // extra scale for the next rider parts (NISSERENNET draws the nisser in different sizes)
     blitRot(ctx, e, sx, sy, a, ox, oy, b) {
-      const ppm = this.cam.ppm, rx = G.rsx, ry = G.rsy;
+      const ppm = this.cam.ppm * this.rsc, rx = G.rsx, ry = G.rsy;
       const ca = Math.cos(a), sa = Math.sin(a);
       // M = base * T(sx,sy) * R(a) * S(ppm) * T(ox,oy) * R(b)
       const px = sx + ppm * (ox * ca - oy * sa), py = sy + ppm * (ox * sa + oy * ca);

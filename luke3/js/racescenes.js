@@ -46,7 +46,7 @@
   function sledIcon(id, w) {
     const S = G.SLEDS[id];
     return pic('sled:' + id + ':' + Math.round(w), w, w * 0.5, (x) => {
-      const m = (w * 0.9) / (2.0 * 1.25);
+      const m = (w * 0.9) / (1.55 * G.SLEDS.ratt.scale);
       x.translate(w / 2, w * 0.42);
       x.scale(m * S.scale, m * S.scale);
       Rn().drawSled(x, id);
@@ -87,7 +87,7 @@
   // a nisse on its sled (menus, podium): body and sled are painted once per size into a picture, only the short
   // scarf is drawn live (as quads, no strokes)
   const racerPics = new Map();
-  const RB = { l: 1.8, r: 1.8, t: 2.5, b: 0.6 };      // metres around the anchor that the picture covers
+  const RB = { l: 2.0, r: 2.0, t: 2.8, b: 0.6 };      // metres around the anchor that the picture covers
   function racerPic(seat, sledId, ppm, arms, crouch) {
     const k = G.rs, P = Math.max(4, Math.round(ppm * 2) / 2);
     const key = [seat, sledId, P, arms, crouch, k].join('|');
@@ -99,6 +99,7 @@
     const x = c.getContext('2d');
     x.setTransform(k * P, 0, 0, k * P, RB.l * P * k, RB.t * P * k);
     x.save(); x.scale(S.scale, S.scale); R.drawSled(x, sledId); x.restore();
+    x.scale(S.body, S.body);
     x.translate(0, S.oy);
     R.drawNisse(x, { crouch, arms, eq: { hat: st.hat, scarf: st.scarf, sled: sledId }, pom: 0.15, t: 0 });
     e = { c, P };
@@ -112,8 +113,8 @@
     const crouch = o.crouch || 0.1, arms = o.arms || 'hold';
     // a short scarf waving behind
     const cols = R.scarfCols(st.scarf);
-    const lean = 0.18 + crouch * 0.32;
-    const nx = x + (-0.2 + Math.sin(lean) * 0.47 - 0.04) * ppm, ny = y + (-0.34 - Math.cos(lean) * 0.47 + 0.06 + S.oy) * ppm;
+    const lean = 0.18 + crouch * 0.32, kb = S.body;
+    const nx = x + (-0.2 + Math.sin(lean) * 0.47 - 0.04) * ppm * kb, ny = y + (-0.34 - Math.cos(lean) * 0.47 + 0.06 + S.oy) * ppm * kb;
     for (let i = 0; i < 5; i++) {
       const a0 = Math.PI + 0.25 + Math.sin(t * 6 - i * 0.7 + seat) * 0.15;
       const x0 = nx + Math.cos(a0) * i * 0.11 * ppm, y0 = ny + Math.sin(a0) * i * 0.11 * ppm;
@@ -266,8 +267,7 @@
       R.t += dt;
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, v = 0, n = 0;
       for (const rd of race.riders) {
-        const cr = rd.mode === 'crash' && rd.crash;
-        const bx = cr ? rd.crash.body.x : rd.x, by = cr ? rd.crash.body.y + 0.6 : rd.y;
+        const bx = rd.x, by = rd.y;
         if (rd.fin && bx > race.XF + 25) continue;
         x0 = Math.min(x0, bx); x1 = Math.max(x1, bx);
         y0 = Math.min(y0, by - rd.S.hgt - 0.8); y1 = Math.max(y1, by + 0.5);
@@ -299,13 +299,10 @@
       for (const rd of race.riders) {
         if (!rd.pom) rd.pom = { a: 0, v: 0 };
         if (rd.mode === 'ground' && rd.s > 9 && Math.random() < (rd.s - 8) * dt * 1.6) R.spray(rd.x - rd.S.len * 0.35, rd.y - 0.05, 1, -rd.vx * 0.12, -1.2 - Math.random() * 1.6, 1.2, 0.09, 0.6, 'snow');
-        let ax, ay;
-        if (rd.mode === 'crash' && rd.crash) { const b = rd.crash.body; ax = b.x + -0.05 * Math.cos(b.a) + 0.25 * Math.sin(b.a); ay = b.y + -0.05 * Math.sin(b.a) - 0.25 * Math.cos(b.a); }
-        else {
-          const lean = 0.18 + rd.crouch * 0.32, nx = -0.2 + Math.sin(lean) * 0.47 - 0.04, ny = -0.34 - Math.cos(lean) * 0.47 + 0.06 + rd.S.oy;
-          const ca = Math.cos(rd.ang), sa = Math.sin(rd.ang);
-          ax = rd.x + nx * ca - ny * sa; ay = rd.y + nx * sa + ny * ca;
-        }
+        const k = rd.S.body, lean = 0.18 + rd.crouch * 0.32;
+        const nx = (-0.2 + Math.sin(lean) * 0.47 - 0.04) * k, ny = (-0.34 - Math.cos(lean) * 0.47 + 0.06 + rd.S.oy) * k;
+        const ca = Math.cos(rd.ang), sa = Math.sin(rd.ang);
+        const ax = rd.x + nx * ca - ny * sa, ay = rd.y + nx * sa + ny * ca;
         R.scarfStep(rd, ax, ay, Math.hypot(rd.vx, rd.vy), 0, dt);
         const p = rd.pom;
         p.v += (-p.a * 60 - p.v * 6 + (rd.pomKick || 0) * 10) * dt;
@@ -325,8 +322,7 @@
       const rs = race.riders.slice().sort((a, b) => (a.mode === 'air') - (b.mode === 'air') || a.x - b.x);
       for (const rd of rs) this.rider(ctx, race, rd);
       for (const rd of race.riders) {
-        if (rd.mode === 'crash') continue;
-        const [sx, sy] = Rn().toS(rd.x, rd.y - rd.S.hgt - 0.55 + rd.S.oy * 0.5);
+        const [sx, sy] = Rn().toS(rd.x, rd.y - rd.S.hgt - 0.5);
         const tp = tagPic(rd.seat, rd.human), w = 18, h = 20.7;
         ctx.drawImage(tp, sx - w / 2, sy - h, w, h);
       }
@@ -334,23 +330,15 @@
     rider(ctx, race, rd) {
       const R = Rn(), st = G.SEATS[rd.seat], S = rd.S, T = race.t;
       const eq = { hat: st.hat, scarf: st.scarf, sled: S.id };
-      if (rd.mode === 'crash' && rd.crash) {
-        const c = rd.crash;
-        R.drawShadow(ctx, T, c.sled.x, c.sled.y);
-        R.drawScarfChain(ctx, rd.scarf, st.scarf);
-        const [sx, sy] = R.toS(c.sled.x, c.sled.y);
-        R.blitRot(ctx, R.sledPart(S.id, S.scale), sx, sy, c.sled.a, 0, 0, 0);
-        const [bx, by] = R.toS(c.body.x, c.body.y);
-        R.drawRiderSprites(ctx, bx, by, c.body.a, 0.6, 'out', eq, true, 0.15, 0.32, rd.pom ? rd.pom.a : 0);
-        G.baseT(ctx);
-        return;
-      }
       if (rd.stun > 0 && (Math.floor(rd.stun * 14) & 1)) ctx.globalAlpha = 0.4;
       R.drawShadow(ctx, T, rd.x, rd.y);
       R.drawScarfChain(ctx, rd.scarf, st.scarf);
       const [sx, sy] = R.toS(rd.x, rd.y);
       R.blitRot(ctx, R.sledPart(S.id, S.scale), sx, sy, rd.ang, 0, 0, 0);
-      R.drawRiderSprites(ctx, sx, sy, rd.ang, rd.crouch, rd.mode === 'air' ? 'out' : 'hold', eq, false, 0, S.oy, rd.pom ? rd.pom.a : 0);
+      // the nisse in its own size (bigger on the big sled); kicking along: arms out and a pumping crouch
+      R.rsc = S.body;
+      R.drawRiderSprites(ctx, sx, sy, rd.ang, rd.crouch, rd.mode === 'air' || rd.kick ? 'out' : 'hold', eq, false, 0, S.oy, rd.pom ? rd.pom.a : 0);
+      R.rsc = 1;
       G.baseT(ctx);
       ctx.globalAlpha = 1;
     },
@@ -435,8 +423,9 @@
       if (p.newCup || !this.cup) this.newCup();
       this.startRace();
       G.wakeLock.acquire();
+      Rn().setDof(true);
     },
-    exit() { G.audio.quiet(); G.wakeLock.release(); },
+    exit() { G.audio.quiet(); G.wakeLock.release(); Rn().setDof(false); },
     newCup() {
       const cup = this.cfg.mode === 'cup';
       this.cup = { cup, n: cup ? 4 : 1, k: 0, totals: [0, 0, 0, 0], wins: [0, 0, 0, 0], placeSum: [0, 0, 0, 0], done: false };
@@ -633,12 +622,8 @@
         case 'land': if (e.impact > 4) A.sfx('land', u, G.clamp(e.impact / 14, 0.15, 0.7)); R.spray(rd.x, rd.y, 6, rd.vx * 0.15, -3, 4, 0.12, 0.7, 'snow'); rd.pomKick = 6; break;
         case 'bump': A.sfx('touch', u, G.clamp(e.close / 5, 0.2, 0.9)); R.spray(rd.x + rd.S.len * 0.5, rd.y - 0.3, 6, 0, -2, 3, 0.1, 0.5, 'snow'); rd.pomKick = 4; break;
         case 'stomp': A.sfx('bounce', u); this.pop('DUNK!', st.light, rd.seat, 0.7, 0.9); break;
-        case 'bounce': A.sfx('bounce', u); R.spray(rd.x, rd.y + 0.2, 10, 0, -5, 5, 0.14, 0.8, 'snow'); break;
-        case 'crash':
-          A.sfx('crash', u); R.spray(rd.x, rd.y, 26, rd.vx * 0.2, -4, 6, 0.15, 1.0, 'snow');
-          if (rd.human) { R.kick(0.9); G.vibrate([40, 30, 60]); }
-          this.pop('AU!', st.light, rd.seat, 0.8, 1);
-          break;
+        case 'kick': R.spray(rd.x - rd.S.len * 0.3, rd.y - 0.05, 3, -1.5, -1.2, 1.4, 0.09, 0.5, 'snow'); rd.pomKick = 2; break;
+        case 'flyover': A.sfx('hop', u, 0.5); this.pop('FORBI!', st.light, rd.seat, 0.75, 0.9); break;
         case 'respawn':
           A.sfx('hop', u); R.spray(rd.x, rd.y - 0.4, 22, 0, -1.5, 4, 0.22, 0.9, 'snow'); R.spray(rd.x, rd.y - 0.4, 6, 0, -0.5, 1.5, 0.6, 1.2, 'smoke');
           break;
@@ -692,8 +677,7 @@
       const race = this.race;
       for (const p of this.pops) {
         const k = p.t / p.life, rd = race.riders[p.seat];
-        const cr = rd.mode === 'crash' && rd.crash;
-        const [sx, sy0] = Rn().toS(cr ? rd.crash.body.x : rd.x, (cr ? rd.crash.body.y + 0.6 : rd.y) - rd.S.hgt - 1.1);
+        const [sx, sy0] = Rn().toS(rd.x, rd.y - rd.S.hgt - 1.1);
         const a = k < 0.1 ? k / 0.1 : 1 - G.smooth((k - 0.6) / 0.4);
         const sc = 1 + (k < 0.12 ? (0.12 - k) * 3 : 0);
         UI().text(ctx, p.text, G.clamp(sx, 60 * u, G.W - 60 * u), sy0 - k * 40 * u, { size: 26 * u * p.size * sc, weight: 900, align: 'center', color: p.col, alpha: a, sd: 2 });

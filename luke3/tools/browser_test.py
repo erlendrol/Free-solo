@@ -186,8 +186,8 @@ async def run(b, name):
     FF = """(sec)=>{ const S=G.scene; if (S.state==='count') { S.state='run'; S.race.start(); }
       let n = 0; while (S.race.runT < sec && !S.race.over && n++ < 60*400) { for (const b of S.bots) b.update(); S.race.update(1/60); for (const e of S.race.events) S.onEvent(e); S.race.events.length=0; G.raceView.update(1/60, S.race); }
       if (S.race.over && S.state==='run') { S.state='done'; S.overT=0; } return S.race.over; }"""
-    async def race_state(): return await page.evaluate("({scene:G.sceneName, state:G.scene.state, k:G.scene.cup&&G.scene.cup.k, jumps:G.scene.race?G.scene.race.riders.map(r=>r.jumps):null, modes:G.scene.race?G.scene.race.riders.map(r=>r.mode):null})")
-    async def ground_all(): await page.evaluate("(()=>{const R=G.scene.race; for (const r of R.riders){ r.mode='ground'; r.stun=0; r.crash=null; R.place(r, r.x); }})()")
+    async def race_state(): return await page.evaluate("({scene:G.sceneName, state:G.scene.state, k:G.scene.cup&&G.scene.cup.k, jumps:G.scene.race?G.scene.race.riders.map(r=>r.jumps+(r.edgeBuf>0?1:0)):null, modes:G.scene.race?G.scene.race.riders.map(r=>r.mode):null})")
+    async def ground_all(): await page.evaluate("(()=>{const R=G.scene.race; for (const r of R.riders){ r.mode='ground'; r.stun=0; r.edgeBuf=0; R.place(r, r.x); }})()")
     await page.goto(URL); await page.wait_for_timeout(800)
     ok = await tap_button(lambda bb: bb['l'].startswith('NISSERENNET'))
     await page.wait_for_timeout(400)

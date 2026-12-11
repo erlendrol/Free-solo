@@ -725,20 +725,33 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   knapper nederst). RØD (nede til venstre, tast A), BLÅ (nede til høyre, ↑), GRØNN (oppe til venstre, Space), GULL
   (oppe til høyre, Enter). Trykk PLAYER/CPU for å bytte, ‹ › eller trykk på nissen for å bytte kjelke. To søyler
   **BLOKK / HOPP** viser byttehandelen. **ENKELT RENN / MESTERSKAP · 4 RENN**, **CPU: LETT / MIDDELS / VANSKELIG**.
-- **Kjelkene** (`G.SLEDS` i `race.js`; samme luftmotstand for alle):
+- **Kjelkene** (`G.SLEDS` i `race.js`, fra økt 16 mye tydeligere forskjeller; BLOKK = masse × lengde, HOPP = hopphøyde,
+  begge regnet ut av tallene; nissen tegnes også i ulik størrelse; luftmotstanden er bare finjustert for balanse):
 
-  | Kjelke | Masse | Lengde | Hoppfart | Snøhaug | BLOKK | HOPP |
-  |---|---|---|---|---|---|---|
-  | RATTKJELKE (størst) | 1,55 | 2,0 m | 5,7 m/s | 0,82 | 1,0 | 0,25 |
-  | TREKJELKE | 1,25 | 1,65 m | 6,35 | 0,92 | 0,72 | 0,5 |
-  | AKEBRETT | 0,95 | 1,4 m | 7,0 | 1,02 | 0,48 | 0,75 |
-  | RUMPEBRETT (minst) | 0,76 | 0,95 m | 7,8 | 1,14 | 0,22 | 1,0 |
-- **Renn:** 1000 m felles løype (egen generator `buildRaceCourse`: bølger, små hopp, stup, isblokker, snøhauger,
-  hustak), ~68 s. Ingen kan gi gass: farten kommer fra bakken. **Innhentingsregel:** lederen bremses 0,35 m/s²
-  (+0,07 per meter foran nr. 2, maks 12 m), de bak får inntil 1,7 m/s² (fullt fra 16 m bak). Trykk = hopp (ingen
-  salto her, 0,13 s hoppbuffer). **Én fil:** man kan ikke kjøre gjennom en kjelke foran — man dunker borti og mister
-  fart (tyngst dytter lettest, uelastisk), med mindre man hopper over; lander man oppå en annen, spretter man videre.
-  Isblokk = kort velt (~1 s), aldri ute av løpet. Snøhauger spretter (små kjelker høyest).
+  | Kjelke | Masse | Lengde (blokk) | Høyde | Hoppfart (topp) | Bilde / nisse | BLOKK | HOPP |
+  |---|---|---|---|---|---|---|---|
+  | RATTKJELKE (størst) | 2,3 | 2,5 m | 1,6 m | 5,0 m/s (0,8 m) | ×1,7 / ×1,15 | 1,0 | 0,32 |
+  | TREKJELKE | 1,45 | 1,75 m | 1,28 m | 6,6 (1,4 m) | ×1,15 / ×1 | 0,44 | 0,56 |
+  | AKEBRETT | 0,95 | 1,35 m | 1,05 m | 7,6 (1,8 m) | ×0,95 / ×0,92 | 0,22 | 0,75 |
+  | RUMPEBRETT (minst) | 0,55 | 0,72 m | 0,82 m | 8,8 (2,4 m) | ×0,6 / ×0,82 | 0,07 | 1,0 |
+  Luftmotstand 0,97 / 0,98 / 1,0 / 1,02 (balanse).
+- **Renn** (fra økt 16): 1100 m felles løype **uten hindringer** (ingen isblokker, steiner, snøhauger, gjerder eller
+  gaver): bølger, små hopp, stup, hustak og **motbakker** (minst én per ~250 m, ~6 per renn: tilløp, søkk, 5–10 m
+  opp med 0,34–0,46 helning, en brattere leppe øverst og et bratt landingsheng bak toppen). ~70 s. Ingen kan gi gass:
+  farten kommer fra bakken. **Innhentingsregel** (`CU`): lederen bremses 0,4 m/s² (+0,06 per meter foran nr. 2, maks
+  12 m), de bak får 3,0 m/s² × (0,2 + avstand/12 m, maks 1); **i en motbakke** brøyter lederen (×4,5) og de bak kjører
+  i sporet (×2,2), så de som kommer bakfra har mer fart inn i og opp bakken. **Ingen stopper eller ruller bakover:**
+  i motbakken sparker en treg nisse seg opp i gangfart (2,6 m/s, armene ut, pumpende bevegelse, snøspruter), på flatt
+  dytter den fra under 7,5 m/s. En rask nisse letter fra toppen og kan fly over en leder som kryper over kanten.
+- **Hopp** (trykk; ingen salto): fra bakken rett ut fra underlaget (verken tap eller gevinst langs bakken); i en motbakke
+  rett opp, og landingen holdes til det man ville hatt til fots (hopping gjør aldri en bakke billigere); like etter en
+  kant/topp (0,12 s) et **sprang**: 3,5 m/s fram + 45 % av hoppet opp. Et trykk inntil 0,2 s før en kant venter på kanten.
+  Lander en kjelke dypt inni en annen (skrått ned, eller bakken i en motbakke steg under den), spretter den av på toppen
+  i stedet for å dytte køen gjennom hverandre; til slutt stilles de i kø forfra hvis noe fortsatt overlapper.
+  Hvert hopp koster 0,3 m/s. Landing i nedoverbakke gjør 60 % av fallet (ikke hoppets eget) om til fart. **Én fil:**
+  man kan ikke kjøre gjennom en kjelke foran — man dunker borti og mister fart; tyngst dytter lettest (den foran får
+  halvparten av støtet som fart); høyder måles fra bakken under hver kjelke. Lander man oppå en annen, spretter man
+  videre («DUNK!»); flyr man over noen, står det «FORBI!».
 - **Poeng:** 4 julestjerneporter (1 poeng til den første gjennom), mål 3 poeng til vinneren; rennet avsluttes 6 s etter
   første i mål. Pop-ups over nissen, nyhetslinje («PORT 2 · GULL»), poeng i hjørnene, stjernene på framdriftslinja får
   eierens farge. Mesterskap: 4 renn, poeng summeres (Σ), lederen starter bakerst i neste renn, pall med fyrverkeri.
@@ -749,9 +762,18 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   mindre og dempet), fire samtidige fingre virker hver for seg. Tastatur A / ↑ / Space / Enter (W også når bare én
   spiller). Gamepad: A på pad nr. *i* = spiller nr. *i*. Med bare én menneskelig spiller hopper et trykk hvor som helst.
   P/Esc/Android-tilbake = pause (FORTSETT / START PÅ NYTT / musikk / MENY).
-- **CPU-nisser** (`RaceBot`): planlegger et hoppvindu for hver isblokk ved å simulere hopp, treffer midt i vinduet med
-  reaksjonstid + tilfeldig feil per nivå (LETT 0,30 s / sd 0,085 / bom 14 %, MIDDELS 0,18 / 0,05 / 5 %, VANSKELIG
-  0,10 / 0,025 / 1,2 %), og hopper over en nisse foran når kjelken når høyt nok.
+- **CPU-nisser** (`RaceBot`, fra økt 16): ser toppen av hver motbakke komme, regner ut når kjelken er der (bakke,
+  friksjon, luft og innhentingsregelen) og trykker litt før (bufferen tar resten), med tidsfeil og «lar være» per nivå
+  (LETT sd 0,09 s / 45 %, MIDDELS 0,055 / 20 %, VANSKELIG 0,03 / 6 %). Sprang tas når noen er inntil 9 m foran (for å
+  fly over dem) eller alltid med de store kjelkene (sprangets løft < 3,2 m/s, mest skyv fram); aldri inn i ryggen på
+  noen den ikke kommer over (unntak: mye raskere over en topp). Hopper over en nisse foran (ikke i motbakker og ikke i
+  gangfart) med vilje 0,6 / 0,8 / 0,95. Sprang ved alle kanter, og ved hver topp uansett, ble prøvd: i en flokk kostet
+  de mer enn de ga (en CPU tapte da mot nisser som aldri trykket).
+- **Dybdeskarphet** (fra økt 16, bare i rennet, `R.setDof`): himmel/stjerner, måne, nordlys (svakere), panoramaet og
+  de to åslagene er myke, litt blekere og disigere; løypa, trærne langs den og nissene er skarpe. Uskarpheten lages når
+  hurtigbildene bygges (canvas-filter `blur()` + `saturate` + dis med `source-atop`, uten filter i eldre Safari: bare
+  lavere oppløsning), aldri per ramme: åsflisene males i 42 % / 50 % oppløsning med bredere marger (ingen sømmer),
+  panoramaet gjøres om i én bred omgang i halv oppløsning. Fargen under flisene hentes fra flisa selv.
 - **Tegning:** samme ytelsesregler som turen (hurtigbilder, ingen streker/stier per ramme). Rytterne gjenbruker
   rytterdel-cachen, porter/mål/hjørneknapper/merker er hurtigbilder, nissene i menyene/pallen males én gang per
   størrelse. **Avrundede rektangler og paneler** (`UI.fillRR`, `UI.panel`) tegnes fra små maler i ni biter på hele
@@ -846,7 +868,9 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
 - `racescenes.js` (fra økt 15) — scenene `raceSetup` og `race` (nedtelling, HUD, pause, resultat, sammenlagt, pall
   med fyrverkeri) og `G.raceView` (flokk-kamera, porter, rytterne via `render.js` sine hurtigbilder). `render.js` fikk
   `stepParts/stepSnow`, `scarfStep/drawScarfChain` per rytter, `opts.drawRiders`, nye lue-/skjerffarger og
-  RUMPEBRETT; `art.js` en isblokk; `input.js` sender gamepad-nummer; `ui.js` `fillRR` og panel i ni biter.
+  RUMPEBRETT; `art.js` en isblokk (ubrukt fra økt 16); `input.js` sender gamepad-nummer; `ui.js` `fillRR` og panel i
+  ni biter. Fra økt 16: `render.js` `rsc` (nissen i egen størrelse), `setDof` + `softDraw/moonDof/farDof` og myke
+  åsfliser (se «Dybdeskarphet»).
 
 ## Verktøy (`luke3/tools/`)
 - `node luke3/tools/terrain_test.js [seeds] [meter]` — generator-invarianter: ingen NaN, helninger −0,62…1,12,
@@ -864,11 +888,14 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
 - `python3 luke3/tools/perf.py [struping] [adaptiv 1|0|cpu] [visninger]` — frametid med CPU-struping via CDP
   (rAF-intervaller måles utenfor spillet, likt for alle versjoner). Miljø: `L3_Q=auto|high|medium|low`,
   `L3_ROOT=/sti` (en annen kopi, for før/etter), `L3_GPU=1` (SwiftShader med akselerert lerret = GPU-kodeveien).
-- `node luke3/tools/race_test.js [renn per nivå=600] [nivåer=0,1,2]` (fra økt 15) — NISSERENNET: løypesjekker (200
-  seeds: deterministisk, ingen kløfter, alle isblokker kan hoppes over av alle kjelker på 7,5/12/18 m/s), enhetssjekker
-  (tung dytter lett, liten spretter av stor, RUMPEBRETT over RATTKJELKE uten dunk, innhenting, renn uten input
-  fullføres), deretter mange CPU-renn per nivå: ingen NaN, alle i mål, aldri to kjelker i hverandre, ingen kjører
-  gjennom en annen på bakken, 60–90 s, flokken samlet, hver kjelke vinner 17–33 %.
+- `node luke3/tools/race_test.js [renn per nivå=600] [nivåer=0,1,2]` (fra økt 15, ny i økt 16) — NISSERENNET:
+  løypesjekker (200 seeds: ingen hindringer, deterministisk, ingen kløfter, minst 3 motbakker med topp per renn),
+  enhetssjekker (tung dytter lett, liten spretter av stor, RUMPEBRETT over RATTKJELKE uten dunk, størrelsesrekkefølge,
+  innhenting sterkere i motbakke, en treg nisse sparker seg opp en motbakke uten å stoppe, hopping opp er ikke raskere,
+  renn uten input fullføres), deretter mange CPU-renn per nivå: ingen NaN, alle i mål, aldri to kjelker i hverandre,
+  ingen kjører gjennom en annen på bakken, ingen stopper/ruller bakover, 60–90 s, flokken samlet, lederen passeres i
+  lufta ved en topp i 6–30 % av motbakkene, de bak har mer fart inn i bakken, hver kjelke vinner 17–33 %; skriver også
+  lederbytter i motbakker og hvor ofte noen kryper.
 - `python3 luke3/tools/phases.py [cpu|gpu] [kvalitet] [WxH@dpr …]` — kostnad per tegnefase (tvinger lerretet ferdig
   etter hver fase), kall per fase, MB bilder per ramme; `gpu` = SwiftShader/Ganesh, sammenlign mot «1 screen».
   `L3_SCENE=race` = fire CPU-nisser i NISSERENNET.
@@ -965,3 +992,35 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     port i rennet, resultat, sammenlagt, pall).
   - Kjent/videre: på mobil stående er nissene små (flokken må få plass i bredden); ikke prøvd med ekte fire fingre på
     Tab S6 eller ekte gamepads. Mulig: flere baner/soner, «tre i mål»-feiring, egen musikk for rennet.
+- 2026-12-11 (økt 16, nisserennet 2): Erlend: «very fun!» + ønsker: bort med hindringene, mye større forskjell på
+  kjelkene, uskarp bakgrunn, motbakker der lederen kryper og en rask nisse bakfra kan fly over toppen. Versjon 1.3.0,
+  `?v=4`, SW-cache `luke3-v4`. Bare rennet er endret; turen er som før.
+  - **Hindringer bort:** ingen isblokker/steiner/snøhauger/gjerder/gaver i rennet (og ingen velt). Nytt i løypa:
+    motbakker (~6 per renn, 5–10 m, brattere leppe øverst, bratt landing bak), lengde 1100 m. Se «NISSERENNET».
+  - **Kjelkene** mye mer ulike (tabellen over): RATTKJELKE 2,5 m / masse 2,3 / hopp 0,8 m høyt, RUMPEBRETT 0,72 m /
+    0,55 / 2,4 m; nissen tegnes også ×1,15…×0,82. BLOKK/HOPP regnes ut av tallene.
+  - **Fart/motbakke:** gulv 2,6 m/s i motbakker (nissen sparker seg opp), dytt på flatt under 7,5 m/s, innhenting ×4,5 /
+    ×2,2 i motbakker, hopp vinkelrett på bakken (opp i motbakker, landingen holdt til fotfart), sprang etter en kant,
+    0,2 s inntrykksbuffer før kanter, 0,3 m/s per hopp. Høyder i kollisjoner måles fra bakken under hver kjelke.
+  - **Underveis lært** (med kladdeskript utenfor repoet): den første modellen lot en nisse som *aldri
+    trykket* vinne 45–57 % mot CPU-ene — sprang ved hver kant kostet i en flokk (lang svevetid uten akselerasjon langs
+    bakken, inn i ryggen på andre, og innhentingsregelen straffer den som kommer foran), hopp i motbakker landet i køen,
+    og den som ble dyttet bakfra fikk gratis fart. Rettet med: sprang med fast skyv fram og lavere løft, halv dytt til
+    den foran, CPU-sprang bare når de lønner seg, ingen CPU-hopp i motbakker. Til slutt (300 renn hver): CPU (MIDDELS)
+    mot tre som aldri trykker vinner 27 % (snittplass 2,48); en som aldri trykker mot tre CPU-er 22 %; en som
+    hamrer (trykk hvert 0,25 s) 30 % — knappen gir litt, men er ingen fartsknapp.
+  - **race_test** (600 CPU-renn per nivå, ~10,2 mill. sjekkede steg per nivå) ALL OK: 0 NaN, 0 uferdige, 0 overlapp,
+    0 gjennomkjøringer, 0 stopp/bakover. Lengde p50 70,2 / 70,5 / 70,8 s (p10–p90 66,6–75,5); avstand første–sist
+    p50 15,1 m, p95 29,4 m; ~6,2 motbakker per renn; lederbytte i motbakken 24,4 / 20,6 / 21,4 %; **lederen passert i
+    lufta ved toppen 12,7 / 11,9 / 12,1 %**; noen kryper i 24–26 %; fart ved foten leder 22,6, de andre 23,0–23,3 m/s.
+    Vinn % RATT / TRE / AKE / RUMPE: LETT 18,8 / 25,0 / 27,7 / 28,5, MIDDELS 22,2 / 22,0 / 26,0 / 29,8, VANSKELIG
+    22,3 / 22,3 / 26,5 / 28,8. Bakkant (32 m) 1,0–1,5 ganger per nisse og renn (mer enn før: krypingen sprer flokken).
+    En treg nisse sparker seg opp en 9,9 m bakke på 11,0 s; med hopping 12,6 s.
+  - **Dybdeskarphet:** se egen punkt. Bilder per ramme i rennet 24 → 13 MB (nettbrett), 6 MB (mobil). GPU-veien
+    (SwiftShader, HIGH, hel ramme): nettbrett renn 222 ms (før: 249), tur 204 ms; mobil 412×915 renn 100 ms, tur 96 ms.
+    En myk flis koster ~1–1,3 ms å male (som før, og dekker dobbel bredde); panorama + måne 17 ms én gang ved start.
+  - **Tester:** race_test ALL OK, terrain/physics/progress ALL OK, kalender grønn, browser_test 235 sjekker i 5
+    oppsett uten konsollfeil. Bilder sett på: oppsett (1280×800, 412×915), topp med krypende nisse og en som flyr over,
+    pakken i luft over toppen, mobil liggende/stående.
+  - Videre: på mobil stående er nissene små og bakkanten nær (flere «snøsky»-innsettinger); sprang lønner seg bare
+    litt (bevisst: knappen skal ikke være en fartsknapp); kunne lagt inn en egen lyd for sparkingen.
