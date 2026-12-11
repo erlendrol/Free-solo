@@ -714,6 +714,50 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   lerretsstørrelse, oppløsning (×rs) og flisoppløsning, og siste AUTO-bytte («down LOW at 12.3 s, avg …»). Nevnt i
   rulleteksten under GRAPHICS.
 
+## NISSERENNET 1–4 (fra økt 15)
+> Erlends idé: et gammelt nettleserspill han husket (fire dyr sklir nedover, én tast hver, ingen kan gi gass, lederen
+> bremses så de bak tar igjen, poeng for porter og mål). Laget som en egen modus i KJELKENATT med fire nisser og
+> kjelker i ulike størrelser — eget navn, egen grafikk, egne regler/tekster.
+- **Tittel → NISSERENNET 1–4** (knapp med målflagg under TAP TO RIDE, ved siden av NEW RUN) → oppsett → **KJØR!**. Oppsettet huskes
+  (`l3_race`: hvem som er spiller/CPU, kjelker, modus, CPU-nivå); banen roterer mellom GRÅKALLEN, BYMARKA, BYÅSEN og
+  BAKKLANDET (`l3_raceTrack`).
+- **Oppsett:** fire kort, ett per skjermhjørne (liggende: kort i hjørnene og kontroller i midten; stående 2×2 +
+  knapper nederst). RØD (nede til venstre, tast A), BLÅ (nede til høyre, ↑), GRØNN (oppe til venstre, Space), GULL
+  (oppe til høyre, Enter). Trykk PLAYER/CPU for å bytte, ‹ › eller trykk på nissen for å bytte kjelke. To søyler
+  **BLOKK / HOPP** viser byttehandelen. **ENKELT RENN / MESTERSKAP · 4 RENN**, **CPU: LETT / MIDDELS / VANSKELIG**.
+- **Kjelkene** (`G.SLEDS` i `race.js`; samme luftmotstand for alle):
+
+  | Kjelke | Masse | Lengde | Hoppfart | Snøhaug | BLOKK | HOPP |
+  |---|---|---|---|---|---|---|
+  | RATTKJELKE (størst) | 1,55 | 2,0 m | 5,7 m/s | 0,82 | 1,0 | 0,25 |
+  | TREKJELKE | 1,25 | 1,65 m | 6,35 | 0,92 | 0,72 | 0,5 |
+  | AKEBRETT | 0,95 | 1,4 m | 7,0 | 1,02 | 0,48 | 0,75 |
+  | RUMPEBRETT (minst) | 0,76 | 0,95 m | 7,8 | 1,14 | 0,22 | 1,0 |
+- **Renn:** 1000 m felles løype (egen generator `buildRaceCourse`: bølger, små hopp, stup, isblokker, snøhauger,
+  hustak), ~68 s. Ingen kan gi gass: farten kommer fra bakken. **Innhentingsregel:** lederen bremses 0,35 m/s²
+  (+0,07 per meter foran nr. 2, maks 12 m), de bak får inntil 1,7 m/s² (fullt fra 16 m bak). Trykk = hopp (ingen
+  salto her, 0,13 s hoppbuffer). **Én fil:** man kan ikke kjøre gjennom en kjelke foran — man dunker borti og mister
+  fart (tyngst dytter lettest, uelastisk), med mindre man hopper over; lander man oppå en annen, spretter man videre.
+  Isblokk = kort velt (~1 s), aldri ute av løpet. Snøhauger spretter (små kjelker høyest).
+- **Poeng:** 4 julestjerneporter (1 poeng til den første gjennom), mål 3 poeng til vinneren; rennet avsluttes 6 s etter
+  første i mål. Pop-ups over nissen, nyhetslinje («PORT 2 · GULL»), poeng i hjørnene, stjernene på framdriftslinja får
+  eierens farge. Mesterskap: 4 renn, poeng summeres (Σ), lederen starter bakerst i neste renn, pall med fyrverkeri.
+  Ett trykk: neste renn / pallen / nytt renn (omkamp) / nytt mesterskap.
+- **Kamera:** følger flokken og zoomer ut innenfor grenser (≥ ~15 px per meter, ≤ ~26), 7 m foran lederen og 1,6 m
+  bak den siste. Faller noen av bakkanten, settes de inn igjen ved kanten i en snøsky og er litt tregere i 0,7 s.
+- **Kontroller:** touch = fire skjermkvadranter (fargede hjørneknapper med nissens farge og kjelke; CPU-hjørner er
+  mindre og dempet), fire samtidige fingre virker hver for seg. Tastatur A / ↑ / Space / Enter (W også når bare én
+  spiller). Gamepad: A på pad nr. *i* = spiller nr. *i*. Med bare én menneskelig spiller hopper et trykk hvor som helst.
+  P/Esc/Android-tilbake = pause (FORTSETT / START PÅ NYTT / musikk / MENY).
+- **CPU-nisser** (`RaceBot`): planlegger et hoppvindu for hver isblokk ved å simulere hopp, treffer midt i vinduet med
+  reaksjonstid + tilfeldig feil per nivå (LETT 0,30 s / sd 0,085 / bom 14 %, MIDDELS 0,18 / 0,05 / 5 %, VANSKELIG
+  0,10 / 0,025 / 1,2 %), og hopper over en nisse foran når kjelken når høyt nok.
+- **Tegning:** samme ytelsesregler som turen (hurtigbilder, ingen streker/stier per ramme). Rytterne gjenbruker
+  rytterdel-cachen, porter/mål/hjørneknapper/merker er hurtigbilder, nissene i menyene/pallen males én gang per
+  størrelse. **Avrundede rektangler og paneler** (`UI.fillRR`, `UI.panel`) tegnes fra små maler i ni biter på hele
+  piksler: én fylt avrundet sti i race-HUD-en kostet ~9 skjermer på GPU-veien (hele rammen gikk over til
+  multisampling), og ett bilde per panel ville vært opptil 10 MB per ramme (pallen 36 MB → 26 MB).
+
 ## Innhold
 - **Triks:** salto (250 p), dobbel (750), trippel (1500) …, grind på gjerder/lyslenker/møneflater (20 p/m), sprett
   (50), levering (400, 600 midt i en salto), steinhopp (30), lang svevetid. Kombo = triks uten å kjøre vanlig på bakken
@@ -755,6 +799,10 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   kløftkant (rett under kanten klatrer man opp), piper, plukk, snøskred, kombo, statistikk, hendelser, snapshot/
   `restoreAt` (fortsett) og `Bot` (passiv / triks / klønete / nybegynner / ape).
 - `progress.js` — oppdrag, nivåer, rangnavn, kosmetikk, totaler, topp 5, robust lasting.
+- `race.js` (fra økt 15) — NISSERENNET, ren logikk (kjører i node): `G.SLEDS`, `G.SEATS`, `G.RACE_TRACKS`,
+  CPU-nivåer, `buildRaceCourse(seed, x0, lengde)` (egen seksjonsmiks på `Terrain`, endelig løype), `Race` (240 Hz:
+  rytter-steg, is, bakkant, kollisjoner i fila i inntil 5 pass, porter, mål; hendelser `jump/land/bump/stomp/bounce/
+  crash/recover/respawn/gate/finish/over`), `RaceBot`.
 - `art.js` — prosedyrisk maling til sprites i enhetsoppløsning: glød, stjerne, gaver (5), grantrær (belyste for løypa,
   tonede silhuetter for lagene), steiner, tømmerstokk, hytter, trikken, månen, stjernehimmel, **panorama** (fjell over
   fjorden med «trekantbølge»-tinder, byen på neset med lys, Nidarosdomen flombelyst med kobberspir, tårnet med rødt lys,
@@ -795,6 +843,10 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   popup-ord, toasts, hint, pause, fortsett, resultat, nivå opp), `scenes.js` (tittel med en bot som kjører i bakgrunnen,
   oppdrag, garderobe, rekorder, innstillinger, how-to, rulletekst), `main.js` (oppstart, `?fresh=1`, tilbakeknapp,
   installering, SW).
+- `racescenes.js` (fra økt 15) — scenene `raceSetup` og `race` (nedtelling, HUD, pause, resultat, sammenlagt, pall
+  med fyrverkeri) og `G.raceView` (flokk-kamera, porter, rytterne via `render.js` sine hurtigbilder). `render.js` fikk
+  `stepParts/stepSnow`, `scarfStep/drawScarfChain` per rytter, `opts.drawRiders`, nye lue-/skjerffarger og
+  RUMPEBRETT; `art.js` en isblokk; `input.js` sender gamepad-nummer; `ui.js` `fillRR` og panel i ni biter.
 
 ## Verktøy (`luke3/tools/`)
 - `node luke3/tools/terrain_test.js [seeds] [meter]` — generator-invarianter: ingen NaN, helninger −0,62…1,12,
@@ -807,12 +859,19 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   nettbrett liggende/stående, mobil liggende/stående med CDP-touch): trykk-start, hopp/hold/slipp, Space, pause/
   musikk/fortsett, Android-tilbake, auto-pause, reload → CONTINUE → TAP, oppdrag-toast, velt → resultat → ett trykk,
   nivå opp → TRY IT ON → garderobe (låst/ulåst), alle menyer, lagring, KALENDER og tilbake fra tittel → `../`,
-  konsollfeil, frametid.
+  konsollfeil, frametid; fra økt 15 også NISSERENNET (oppsett, fire samtidige fingre, fire taster, pause, mesterskap
+  til pallen, omkamp, oppsett husket).
 - `python3 luke3/tools/perf.py [struping] [adaptiv 1|0|cpu] [visninger]` — frametid med CPU-struping via CDP
   (rAF-intervaller måles utenfor spillet, likt for alle versjoner). Miljø: `L3_Q=auto|high|medium|low`,
   `L3_ROOT=/sti` (en annen kopi, for før/etter), `L3_GPU=1` (SwiftShader med akselerert lerret = GPU-kodeveien).
+- `node luke3/tools/race_test.js [renn per nivå=600] [nivåer=0,1,2]` (fra økt 15) — NISSERENNET: løypesjekker (200
+  seeds: deterministisk, ingen kløfter, alle isblokker kan hoppes over av alle kjelker på 7,5/12/18 m/s), enhetssjekker
+  (tung dytter lett, liten spretter av stor, RUMPEBRETT over RATTKJELKE uten dunk, innhenting, renn uten input
+  fullføres), deretter mange CPU-renn per nivå: ingen NaN, alle i mål, aldri to kjelker i hverandre, ingen kjører
+  gjennom en annen på bakken, 60–90 s, flokken samlet, hver kjelke vinner 17–33 %.
 - `python3 luke3/tools/phases.py [cpu|gpu] [kvalitet] [WxH@dpr …]` — kostnad per tegnefase (tvinger lerretet ferdig
   etter hver fase), kall per fase, MB bilder per ramme; `gpu` = SwiftShader/Ganesh, sammenlign mot «1 screen».
+  `L3_SCENE=race` = fire CPU-nisser i NISSERENNET.
 - `python3 luke3/tools/looks.py [mappe] [high,medium,low] [WxH@dpr] [steder …]` — frosne, like bilder av hver
   løypedetalj per kvalitetstrinn (seedet Math.random), også mot en gammel kopi med `L3_ROOT`.
 - `python3 luke3/tools/shots.py`, `features.py` (hver løypedetalj), `thumb.py` (lukebilde), `icons.py` (ikoner malt
@@ -880,3 +939,29 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     i 5 oppsett uten konsollfeil. Verktøyene tar `L3_PORT`.
   - Ikke målt på ekte Tab S6. Be Erlend om `?fps=1` (eller fem trykk på versjonsnummeret) og tallene fra måleren på
     HIGH og AUTO. Kan ytterligere spares: himmel+nordlys i ett 30 Hz-bilde, HUD-tekst i hurtigbilde.
+- 2026-12-11 (økt 15, nisserennet): **NISSERENNET 1–4** (se egen seksjon). Versjon 1.2.0, `?v=3`, SW-cache `luke3-v3`.
+  - Nye filer `js/race.js`, `js/racescenes.js`, `tools/race_test.js`; endret `render.js`, `art.js`, `ui.js`,
+    `input.js`, `scenes.js`, `game.js` (oppdragsrader), `phases.py` (`L3_SCENE=race`), `browser_test.py`.
+  - **Balanse** (`race_test.js 600`, 4 CPU-nisser med likt nivå, rotert startrekkefølge; vinn % RATTKJELKE / TREKJELKE
+    / AKEBRETT / RUMPEBRETT): LETT 29,7 / 27,3 / 20,7 / 22,3, MIDDELS 30,3 / 23,8 / 23,3 / 22,5, VANSKELIG 26,7 /
+    26,0 / 24,7 / 22,7 (±1,9 pp statistisk usikkerhet). Første utkast ga 40/35/15/10 — de store vant på luftmotstand;
+    nå lik luftmotstand, tyngre RATTKJELKE (1,55) og lettere RUMPEBRETT (0,76), og CPU-ene på LETT/MIDDELS hopper
+    oftere over nisser foran.
+  - **Renn:** varighet p10/p50/p90 63,7 / 68,0 / 73,6 s; avstand første–sist p50 13,3 m, p95 25,1 m, maks 32,1 m;
+    alle 4 porter tas; 15–22 hopp, 2–6 dunk, 2–4 «oppå» og 0,3–1,0 velt per nisse og renn; bakkant-innsetting
+    0,08–0,25 per renn. 0 NaN, 0 uferdige, 0 kjelker i hverandre, 0 gjennomkjøringer på ~9,9 mill. sjekkede steg per
+    nivå (21 overlapp i første versjon: bakkant-flytting etter kollisjonene og kjedede luftkontakter → bakkant først,
+    inntil 5 kollisjonspass).
+  - **Ytelse** (`phases.py`, 1280×800@2, HIGH, hel ramme uten fase-målepunkter): GPU-veien (SwiftShader) tur 212 ms,
+    renn først **384 ms** — én avrundet, fylt bakgrunn bak framdriftslinja kostet ~170 ms (hele rammen
+    multisamplet). Etter maler i ni biter: renn **249 ms** (fire nisser + porter + HUD ≈ 2 skjermer mer enn turen).
+    Pallen med panelet som ett bilde 327 ms / 36 MB (over 32 MB-grensen) → i ni biter 292 ms / 26 MB; oppsett
+    302 ms / 30,5 MB → 279 ms / 28,6 MB. CPU-rastrering: renn 51,6 ms, tur
+    54,2 ms. Samme fiks gjelder paneler/piller i resten av spillet (toasts, oppdragsrader, garderobe, tittel).
+  - **Tester:** race_test ALL OK, terrain_test / physics_test / progress_test ALL OK, browser_test 235 sjekker i 5
+    oppsett uten konsollfeil (fire fingre → én hopp per hjørne, ett hjørne → bare sitt sete, A/↑/Space/Enter, pause,
+    Android-tilbake, mesterskap 4 renn → pall → nytt mesterskap, enkeltrenn → omkamp, én spiller: trykk hvor som
+    helst, oppsett husket), kalender-test grønn. Skjermbilder sett på 1280×800 og 412×915 (oppsett, nedtelling,
+    port i rennet, resultat, sammenlagt, pall).
+  - Kjent/videre: på mobil stående er nissene små (flokken må få plass i bredden); ikke prøvd med ekte fire fingre på
+    Tab S6 eller ekte gamepads. Mulig: flere baner/soner, «tre i mål»-feiring, egen musikk for rennet.

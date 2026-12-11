@@ -89,7 +89,7 @@
           if (!!now[i] !== !!prev[i]) {
             I.lastDevice = 'gamepad';
             if (I.onGesture && now[i]) I.onGesture();
-            if (G.scene && G.scene.onKey) G.scene.onKey(map[k], !!now[i]);
+            if (G.scene && G.scene.onKey) G.scene.onKey(map[k], !!now[i], { pad: gi });
           }
         }
         I.gpPrev[gi] = now;

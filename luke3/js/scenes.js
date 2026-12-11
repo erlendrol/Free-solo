@@ -84,9 +84,14 @@
         const x0 = (W - (bw * n + gap * (n - 1))) / 2, y0 = H - s.b - 14 * u - bh;
         buttons = items.map((it, i) => Object.assign({ x: x0 + i * (bw + gap), y: y0, w: bw, h: bh, stack: true }, it));
       }
-      if (this.saved) {
-        const bw = 150 * u, bh = 42 * u;
-        buttons.push({ x: (W - bw) / 2, y: this.tapY() + 52 * u, w: bw, h: bh, label: 'NEW RUN', icon: 'restart', action: () => this.go(true) });
+      // NEW RUN (when a ride can be continued) and the four-rider race, side by side under TAP TO RIDE
+      {
+        const bh = 42 * u, wr = 222 * u, wn = 150 * u, gap = 12 * u;
+        const tot = this.saved ? wn + gap + wr : wr;
+        let x = (W - tot) / 2;
+        const y = this.tapY() + 52 * u;
+        if (this.saved) { buttons.push({ x, y, w: wn, h: bh, label: 'NEW RUN', icon: 'restart', action: () => this.go(true) }); x += wn + gap; }
+        buttons.push({ x, y, w: wr, h: bh, label: 'NISSERENNET 1–4', icon: 'flag', fs: 14 * u, action: () => G.setScene('raceSetup') });
       }
       if (G.installPrompt && !G.isStandalone()) {
         const bw = 120 * u, bh = 36 * u;
@@ -141,7 +146,7 @@
       const tapTxt = this.saved ? 'TAP TO CONTINUE' : 'TAP TO RIDE';
       const tw = UI().measure(ctx, tapTxt, 24 * u, 900) + 60 * u;
       ctx.save(); ctx.globalAlpha = 0.55 + 0.2 * a;
-      UI().rr(ctx, W / 2 - tw / 2, this.tapY() - 24 * u, tw, 48 * u, 24 * u); ctx.fillStyle = 'rgba(8,14,44,0.75)'; ctx.fill();
+      UI().fillRR(ctx, W / 2 - tw / 2, this.tapY() - 24 * u, tw, 48 * u, 24 * u, 'rgba(8,14,44,0.75)');
       ctx.restore();
       UI().text(ctx, tapTxt, W / 2, this.tapY() + 1, { size: 24 * u, weight: 900, align: 'center', spacing: 4, alpha: a, sd: 1.5 });
       if (this.saved) UI().text(ctx, G.fmtNum(this.saved.x || 0) + ' m', W / 2, this.tapY() + 36 * u, { size: 12 * u, weight: 800, align: 'center', color: '#c8d4ff', alpha: 0.9 });
@@ -253,9 +258,8 @@
         const it = b.item, unlocked = P.d.unlocked[this.cat].indexOf(it.id) >= 0, on = eq[this.cat] === it.id;
         const dx = this.shake > 0 && this.shakeId === it.id ? Math.sin(this.shake * 60) * 6 * u : 0;
         ctx.save(); ctx.translate(dx, 0);
-        UI().rr(ctx, b.x, b.y, b.w, b.h, 12 * u);
-        ctx.fillStyle = on ? 'rgba(60,200,120,0.3)' : this.pressedBtn === b ? 'rgba(60,80,150,0.85)' : 'rgba(16,24,62,0.78)'; ctx.fill();
-        ctx.strokeStyle = on ? '#7dffb0' : 'rgba(170,200,255,0.3)'; ctx.lineWidth = on ? 2 : 1; ctx.stroke();
+        UI().fillRR(ctx, b.x, b.y, b.w, b.h, 12 * u, on ? 'rgba(60,200,120,0.3)' : this.pressedBtn === b ? 'rgba(60,80,150,0.85)' : 'rgba(16,24,62,0.78)',
+          on ? '#7dffb0' : 'rgba(170,200,255,0.3)', on ? 2 : 1);
         const cy = b.y + b.h / 2;
         if (unlocked) {
           UI().text(ctx, it.name, b.x + 18 * u, cy, { size: 16 * u, weight: 900, spacing: 1, shadow: false });

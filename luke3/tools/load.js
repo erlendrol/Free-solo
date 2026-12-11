@@ -9,7 +9,7 @@ module.exports = function load() {
   const ctx = { window: {}, console, Math, Date, JSON, performance: { now: () => Date.now() } };
   ctx.window.window = ctx.window;
   vm.createContext(ctx);
-  for (const f of ['terrain.js', 'world.js', 'progress.js']) {
+  for (const f of ['terrain.js', 'world.js', 'progress.js', 'race.js']) {
     const p = path.join(root, f);
     if (fs.existsSync(p)) vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: f });
   }

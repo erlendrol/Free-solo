@@ -4,7 +4,7 @@
    pixels per CSS pixel. */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '1.1.0';
+  G.VERSION = '1.2.0';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

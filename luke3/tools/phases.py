@@ -2,6 +2,8 @@
 # finish its work after each one, and counts canvas calls per phase.
 # usage: (python3 -m http.server $L3_PORT in repo root, default 8103)
 #        python3 luke3/tools/phases.py [cpu|gpu] [quality=auto|high|medium|low] [WxH@dpr ...]
+# Env: L3_SCENE=race profiles NISSERENNET (four CPU riders) instead of a ride; L3_EVAL=<js> runs an experiment
+#      (e.g. switch something off) before measuring.
 # cpu: the normal headless Chrome here (canvas rasterised by Skia on the CPU); the flush is getImageData(0,0,1,1).
 # gpu: Chromium with SwiftShader and an accelerated canvas (Skia Ganesh on an emulated GPU, as on a tablet),
 #      flushed by copying one pixel to a small CPU canvas (getImageData on an accelerated canvas would switch it
@@ -16,14 +18,16 @@ MODE = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 QUAL = sys.argv[2] if len(sys.argv) > 2 else 'auto'
 VIEWS = sys.argv[3:] or ['1280x800@2', '412x915@2.625']
 FRAMES = int(os.environ.get('L3_FRAMES', '240'))
+SCENE = os.environ.get('L3_SCENE', 'game')       # 'race' = NISSERENNET with four CPU riders
 
 PHASES = ['drawSky', 'drawLayers', 'drawLaneTrees', 'drawGaps', 'drawGround', 'drawTrack', 'drawHouses', 'drawRails',
           'drawObjects', 'drawParts', 'drawRiderAll', 'drawAvalanche', 'drawSnowfall', 'drawVignette']
 HUD = ['drawBestFlag', 'drawPops', 'drawHud', 'drawTut']
+RACE = ['drawGates', 'rider']
 
 INJECT = r"""
-(([PH, HUD, GPU]) => {
-  const R = G.render, S = G.scenes.game;
+(([PH, HUD, GPU, SCN, RACE]) => {
+  const R = G.render, S = G.scenes[SCN];
   const P = window.__P = { t: {}, js: {}, calls: {}, frames: 0, cur: null, over: 0, on: false };
   const proto = CanvasRenderingContext2D.prototype;
   const CALLS = ['fill', 'stroke', 'fillRect', 'drawImage', 'fillText', 'createLinearGradient', 'createRadialGradient',
@@ -64,6 +68,7 @@ INJECT = r"""
   };
   for (const n of PH) wrap(R, n, n);
   for (const n of HUD) wrap(S, n, 'hud');
+  if (G.raceView) for (const n of RACE) wrap(G.raceView, n, n === 'rider' ? 'riders(4)' : n);
   // whole frame: everything the scene draws
   const fr = S.render;
   S.render = function (ctx) {
@@ -103,15 +108,19 @@ async def run(b, spec):
     await page.wait_for_timeout(800)
     await page.evaluate(f"""(()=>{{ G.settings.quality='{QUAL}'; if (G.applyQuality) G.applyQuality(true); else {{ G.quality=0; G.resize(true); }}
         G.watchPerf = () => {{}}; }})()""")
-    await page.evaluate(INJECT + f"({json.dumps([PHASES, HUD, MODE == 'gpu'])})")
-    await page.evaluate("G.setScene('game',{seed:2024}); G.progress.d.howto=true; G.scene.tut=null; window.__bot=new G.Bot(G.scene.world,{flips:true}); window.__bi=setInterval(()=>{ if (G.sceneName==='game' && G.scene.state==='play') window.__bot.update(1/60); }, 16)")
+    await page.evaluate(INJECT + f"({json.dumps([PHASES, HUD, MODE == 'gpu', SCENE, RACE])})")
+    if SCENE == 'race':
+        await page.evaluate("Math.random = (()=>{ let s = 99; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(); G.setScene('race', {cfg:{humans:[false,false,false,false], sleds:['ratt','kjelke','akebrett','rumpe'], mode:'single', level:1}, newCup:true})")
+    else:
+        await page.evaluate("G.setScene('game',{seed:2024}); G.progress.d.howto=true; G.scene.tut=null; window.__bot=new G.Bot(G.scene.world,{flips:true}); window.__bi=setInterval(()=>{ if (G.sceneName==='game' && G.scene.state==='play') window.__bot.update(1/60); }, 16)")
     await page.wait_for_timeout(2500)
+    if os.environ.get('L3_EVAL'): await page.evaluate(os.environ['L3_EVAL'])     # experiments: switch things off
     cal = await page.evaluate("__P.calib()")
     await page.evaluate("__P.on = true")
     for _ in range(600):
         await page.wait_for_timeout(250)
         if await page.evaluate(f"__P.frames >= {FRAMES}"): break
-    res = await page.evaluate("(()=>{ __P.on=false; return {mb:+(__P.mb/__P.frames).toFixed(1), mbMax:+__P.mbMax.toFixed(1), t:__P.t, js:__P.js, calls:__P.calls, frames:__P.frames, canvas:G.canvas.width+'x'+G.canvas.height, rs:+G.rs.toFixed(2), q:G.quality, dist:Math.round(G.scene.world.r.x)}; })()")
+    res = await page.evaluate("(()=>{ __P.on=false; const w = G.scene.world || (G.scene.race && G.scene.race.riders[0]); return {mb:+(__P.mb/__P.frames).toFixed(1), mbMax:+__P.mbMax.toFixed(1), t:__P.t, js:__P.js, calls:__P.calls, frames:__P.frames, canvas:G.canvas.width+'x'+G.canvas.height, rs:+G.rs.toFixed(2), q:G.quality, dist:Math.round(w.r ? w.r.x : w.x)}; })()")
     n = res['frames']
     fl = cal['flush']
     print(f"\n{spec} [{MODE}, {QUAL}] canvas {res['canvas']} rs {res['rs']} q {res['q']} frames {n} dist {res['dist']}  flush {fl:.2f} ms  1 screen = {cal['screen']:.2f} ms")

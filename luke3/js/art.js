@@ -210,6 +210,24 @@
     return c;
   }
 
+  // a block of ice: glassy body, a lighter top, cracks and a dusting of snow
+  function makeIce(px) {
+    const w = px, h = px * 0.6;
+    const [c, x] = mk(w, h);
+    const g = x.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, 'rgba(214,242,255,0.97)'); g.addColorStop(0.5, 'rgba(128,196,238,0.94)'); g.addColorStop(1, 'rgba(58,118,188,0.97)');
+    rr(x, w * 0.03, h * 0.1, w * 0.94, h * 0.88, h * 0.08); x.fillStyle = g; x.fill();
+    x.lineWidth = px * 0.02; x.strokeStyle = 'rgba(236,250,255,0.95)'; x.stroke();
+    x.fillStyle = 'rgba(240,252,255,0.75)'; rr(x, w * 0.05, h * 0.11, w * 0.9, h * 0.16, h * 0.06); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = px * 0.012;
+    x.beginPath(); x.moveTo(w * 0.22, h * 0.32); x.lineTo(w * 0.34, h * 0.55); x.lineTo(w * 0.28, h * 0.8); x.stroke();
+    x.beginPath(); x.moveTo(w * 0.66, h * 0.3); x.lineTo(w * 0.6, h * 0.5); x.lineTo(w * 0.74, h * 0.7); x.stroke();
+    x.fillStyle = 'rgba(255,255,255,0.4)'; x.fillRect(w * 0.1, h * 0.3, w * 0.05, h * 0.55);
+    x.beginPath(); x.moveTo(w * 0.02, h * 0.16); x.quadraticCurveTo(w * 0.3, -h * 0.04, w * 0.55, h * 0.08); x.quadraticCurveTo(w * 0.8, h * 0.0, w * 0.98, h * 0.16);
+    x.lineTo(w * 0.98, h * 0.2); x.quadraticCurveTo(w * 0.5, h * 0.12, w * 0.02, h * 0.22); x.closePath(); x.fillStyle = '#f4f8ff'; x.fill();
+    return c;
+  }
+
   function makeMoon(px) {
     const [c, x] = mk(px, px);
     const cx = px / 2, R = px * 0.16;
@@ -520,6 +538,7 @@
         S.treesFar = [0, 1].map((i) => makeTree(Math.ceil(70 * k), 500 + i * 7, { col: '#28366a', dark: '#1e2a58', snow: '#6676aa', trunk: '#1e2a58' }));
         S.rocks = [0, 1, 2].map((i) => makeRock(Math.ceil(120 * k), 40 + i, false));
         S.log = makeRock(Math.ceil(200 * k), 77, true);
+        S.ice = makeIce(Math.ceil(110 * k));
         S.cabinMid = [0, 1].map((i) => makeCabin(Math.ceil(70 * k), 60 + i, { wall: '#1a2448', roof: '#141c3c', snow: '#7a8cc0' }));
         S.cabinNear = [0, 1].map((i) => makeCabin(Math.ceil(120 * k), 80 + i, { wall: '#3a2a3a', roof: '#22203a', snow: '#c8d4f0' }));
         S.tram = makeTram(Math.ceil(150 * k));

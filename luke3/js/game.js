@@ -511,11 +511,8 @@
     },
     missionRow(ctx, x, y, w, h, m, just) {
       const u = G.u;
-      UI().rr(ctx, x, y, w, h, h / 2);
-      ctx.fillStyle = m.done ? (just ? 'rgba(60,200,120,0.35)' : 'rgba(60,200,120,0.18)') : 'rgba(255,255,255,0.06)'; ctx.fill();
-      if (!m.done && m.frac > 0) {
-        UI().rr(ctx, x, y, Math.max(h, w * m.frac), h, h / 2); ctx.fillStyle = 'rgba(120,160,255,0.22)'; ctx.fill();
-      }
+      UI().fillRR(ctx, x, y, w, h, h / 2, m.done ? (just ? 'rgba(60,200,120,0.35)' : 'rgba(60,200,120,0.18)') : 'rgba(255,255,255,0.06)');
+      if (!m.done && m.frac > 0) UI().fillRR(ctx, x, y, Math.max(h, w * m.frac), h, h / 2, 'rgba(120,160,255,0.22)');
       const cx = x + h / 2, cy = y + h / 2;
       ctx.beginPath(); ctx.arc(cx, cy, h * 0.32, 0, TAU);
       if (m.done) { ctx.fillStyle = '#3ad07a'; ctx.fill(); UI().icon(ctx, 'check', cx, cy, h * 0.2, '#ffffff'); }

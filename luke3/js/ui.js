@@ -29,13 +29,44 @@
     measure(ctx, s, size, weight) { ctx.font = UI.font(size, weight); return ctx.measureText(s).width; },
     // fit text into a width by shrinking the font
     fitSize(ctx, s, size, maxW, weight) { const w = UI.measure(ctx, s, size, weight); return w > maxW ? Math.max(8, size * (maxW / w)) : size; },
+    // Rounded rectangles and panels are drawn from small cached templates cut in nine slices (corners at 1:1, edges
+    // and middle stretched), placed on whole device pixels. A filled rounded path on an accelerated canvas can make
+    // the GPU redo the whole frame with multisampling (one pill behind the race HUD cost ~9 full-screen blits), and
+    // one picture per panel would be up to 10 MB of image per frame.
+    fillRR(ctx, x, y, w, h, r, fill, stroke, lw) {
+      const m = ctx.getTransform(), D = m.a, box = snap(m, x, y, w, h);
+      const Rd = Math.max(0, Math.min(Math.round(r * D), box[4] >> 1, box[5] >> 1)), L = Math.round((lw || 0) * D);
+      const key = ['rr', Rd, fill, stroke || '', L].join('|');
+      let e = rrCache.get(key);
+      if (!e) {
+        const n = 2 * Rd + 3, c = document.createElement('canvas');
+        c.width = n; c.height = n;
+        const x2 = c.getContext('2d');
+        UI.rr(x2, L / 2, L / 2, n - L, n - L, Math.max(0, Rd - L / 2)); x2.fillStyle = fill; x2.fill();
+        if (stroke && L) { x2.strokeStyle = stroke; x2.lineWidth = L; x2.stroke(); }
+        e = { c, L: Rd, T: Rd, R: Rd, B: Rd };
+        cacheSet(rrCache, key, e, 64);
+      }
+      nine(ctx, e, box);
+    },
+    // a frosted panel: fill, hairline border and a soft top highlight
     panel(ctx, x, y, w, h, r, alpha) {
-      UI.rr(ctx, x, y, w, h, r == null ? 14 * G.u : r);
-      ctx.fillStyle = `rgba(10,16,46,${alpha == null ? 0.72 : alpha})`; ctx.fill();
-      ctx.strokeStyle = 'rgba(170,200,255,0.28)'; ctx.lineWidth = 1; ctx.stroke();
-      const g = ctx.createLinearGradient(0, y, 0, y + Math.min(h, 40 * G.u));
-      g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      UI.rr(ctx, x + 1, y + 1, w - 2, Math.min(h, 40 * G.u), r == null ? 14 * G.u : r); ctx.fillStyle = g; ctx.fill();
+      const u = G.u, m = ctx.getTransform(), D = m.a, box = snap(m, x, y, w, h);
+      const a = alpha == null ? 0.72 : alpha, gl = Math.min(h, 40 * u);
+      const Rd = Math.max(1, Math.min(Math.round((r == null ? 14 * u : r) * D), box[4] >> 1, box[5] >> 1));
+      const Gd = Math.round(gl * D), T = Math.max(Rd, Gd) + 1, lw = Math.max(1, Math.round(D));
+      if (box[5] < T + Rd) {
+        // too low for slices (pills, chips): the whole panel as one small picture
+        const key = ['panelw', box[4], box[5], Rd, a, lw].join('|');
+        let e = rrCache.get(key);
+        if (!e) { e = { c: panelPic(box[4], box[5], Rd, Gd, a, lw), whole: true }; cacheSet(rrCache, key, e, 64); }
+        nine(ctx, e, box);
+        return;
+      }
+      const key = ['panel', Rd, Gd, a, lw].join('|');
+      let e = rrCache.get(key);
+      if (!e) { e = { c: panelPic(2 * Rd + 3, T + 3 + Rd, Rd, Gd, a, lw), L: Rd, T, R: Rd, B: Rd }; cacheSet(rrCache, key, e, 64); }
+      nine(ctx, e, box);
     },
     dim(ctx, a) { ctx.fillStyle = `rgba(3,6,22,${a})`; ctx.fillRect(0, 0, G.W, G.H); },
     button(ctx, b, pressed, focused) {
@@ -105,6 +136,10 @@
         case 'music': L([[-0.2, 0.5], [-0.2, -0.6], [0.6, -0.8], [0.6, 0.3]]); ctx.beginPath(); ctx.ellipse(-0.4 * s, 0.5 * s, 0.25 * s, 0.18 * s, -0.3, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(0.4 * s, 0.3 * s, 0.25 * s, 0.18 * s, -0.3, 0, TAU); ctx.fill(); break;
         case 'sound': ctx.beginPath(); ctx.moveTo(-0.7 * s, -0.25 * s); ctx.lineTo(-0.35 * s, -0.25 * s); ctx.lineTo(0.05 * s, -0.65 * s); ctx.lineTo(0.05 * s, 0.65 * s); ctx.lineTo(-0.35 * s, 0.25 * s); ctx.lineTo(-0.7 * s, 0.25 * s); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(0.05 * s, 0, 0.45 * s, -0.8, 0.8); ctx.stroke(); break;
         case 'check': L([[-0.6, 0.05], [-0.15, 0.5], [0.65, -0.5]]); break;
+        case 'flag':
+          L([[-0.6, 0.85], [-0.6, -0.85]]);
+          for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) if (!((i + j) & 1)) ctx.fillRect((-0.52 + i * 0.4) * s, (-0.82 + j * 0.4) * s, 0.4 * s, 0.4 * s);
+          ctx.lineWidth = Math.max(1, s * 0.1); ctx.strokeRect(-0.52 * s, -0.82 * s, 1.2 * s, 0.8 * s); break;
         case 'lock': ctx.fillRect(-0.55 * s, -0.1 * s, 1.1 * s, 0.85 * s); ctx.beginPath(); ctx.arc(0, -0.15 * s, 0.35 * s, Math.PI, TAU); ctx.stroke(); break;
         case 'star': G.starPath(ctx, 0, 0.05 * s, 0.8 * s, 0.35 * s, 5, -Math.PI / 2); ctx.fill(); break;
         case 'gift': ctx.fillRect(-0.6 * s, -0.25 * s, 1.2 * s, 0.95 * s); ctx.fillRect(-0.7 * s, -0.5 * s, 1.4 * s, 0.3 * s); ctx.fillStyle = '#ffd34a'; ctx.fillRect(-0.1 * s, -0.5 * s, 0.2 * s, 1.2 * s); ctx.beginPath(); ctx.ellipse(-0.22 * s, -0.62 * s, 0.22 * s, 0.13 * s, -0.5, 0, TAU); ctx.ellipse(0.22 * s, -0.62 * s, 0.22 * s, 0.13 * s, 0.5, 0, TAU); ctx.fill(); break;
@@ -230,7 +265,43 @@
     },
   });
 
-  const iconCache = new Map(), btnCache = new Map();
+  const iconCache = new Map(), btnCache = new Map(), rrCache = new Map();
+  // a box in device pixels: [x0, y0, x1, y1, w, h]
+  function snap(m, x, y, w, h) {
+    const x0 = Math.round(m.a * x + m.e), x1 = Math.round(m.a * (x + w) + m.e);
+    const y0 = Math.round(m.d * y + m.f), y1 = Math.round(m.d * (y + h) + m.f);
+    return [x0, y0, x1, y1, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
+  }
+  // draws a template {c, L, T, R, B} (fixed edges; a 3 px uniform band in the middle, its centre pixel stretched)
+  function nine(ctx, e, box) {
+    const [x0, y0, x1, y1, bw, bh] = box;
+    if (!bw || !bh) return;
+    const c = e.c;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (e.whole) { ctx.drawImage(c, x0, y0); ctx.restore(); return; }
+    const mw = bw - e.L - e.R, mh = bh - e.T - e.B;
+    const sx = [0, e.L + 1, e.L + 3], sw = [e.L, 1, e.R], dx = [x0, x0 + e.L, x1 - e.R], dw = [e.L, mw, e.R];
+    const sy = [0, e.T + 1, e.T + 3], sh = [e.T, 1, e.B], dy = [y0, y0 + e.T, y1 - e.B], dh = [e.T, mh, e.B];
+    for (let j = 0; j < 3; j++) {
+      if (dh[j] <= 0) continue;
+      for (let i = 0; i < 3; i++) if (dw[i] > 0) ctx.drawImage(c, sx[i], sy[j], sw[i], sh[j], dx[i], dy[j], dw[i], dh[j]);
+    }
+    ctx.restore();
+  }
+  // a panel painted in device pixels: w x h, corner radius rd, highlight gd high, border lw
+  function panelPic(w, h, rd, gd, a, lw) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, w); c.height = Math.max(1, h);
+    const x = c.getContext('2d');
+    UI.rr(x, 0, 0, w, h, rd);
+    x.fillStyle = `rgba(10,16,46,${a})`; x.fill();
+    UI.rr(x, lw / 2, lw / 2, w - lw, h - lw, Math.max(0, rd - lw / 2));
+    x.strokeStyle = 'rgba(170,200,255,0.28)'; x.lineWidth = lw; x.stroke();
+    const g = x.createLinearGradient(0, 0, 0, Math.max(1, gd));
+    g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    UI.rr(x, lw, lw, w - 2 * lw, Math.max(1, Math.min(gd, h - 2 * lw)), Math.max(0, rd - lw)); x.fillStyle = g; x.fill();
+    return c;
+  }
   function cacheSet(map, key, v, max) { map.set(key, v); if (map.size > max) map.delete(map.keys().next().value); }
 
   // ---------- FPS meter (Settings: tap the version number 5 times, or ?fps=1) ----------

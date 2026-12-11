@@ -12,6 +12,7 @@ URL = BASE + '/luke3/index.html'
 ALL = {'pc': (1280, 800, 1, False), 'tab_land': (1280, 800, 2, True), 'tab_port': (800, 1280, 2, True), 'phone_land': (915, 412, 2.625, True), 'phone_port': (412, 915, 2.625, True)}
 PICK = sys.argv[2:] or list(ALL)
 fails = []
+def G_portrait(w, h): return h > w * 1.05
 def check(ok, msg):
     print(('  ok   ' if ok else '  FAIL ') + msg)
     if not ok: fails.append(msg)
@@ -38,7 +39,7 @@ async def run(b, name):
     async def tap(x, y, hold=60):
         await down(x, y); await page.wait_for_timeout(hold); await up(); await page.wait_for_timeout(60)
     async def buttons():
-        return await page.evaluate("(G.scene.buttons||[]).filter(b=>!b.hidden).map(b=>({x:b.x+b.w/2,y:b.y+b.h/2,l:(typeof b.label==='function'?b.label():b.label)||'',item:b.item?b.item.id:null,cat:b.cat||null}))")
+        return await page.evaluate("(G.scene.buttons||[]).filter(b=>!b.hidden).map(b=>({x:b.x+b.w/2,y:b.y+b.h/2,l:(typeof b.label==='function'?b.label():b.label)||'',item:b.item?b.item.id:null,cat:b.cat||null,seat:b.seat!=null?b.seat:null}))")
     async def tap_button(pred):
         for bb in await buttons():
             if pred(bb):
@@ -181,6 +182,123 @@ async def run(b, name):
     await page.goto(URL); await page.wait_for_timeout(700)
     await page.evaluate("history.back()"); await page.wait_for_timeout(800)
     check(page.url.rstrip('/').endswith(':' + PORT), f'{name}: back on the title goes to ../ ({page.url})')
+    # ================= NISSERENNET =================
+    FF = """(sec)=>{ const S=G.scene; if (S.state==='count') { S.state='run'; S.race.start(); }
+      let n = 0; while (S.race.runT < sec && !S.race.over && n++ < 60*400) { for (const b of S.bots) b.update(); S.race.update(1/60); for (const e of S.race.events) S.onEvent(e); S.race.events.length=0; G.raceView.update(1/60, S.race); }
+      if (S.race.over && S.state==='run') { S.state='done'; S.overT=0; } return S.race.over; }"""
+    async def race_state(): return await page.evaluate("({scene:G.sceneName, state:G.scene.state, k:G.scene.cup&&G.scene.cup.k, jumps:G.scene.race?G.scene.race.riders.map(r=>r.jumps):null, modes:G.scene.race?G.scene.race.riders.map(r=>r.mode):null})")
+    async def ground_all(): await page.evaluate("(()=>{const R=G.scene.race; for (const r of R.riders){ r.mode='ground'; r.stun=0; r.crash=null; R.place(r, r.x); }})()")
+    await page.goto(URL); await page.wait_for_timeout(800)
+    ok = await tap_button(lambda bb: bb['l'].startswith('NISSERENNET'))
+    await page.wait_for_timeout(400)
+    check(ok and await scene() == 'raceSetup', f'{name}: NISSERENNET opens the setup')
+    # all four seats to PLAYER, cycle a sled, championship mode
+    for seat in range(4):
+        hum = await page.evaluate(f"G.scene.cfg.humans[{seat}]")
+        if not hum:
+            await tap_button(lambda bb, seat=seat: bb['l'] == 'CPU' and bb.get('seat') == seat)
+    s0 = await page.evaluate("G.scene.cfg.sleds[1]")
+    await tap_button(lambda bb: bb['l'] == '›' and bb.get('seat') == 1)
+    s1 = await page.evaluate("G.scene.cfg.sleds[1]")
+    if await page.evaluate("G.scene.cfg.mode") != 'cup':
+        await tap_button(lambda bb: bb['l'].startswith('ENKELT'))
+    cfg = await page.evaluate("G.scene.cfg")
+    check(all(cfg['humans']) and s1 != s0 and cfg['mode'] == 'cup', f'{name}: setup toggles seats, sleds and mode {cfg}')
+    await page.screenshot(path=f'{OUT}/{name}_20_race_setup.png')
+    await tap_button(lambda bb: bb['l'] == 'KJØR!')
+    await page.wait_for_timeout(300)
+    st = await race_state()
+    check(st['scene'] == 'race' and st['state'] == 'count', f'{name}: KJØR! starts the countdown {st["state"]}')
+    await page.wait_for_timeout(2600)
+    check((await race_state())['state'] == 'run', f'{name}: the race starts after the countdown')
+    await ground_all()
+    j0 = (await race_state())['jumps']
+    corners = {0: (0.12, 0.88), 1: (0.88, 0.88), 2: (0.12, 0.3), 3: (0.88, 0.3)}   # seat -> (x, y) fractions
+    if touch:
+        # four fingers at once, one per corner
+        await touch_ev('touchStart', [(10 + i, w * corners[i][0], h * corners[i][1]) for i in range(4)])
+        await page.wait_for_timeout(60)
+        await touch_ev('touchEnd', [])
+        j1 = (await race_state())['jumps']
+        check(all(j1[i] == j0[i] + 1 for i in range(4)), f'{name}: four simultaneous touches, one jump per corner {j0} -> {j1}')
+        await page.wait_for_timeout(1400); await ground_all()
+        # one corner alone moves only its own nisse
+        j0 = (await race_state())['jumps']
+        await touch_ev('touchStart', [(20, w * corners[3][0], h * corners[3][1])]); await page.wait_for_timeout(50); await touch_ev('touchEnd', [])
+        j1 = (await race_state())['jumps']
+        check(j1[3] == j0[3] + 1 and j1[0] == j0[0] and j1[1] == j0[1] and j1[2] == j0[2], f'{name}: one corner jumps only its own seat {j0} -> {j1}')
+    else:
+        jj = []
+        for i in range(4):
+            await ground_all()
+            b4 = (await race_state())['jumps']
+            await page.mouse.click(w * corners[i][0], h * corners[i][1]); await page.wait_for_timeout(60)
+            af = (await race_state())['jumps']
+            jj.append(af[i] == b4[i] + 1 and sum(af) == sum(b4) + 1)
+        check(all(jj), f'{name}: a click in each corner jumps that seat only {jj}')
+    # four keys, one per seat
+    await page.wait_for_timeout(1300)
+    kk = []
+    for i, key in enumerate(['KeyA', 'ArrowUp', 'Space', 'Enter']):
+        await ground_all()
+        b4 = (await race_state())['jumps']
+        await page.keyboard.press({'KeyA': 'a', 'ArrowUp': 'ArrowUp', 'Space': ' ', 'Enter': 'Enter'}[key]); await page.wait_for_timeout(60)
+        af = (await race_state())['jumps']
+        kk.append(af[i] == b4[i] + 1 and sum(af) == sum(b4) + 1)
+    check(all(kk), f'{name}: A / Up / Space / Enter jump one seat each {kk}')
+    await page.evaluate(FF, 8); await page.wait_for_timeout(300)
+    await page.screenshot(path=f'{OUT}/{name}_21_race.png')
+    # pause button and back
+    pb = await page.evaluate("G.scene.pauseBtn")
+    await tap(pb['x'] + pb['w'] / 2, pb['y'] + pb['h'] / 2)
+    await page.wait_for_timeout(150)
+    check(await page.evaluate("G.scene.paused") == True, f'{name}: race pause button')
+    await tap_button(lambda bb: bb['l'] == 'FORTSETT')
+    await page.evaluate("history.back()"); await page.wait_for_timeout(250)
+    p1 = await page.evaluate("G.scene.paused")
+    await page.evaluate("history.back()"); await page.wait_for_timeout(250)
+    check(p1 == True and await page.evaluate("G.scene.paused") == False, f'{name}: Android back pauses and resumes the race')
+    # the championship: four races, standings, podium, one tap for a new one
+    for k in range(4):
+        await page.evaluate(FF, 400)
+        await page.wait_for_timeout(2000)
+        st = await race_state()
+        ok = st['state'] == 'results' and st['k'] == k
+        if k == 0:
+            await page.screenshot(path=f'{OUT}/{name}_22_race_results.png')
+        await page.wait_for_timeout(700)
+        await tap(w * 0.5, h * 0.06 if not G_portrait(w, h) else h * 0.04)
+        await page.wait_for_timeout(400)
+        st2 = await race_state()
+        nxt = (st2['state'] == 'count' and st2['k'] == k + 1) if k < 3 else st2['state'] == 'podium'
+        check(ok and nxt, f'{name}: championship race {k + 1}: results, then one tap -> {st2["state"]} (k {st2["k"]})')
+    await page.wait_for_timeout(1500)
+    await page.screenshot(path=f'{OUT}/{name}_23_race_podium.png')
+    tot = await page.evaluate("G.scene.cup.totals")
+    await page.wait_for_timeout(300)
+    await tap(w * 0.5, h * 0.06 if not G_portrait(w, h) else h * 0.04)
+    await page.wait_for_timeout(400)
+    st = await race_state()
+    check(st['state'] == 'count' and st['k'] == 0 and await page.evaluate("G.scene.cup.totals.every(v=>v===0)"), f'{name}: podium (totals {tot}) -> one tap starts a new championship')
+    # single race with one player: tap anywhere jumps, rematch after the result
+    await page.evaluate("G.setScene('raceSetup')"); await page.wait_for_timeout(300)
+    await page.evaluate("(()=>{const c=G.scene.cfg; c.humans=[false,false,false,true]; c.mode='single'; G.store.set('race', c);})()")
+    await tap_button(lambda bb: bb['l'] == 'KJØR!')
+    await page.evaluate(FF, 1); await ground_all()
+    b4 = (await race_state())['jumps']
+    await tap(w * 0.2, h * 0.85)
+    af = (await race_state())['jumps']
+    check(af[3] == b4[3] + 1, f'{name}: one player: a tap anywhere jumps that seat {b4} -> {af}')
+    await page.evaluate(FF, 400); await page.wait_for_timeout(2400)
+    st = await race_state()
+    await tap(w * 0.5, h * 0.06 if not G_portrait(w, h) else h * 0.04)
+    await page.wait_for_timeout(400)
+    st2 = await race_state()
+    check(st['state'] == 'results' and st2['state'] == 'count' and st2['k'] == 0, f'{name}: single race: result, one tap = rematch')
+    # the setup is remembered
+    await page.reload(); await page.wait_for_timeout(700)
+    rc = await page.evaluate("G.loadRaceSetup()")
+    check(rc['humans'] == [False, False, False, True] and rc['mode'] == 'single', f'{name}: race setup remembered after reload')
     await page.goto(URL); await page.wait_for_timeout(600)
     perf = await page.evaluate("(()=>{const st=(a)=>{a=a.slice().sort((x,y)=>x-y); return {avg:+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2), p95:+a[Math.floor(a.length*0.95)].toFixed(2)}}; return {js:st(G.frameMs), interval:st(G.frameDt), quality:G.quality}})()")
     print('  frame ms', perf)

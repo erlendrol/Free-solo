@@ -116,7 +116,18 @@
         if (Math.random() < dt * 3) this.parts.push({ x: ch.x + (Math.random() - 0.5) * 0.2, y: ch.top - 0.2, vx: -0.4 + Math.random() * 0.3, vy: -0.9 - Math.random() * 0.4, t: 0, life: 3 + Math.random(), s: 0.5, kind: 'smoke' });
       }
 
-      // particles
+      this.stepParts(dt);
+
+      // scarf (verlet chain anchored at the neck) and the floppy hat tip
+      this.updateScarf(dt, world);
+      const acc = (r.mode === 'air' ? -r.spin * 0.6 : 0) + (world.events.some((e) => e.type === 'land') ? 6 : 0);
+      this.pom.v += (-this.pom.a * 60 - this.pom.v * 6 + acc * 10) * dt;
+      this.pom.a += this.pom.v * dt;
+      this.pom.a = G.clamp(this.pom.a, -0.8, 0.8);
+
+      this.stepSnow(dt);
+    },
+    stepParts(dt) {
       const g = G.PHYS.g;
       for (let i = this.parts.length - 1; i >= 0; i--) {
         const p = this.parts[i];
@@ -128,16 +139,10 @@
         else if (p.kind === 'glint') { p.vx *= 1 - dt * 3; p.vy = p.vy * (1 - dt * 3) - 0.5 * dt; }
         p.x += p.vx * dt; p.y += p.vy * dt;
       }
-
-      // scarf (verlet chain anchored at the neck) and the floppy hat tip
-      this.updateScarf(dt, world);
-      const acc = (r.mode === 'air' ? -r.spin * 0.6 : 0) + (world.events.some((e) => e.type === 'land') ? 6 : 0);
-      this.pom.v += (-this.pom.a * 60 - this.pom.v * 6 + acc * 10) * dt;
-      this.pom.a += this.pom.v * dt;
-      this.pom.a = G.clamp(this.pom.a, -0.8, 0.8);
-
-      // snowfall drifts with the camera
-      const W = G.W, H = G.H;
+    },
+    // snowfall drifts with the camera
+    stepSnow(dt) {
+      const W = G.W, H = G.H, c = this.cam;
       for (const f of this.snow) {
         f.x -= ((c.vx * c.ppm * 0.18 * f.z) / W + 0.004) * dt;
         f.y += ((14 + 26 * f.z) / H) * dt;
@@ -157,14 +162,17 @@
       let ax, ay;
       if (r.mode === 'crash' && world.crash) { const b = world.crash.body; const [nx, ny] = [-0.05, -0.25]; ax = b.x + nx * Math.cos(b.a) - ny * Math.sin(b.a); ay = b.y + nx * Math.sin(b.a) + ny * Math.cos(b.a); }
       else { const [nx, ny] = this.neckLocal(world); const ca = Math.cos(r.ang), sa = Math.sin(r.ang); ax = r.x + nx * ca - ny * sa; ay = r.y + nx * sa + ny * ca; }
+      this.scarfStep(this, ax, ay, Math.hypot(r.vx, r.vy), world.combo || 0, dt);
+    },
+    // a verlet chain anchored at (ax, ay), kept in holder.scarf
+    scarfStep(holder, ax, ay, spd, combo, dt) {
       const n = 8;
-      const segL = 0.11 * (1 + Math.min(world.combo || 0, 12) * 0.09);
-      if (!this.scarf) { this.scarf = []; for (let i = 0; i < n; i++) this.scarf.push({ x: ax - i * segL, y: ay, px: ax - i * segL, py: ay }); }
-      const s = this.scarf;
+      const segL = 0.11 * (1 + Math.min(combo, 12) * 0.09);
+      if (!holder.scarf) { holder.scarf = []; for (let i = 0; i < n; i++) holder.scarf.push({ x: ax - i * segL, y: ay, px: ax - i * segL, py: ay }); }
+      const s = holder.scarf;
       const dax = ax - s[0].x, day = ay - s[0].y;
       s[0].x = ax; s[0].y = ay; s[0].px = ax; s[0].py = ay;
       if (Math.abs(dax) + Math.abs(day) > 3) { for (let i = 1; i < n; i++) { s[i].x = ax - i * segL; s[i].y = ay; s[i].px = s[i].x; s[i].py = s[i].y; } }
-      const spd = Math.hypot(r.vx, r.vy);
       for (let i = 1; i < n; i++) {
         const p = s[i];
         // carried along with the rider, then the airflow pushes it back and makes it flutter
@@ -213,7 +221,8 @@
       this.drawRails(ctx, T, x0, x1);
       this.drawObjects(ctx, T, x0, x1);
       this.drawParts(ctx, false);
-      if (!opts.noRider) this.drawRiderAll(ctx, world);
+      if (opts.drawRiders) opts.drawRiders(ctx);
+      else if (!opts.noRider) this.drawRiderAll(ctx, world);
       this.drawParts(ctx, true);
       if (world.av) this.drawAvalanche(ctx, world);
       this.drawSnowfall(ctx);
@@ -896,7 +905,7 @@
         if (k.x1 < x0 - 2 || k.x0 > x1 + 2) continue;
         const w = (k.x1 - k.x0) * 1.12, hh = k.base - k.top;
         const [sx, sy] = this.toS(k.x - w / 2, k.top - hh * 0.08);
-        const spr = k.kind === 'log' ? S.log : S.rocks[k.id % 3];
+        const spr = k.kind === 'log' ? S.log : k.kind === 'ice' ? S.ice : S.rocks[k.id % 3];
         ctx.drawImage(spr, sx, sy, w * ppm, hh * 1.2 * ppm);
       }
       // pickups
@@ -1015,7 +1024,10 @@
       ctx.setTransform(rx * c, ry * s, -rx * s, ry * c, rx * px, ry * py);
       ctx.drawImage(e.c, e.bx0, e.by0, e.bw, e.bh);
     },
-    sledPart(id) { return this.riderPart('sled', id, -1.0, -0.78, 1.95, 0.88, (x) => this.drawSled(x, id)); },
+    sledPart(id, sc) {
+      sc = sc || 1;
+      return this.riderPart('sled', id + '|' + sc, -1.0 * sc, -0.78 * sc, 1.95 * sc, 0.88 * sc, (x) => { x.scale(sc, sc); this.drawSled(x, id); });
+    },
     bodyPart(crouch, arms, crash) {
       const q = Math.round(G.clamp(crouch, 0, 1) * 12) / 12;
       return [q, this.riderPart('body', q + '|' + arms + '|' + (crash ? 1 : 0), -0.68, -1.32, 1.45, 1.24, (x) => this.drawBody(x, { crouch: q, arms, crash }))];
@@ -1031,11 +1043,11 @@
       const sh = [-0.22 + Math.sin(lean) * 0.47, -0.34 - Math.cos(lean) * 0.47];
       return [sh[0] + Math.sin(lean) * 0.2 + 0.03, sh[1] - Math.cos(lean) * 0.2, lean];
     },
-    drawRiderSprites(ctx, sx, sy, a, crouch, arms, eq, crash, ox, oy) {
+    drawRiderSprites(ctx, sx, sy, a, crouch, arms, eq, crash, ox, oy, pomA) {
       const [q, body] = this.bodyPart(crouch, arms, crash);
       this.blitRot(ctx, body, sx, sy, a, ox, oy, 0);
       const [hx, hy, lean] = this.headPos(q);
-      this.blitRot(ctx, this.hatPart(eq.hat, this.pom.a, this.t), sx, sy, a, ox + hx, oy + hy, -lean * 0.4);
+      this.blitRot(ctx, this.hatPart(eq.hat, pomA == null ? this.pom.a : pomA, this.t), sx, sy, a, ox + hx, oy + hy, -lean * 0.4);
     },
     drawRiderAll(ctx, world) {
       const r = world.r, T = world.t, ppm = this.cam.ppm, S = A();
@@ -1080,12 +1092,13 @@
       ctx.restore();
     },
     scarfCols(id) {
-      return { rod: ['#d8283a', '#f2f2f2'], svarthvit: ['#141414', '#f4f4f4'], nordlys: null, gull: ['#e8b830', '#fff0a0'] }[id] || ['#d8283a', '#f2f2f2'];
+      return { rod: ['#d8283a', '#f2f2f2'], svarthvit: ['#141414', '#f4f4f4'], nordlys: null, gull: ['#e8b830', '#fff0a0'], bla: ['#2f74e8', '#f2f2f2'], gronn: ['#2eae5c', '#f2f2f2'] }[id] || ['#d8283a', '#f2f2f2'];
     },
-    drawScarf(ctx, eq) {
-      const s = this.scarf;
+    drawScarf(ctx, eq) { this.drawScarfChain(ctx, this.scarf, eq.scarf); },
+    drawScarfChain(ctx, s, scarfId) {
       if (!s) return;
       const ppm = this.cam.ppm;
+      const eq = { scarf: scarfId };
       const cols = this.scarfCols(eq.scarf);
       const w = 0.17 * ppm;
       let px, py;
@@ -1113,6 +1126,16 @@
     // ---------- the sled (metres, origin at the runner under the rider, facing right) ----------
     drawSled(ctx, id) {
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      if (id === 'rumpe') {
+        // a small round plastic seat with a rope handle at the front
+        ctx.beginPath(); ctx.ellipse(0, -0.075, 0.42, 0.08, 0, 0, TAU);
+        const g = ctx.createLinearGradient(0, -0.16, 0, 0); g.addColorStop(0, '#ffa64a'); g.addColorStop(1, '#c8461a');
+        ctx.fillStyle = g; ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-0.06, -0.115, 0.26, 0.022, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#7a2a10'; ctx.lineWidth = 0.035;
+        ctx.beginPath(); ctx.moveTo(0.33, -0.12); ctx.quadraticCurveTo(0.52, -0.32, 0.3, -0.33); ctx.stroke();
+        return;
+      }
       if (id === 'akebrett') {
         ctx.beginPath();
         ctx.moveTo(-0.72, -0.03); ctx.lineTo(0.42, -0.03); ctx.quadraticCurveTo(0.72, -0.05, 0.74, -0.36);
@@ -1255,7 +1278,7 @@
         ctx.fillStyle = '#e03040'; ctx.beginPath(); ctx.arc(0.16, -0.0, 0.035, 0, TAU); ctx.fill();
         ctx.restore(); return;
       }
-      const cols = { lue: ['#d42634', '#f4f2ee'], marius: ['#1e2c6a', '#f4f2ee'], stjerne: ['#5a2a9a', '#ffd34a'] }[id] || ['#d42634', '#f4f2ee'];
+      const cols = { lue: ['#d42634', '#f4f2ee'], marius: ['#1e2c6a', '#f4f2ee'], stjerne: ['#5a2a9a', '#ffd34a'], lue_b: ['#2f6ad8', '#f4f2ee'], lue_g: ['#24a052', '#f4f2ee'], lue_y: ['#e8b42a', '#fff8e0'] }[id] || ['#d42634', '#f4f2ee'];
       const tx = Math.cos(tipA) * 0.42 - 0.1, ty = Math.sin(tipA) * 0.42 - 0.05;
       ctx.beginPath();
       ctx.moveTo(-0.16, -0.05);
