@@ -161,6 +161,7 @@ const BOTS = [
   ['passive (only jumps rocks)', { flips: false, skill: 1 }],
   ['tricks (flips up to double)', { flips: true, maxFlips: 2, skill: 1 }],
   ['sloppy (badly timed rock jumps)', { flips: false, skill: 0.2 }],
+  ['newbie (random taps, some long holds)', { newbie: true }],
   ['monkey (random taps and holds)', { monkey: true }],
 ];
 for (const [name, opts] of BOTS) {

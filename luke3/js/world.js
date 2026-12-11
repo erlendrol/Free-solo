@@ -239,7 +239,7 @@
         const pc = T.pieceAt(ahead);
         if (pc && pc.kind === 'gap') tm = pc.m1;
         const d = wrap(r.ang - Math.atan(tm));
-        if (Math.abs(d) < 1.3) r.ang -= Math.sign(d) * Math.min(Math.abs(d), 2.6 * dt);
+        if (Math.abs(d) < 1.5) r.ang -= Math.sign(d) * Math.min(Math.abs(d), 3.2 * dt);
       }
       r.crouch += ((r.spin > 1 ? 1 : 0.2) - r.crouch) * Math.min(1, 10 * dt);
       const sp = Math.hypot(r.vx, r.vy);
@@ -562,6 +562,17 @@
       if (w.over || r.mode === 'crash') { this.setHold(false); return; }
       this.cool -= dt;
       if (this.o.monkey) { if (this.cool <= 0) { this.setHold(!this.held); this.cool = this.rng() * (this.held ? 0.9 : 1.2); } return; }
+      if (this.o.newbie) {
+        // taps now and then (mostly short), sometimes holds a bit long, and jumps rocks late or early
+        if (this.cool <= 0) {
+          if (this.held) { this.setHold(false); this.cool = 0.4 + this.rng() * 1.6; }
+          else { this.setHold(true); this.cool = this.rng() < 0.2 ? 0.3 + this.rng() * 0.3 : 0.06 + this.rng() * 0.1; }
+        }
+        if (!this.held && (r.mode === 'ground' || r.mode === 'grind')) {
+          for (const k of T.rocks) { const d = k.x0 - r.x; if (d > 0 && d < r.s * 0.3 + 0.6 + (this.rng() - 0.5) * r.s * 0.4) { this.setHold(true); this.cool = 0.1; break; } }
+        }
+        return;
+      }
       if (r.mode === 'ground' || r.mode === 'grind') {
         this.plan = 0;
         if (this.held) { this.setHold(false); return; }

@@ -38,7 +38,10 @@
     return { x: s.l + 12 * u, y: s.t + 12 * u, w: 110 * u, h: 44 * u, label: 'BACK', icon: 'back', sfx: 'back', action: () => G.setScene(to || scene.backTo || 'title') };
   }
   function header(ctx, text, y) {
-    UI().text(ctx, text, G.W / 2, y, { size: 26 * G.u, weight: 900, align: 'center', spacing: 4 });
+    // centred, but never under the BACK button on narrow screens
+    const u = G.u, tw = UI().measure(ctx, text, 26 * u, 900) + text.length * 4;
+    const cx = Math.max(G.W / 2, G.safe.l + 134 * u + tw / 2);
+    UI().text(ctx, text, cx, y, { size: UI().fitSize(ctx, text, 26 * u, G.W - G.safe.l - 140 * u, 900), weight: 900, align: 'center', spacing: 4 });
   }
   // shared plumbing for simple menu scenes
   const simple = (o) => G.menuScene(Object.assign({

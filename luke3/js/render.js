@@ -36,7 +36,7 @@
       this.smoke = {};
     },
     basePPM() { return G.portrait ? Math.min(G.W / 18, G.H / 20) : Math.min(G.H / 15, G.W / 27); },
-    anchor() { return G.portrait ? [0.21, 0.4] : [0.29, 0.44]; },
+    anchor() { return G.portrait ? [0.21, 0.44] : [0.29, 0.5]; },
     toS(x, y) { const c = this.cam; return [(x - c.x) * c.ppm + c.ax * G.W + c.sx, (y - c.y) * c.ppm + c.ay * G.H + c.sy]; },
     kick(a) { this.cam.shake = Math.max(this.cam.shake, a); },
 
@@ -67,16 +67,18 @@
       if (r.mode === 'air') { const gy = T.h(r.x); hgt = isFinite(gy) ? gy - r.y : 8; }
       let zt = 1 - 0.16 * G.smooth((sp - 12) / 14);
       if (hgt > 2) zt = Math.min(zt, (G.H * 0.62) / ((hgt + 3) * this.basePPM()));
-      zt = Math.max(0.5, zt);
+      zt = Math.max(0.6, zt);
       c.z += (zt - c.z) * Math.min(1, dt * (zt < c.z ? 2.5 : 1.2));
       c.ppm = this.basePPM() * c.z;
       const [ax, ay] = this.anchor();
-      c.ax = ax; c.ay = ay;
+      const avC = world.av && !world.av.done ? G.clamp(1 - (fx - world.av.x) / 40, 0, 1) : 0;
+      this.avShift = (this.avShift || 0) + (avC * 0.16 - (this.avShift || 0)) * Math.min(1, dt * 1.5);
+      c.ax = ax + this.avShift; c.ay = ay;
       c.vx = (fx - c.x) / Math.max(dt, 1e-3);
       c.x = fx;
       let ga = T.h(fx + 14);
       if (!isFinite(ga)) ga = fy + 5;
-      let ty = fy * 0.6 + ga * 0.4;
+      let ty = fy * 0.75 + ga * 0.25;
       if (r.mode === 'air') ty = Math.min(ty, (fy + Math.min(T.h(fx + 6), fy + 12)) / 2);
       c.y += (ty - c.y) * Math.min(1, dt * 3.5);
       // keep the rider comfortably on screen
@@ -431,14 +433,34 @@
       }
     },
 
+    // a ravine: dark depths between the lip and the far edge, icy walls on both sides
     drawGaps(ctx, T, x0, x1) {
+      const ppm = this.cam.ppm, H = G.H;
       for (const g of T.gaps) {
-        if (g.x1 < x0 || g.x0 > x1) continue;
-        const [ax, ay] = this.toS(g.x0, Math.min(g.y0, g.y1) - 1);
-        const [bx] = this.toS(g.x1, 0);
-        const gr = ctx.createLinearGradient(0, ay, 0, G.H);
-        gr.addColorStop(0, '#1a2550'); gr.addColorStop(0.5, '#0a1030'); gr.addColorStop(1, '#03050f');
-        ctx.fillStyle = gr; ctx.fillRect(ax - 2, ay, bx - ax + 4, G.H - ay + 2);
+        if (g.x1 < x0 - 2 || g.x0 > x1 + 2) continue;
+        const [ax, ay] = this.toS(g.x0, g.y0), [bx, by] = this.toS(g.x1, g.y1);
+        const top = Math.min(ay, by);
+        const gr = ctx.createLinearGradient(0, top, 0, Math.max(top + 1, Math.min(H, top + 9 * ppm)));
+        gr.addColorStop(0, '#3a4a86'); gr.addColorStop(0.35, '#16204a'); gr.addColorStop(1, '#03050f');
+        ctx.beginPath(); ctx.moveTo(ax - 1, ay); ctx.lineTo(bx + 1, by); ctx.lineTo(bx + 1, H + 2); ctx.lineTo(ax - 1, H + 2); ctx.closePath();
+        ctx.fillStyle = gr; ctx.fill();
+        // the far wall catches some moonlight, the near one is in shadow
+        const wg = ctx.createLinearGradient(0, by, 0, by + 5 * ppm);
+        wg.addColorStop(0, 'rgba(170,200,255,0.55)'); wg.addColorStop(1, 'rgba(120,150,220,0)');
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - 0.5 * ppm, by + 1.2 * ppm); ctx.lineTo(bx - 0.2 * ppm, by + 2.6 * ppm); ctx.lineTo(bx - 0.7 * ppm, by + 5 * ppm); ctx.lineTo(bx + 1, by + 5 * ppm); ctx.closePath();
+        ctx.fillStyle = wg; ctx.fill();
+        const lg = ctx.createLinearGradient(0, ay, 0, ay + 5 * ppm);
+        lg.addColorStop(0, 'rgba(20,28,70,0.9)'); lg.addColorStop(1, 'rgba(10,14,40,0)');
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + 0.45 * ppm, ay + 1.4 * ppm); ctx.lineTo(ax + 0.2 * ppm, ay + 3 * ppm); ctx.lineTo(ax + 0.6 * ppm, ay + 5 * ppm); ctx.lineTo(ax - 1, ay + 5 * ppm); ctx.closePath();
+        ctx.fillStyle = lg; ctx.fill();
+        // icicles under the lip
+        ctx.fillStyle = 'rgba(220,236,255,0.8)';
+        for (let k = 0; k < 4; k++) { const ix = ax + (0.05 + k * 0.12) * ppm; ctx.beginPath(); ctx.moveTo(ix - 0.04 * ppm, ay); ctx.lineTo(ix + 0.04 * ppm, ay); ctx.lineTo(ix, ay + (0.3 + (k % 2) * 0.25) * ppm); ctx.fill(); }
+        // mist far down
+        ctx.globalAlpha = 0.25;
+        const mx = (ax + bx) / 2, my = Math.min(H - 10, top + 7 * ppm);
+        ctx.drawImage(A().puff, mx - (bx - ax), my - 1.5 * ppm, (bx - ax) * 2, 3 * ppm);
+        ctx.globalAlpha = 1;
       }
     },
 
@@ -496,20 +518,25 @@
       for (const cl of T.cliffs) {
         if (cl.x < x0 - 2 || cl.x > x1 + 2 || cl.kind !== 'rock') continue;
         const [sx, sy0] = this.toS(cl.x, cl.y0), [, sy1] = this.toS(cl.x, cl.y1);
-        const w = 1.6 * ppm;
+        const hh = sy1 - sy0, w = Math.max(1.4 * ppm, hh * 0.5);
+        // a rocky face that fades back into the snow behind it
         ctx.beginPath();
-        ctx.moveTo(sx + 1, sy0 + 2);
-        ctx.lineTo(sx + 0.25 * ppm, sy0 + (sy1 - sy0) * 0.45);
-        ctx.lineTo(sx + 0.1 * ppm, sy1 + 3);
-        ctx.lineTo(sx - w, sy1 + 0.8 * ppm);
-        ctx.lineTo(sx - w * 0.7, sy0 + 0.5 * ppm);
+        ctx.moveTo(sx - w * 0.35, sy0 + 0.25 * ppm);
+        ctx.lineTo(sx + 0.05 * ppm, sy0 + 0.1 * ppm);
+        ctx.lineTo(sx + 0.22 * ppm, sy0 + hh * 0.35);
+        ctx.lineTo(sx + 0.08 * ppm, sy0 + hh * 0.7);
+        ctx.lineTo(sx + 0.2 * ppm, sy1 + 2);
+        ctx.lineTo(sx - w * 1.2, sy1 + 0.6 * ppm);
         ctx.closePath();
-        const rg = ctx.createLinearGradient(sx - w, 0, sx + 0.3 * ppm, 0);
-        rg.addColorStop(0, '#2a3150'); rg.addColorStop(0.7, '#4a5478'); rg.addColorStop(1, '#6a7498');
+        const rg = ctx.createLinearGradient(sx - w * 1.2, 0, sx + 0.25 * ppm, 0);
+        rg.addColorStop(0, 'rgba(90,104,150,0)'); rg.addColorStop(0.55, 'rgba(70,80,120,0.85)'); rg.addColorStop(1, '#7a84a8');
         ctx.fillStyle = rg; ctx.fill();
-        ctx.strokeStyle = 'rgba(20,24,44,0.5)'; ctx.lineWidth = 1;
-        for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(sx - w * 0.2 * k, sy0 + (sy1 - sy0) * 0.25 * k); ctx.lineTo(sx + 0.15 * ppm, sy0 + (sy1 - sy0) * (0.25 * k + 0.1)); ctx.stroke(); }
-        ctx.beginPath(); ctx.ellipse(sx - w * 0.3, sy0 + 2, w * 0.45, 0.22 * ppm, 0, 0, TAU); ctx.fillStyle = '#f0f4ff'; ctx.fill();
+        ctx.strokeStyle = 'rgba(30,36,64,0.45)'; ctx.lineWidth = Math.max(1, 0.05 * ppm);
+        for (let k = 1; k < 5; k++) { const yy = sy0 + hh * k / 5; ctx.beginPath(); ctx.moveTo(sx - w * (0.25 + 0.12 * (k & 1)), yy + 0.2 * ppm); ctx.lineTo(sx + 0.12 * ppm, yy); ctx.stroke(); }
+        // snow ledges on the face and a cornice at the top
+        ctx.fillStyle = 'rgba(240,244,255,0.9)';
+        for (let k = 1; k < 4; k++) { const yy = sy0 + hh * (k / 4) - 2; ctx.beginPath(); ctx.ellipse(sx - w * 0.15, yy, w * 0.22, Math.max(1.5, 0.08 * ppm), -0.1, 0, TAU); ctx.fill(); }
+        ctx.beginPath(); ctx.ellipse(sx - w * 0.2, sy0 + 1, w * 0.38, 0.18 * ppm, 0, 0, TAU); ctx.fillStyle = '#f4f7ff'; ctx.fill();
       }
       // ice on frozen lakes: glassy band with streaks and a hint of the aurora
       for (let i = i0; i < T.pieces.length; i++) {
@@ -970,24 +997,28 @@
     drawAvalanche(ctx, world) {
       const av = world.av, T = world.t, S = A(), ppm = this.cam.ppm, c = this.cam;
       const left = c.x - (c.ax * G.W) / ppm;
-      if (av.x < left - 12) {
+      if (av.x < left - 4) {
         // just off screen: a rumbling glow at the left edge
-        const a = G.clamp(1 - (left - av.x - 12) / 40, 0, 1) * (av.done ? 0.3 : 1);
+        const a = G.clamp(1 - (left - av.x - 4) / 40, 0, 1) * (av.done ? 0.3 : 1);
         if (a > 0) {
-          const g = ctx.createLinearGradient(0, 0, G.W * 0.18, 0);
-          g.addColorStop(0, `rgba(235,242,255,${(0.55 * a).toFixed(3)})`); g.addColorStop(1, 'rgba(235,242,255,0)');
-          ctx.fillStyle = g; ctx.fillRect(0, 0, G.W * 0.18, G.H);
+          const g = ctx.createLinearGradient(0, 0, G.W * 0.2, 0);
+          g.addColorStop(0, `rgba(235,242,255,${(0.75 * a).toFixed(3)})`); g.addColorStop(1, 'rgba(235,242,255,0)');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, G.W * 0.2, G.H);
+          // tumbling snow chunks thrown ahead
+          ctx.globalAlpha = a;
+          for (let i = 0; i < 6; i++) { const s = (8 + hash(i, 64) * 14) * G.u, yy = G.H * (0.3 + hash(i, 65) * 0.5) + Math.sin(this.t * 4 + i) * 10; ctx.drawImage(A().puff, (Math.sin(this.t * 2 + i * 2) * 0.5 + 0.5) * 40 * G.u - s, yy - s, s * 2, s * 2); }
+          ctx.globalAlpha = 1;
         }
         return;
       }
       const fade = av.done ? G.clamp(1 - (av.t - 28) / 5, 0, 1) : 1;
-      for (let i = 0; i < 34; i++) {
-        const x = av.x - i * 1.15 - hash(i, 61) * 1.5;
-        if (x < left - 6) break;
+      for (let i = 0; i < 40; i++) {
+        const x = av.x - i * 0.9 - hash(i, 61) * 1.2;
+        if (x < left - 8) break;
         const gy = T.h(x);
         if (!isFinite(gy)) continue;
-        const h = (hash(i, 62) * 7.5 + 1) * (1 - i / 50);
-        const rad = 1.6 + hash(i, 63) * 2.6;
+        const h = (hash(i, 62) * 9 + 0.5) * Math.min(1, 0.35 + i * 0.12);
+        const rad = 1.4 + hash(i, 63) * 2.8 + Math.min(i, 8) * 0.15;
         const roll = this.t * 3 + i;
         const [sx, sy] = this.toS(x + Math.cos(roll) * 0.4, gy - h + Math.sin(roll) * 0.4);
         const s = rad * ppm;

@@ -135,7 +135,7 @@ async def run(b, name):
     st = await page.evaluate("({state:G.scene.state, x:Math.round(G.scene.world.r.x)})")
     check(st['state'] == 'play' and st['x'] < 15, f'{name}: one tap rides again {st}')
     # ---- level up: finish the remaining missions, crash -> NEW RANK + unlock ----
-    await page.evaluate("(()=>{const w=G.scene.world; w.stats.dist=300; w.maxX=300; w.stats.stars=20; w.stats.flips=1;})()")
+    await page.evaluate("(()=>{const w=G.scene.world; w.stats.dist=300; w.maxX=300; w.stats.stars=30; w.stats.flips=1;})()")
     await page.wait_for_timeout(500)
     await page.evaluate("G.scene.world.doCrash('rock')")
     await page.wait_for_timeout(2200)

@@ -498,7 +498,8 @@
         y += rowH;
       }
       const s2 = w.stats;
-      const line = `${s2.delivered} delivered  ·  ${s2.flips} flips  ·  best combo ×${s2.maxCombo}  ·  ${s2.stars} stars`;
+      const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+      const line = `${s2.delivered} delivered  \u00b7  ${pl(s2.flips, 'flip', 'flips')}  \u00b7  best combo \u00d7${s2.maxCombo}  \u00b7  ${pl(s2.stars, 'star', 'stars')}`;
       if (L.y + L.h - 80 * u - y > 18 * u) UI().text(ctx, line, cx, y + 8 * u, { size: UI().fitSize(ctx, line, 13 * u, L.w - 48 * u, 700), weight: 700, align: 'center', color: '#a8b4e0', shadow: false });
       ctx.restore();
       if (this.overT > 0.8) {

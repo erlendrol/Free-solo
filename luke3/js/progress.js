@@ -68,7 +68,7 @@
   G.fmtNum = (n) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
   const LEVELS = [
-    [['dist', 250], ['flips', 1], ['stars', 15]],
+    [['dist', 250], ['flips', 1], ['stars', 25]],
     [['deliver', 1], ['grind', 8], ['bounce', 1]],
     [['dist', 700], ['perfect', 5], ['rocks', 2]],
     [['multi', 2], ['deliver', 4], ['tstars', 100]],
