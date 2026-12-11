@@ -2,6 +2,10 @@
 
 > Erlend: Hvis du vil bli overrasket, lukk denne fila nå. 🙂
 
+> **Fra økt 13 er siden en adventskalender** i roten: luke 1 = BOXING DAY '91 (`fotball/`), luke 2 = NORDLYS
+> (`nordlys/`), flere luker kommer. Se «🗓️ Kalenderen» lenger ned. Fotballdelen rett under beskriver spillet i
+> `fotball/` — stier som `js/…` og `tools/…` der er relative til `fotball/`.
+
 ## Hva
 
 **BOXING DAY '91** — et snødekt Amiga-fotballspill (à la Sensible Soccer / Kick Off) satt til
@@ -171,15 +175,17 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
     Lengre taklingsrekkevidde ble testet, men ga ingen klar gevinst og er ikke med.
   - Testguide skrevet (se «Avsløring»). Nye tester: `tools/testtools.py`, magnet-sjekk i `tools/qa/t_2p.js`.
 
-## Verktøy (headless, node)
-- `node tools/sim.js . [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
-- `node tools/bot.js .` — enkel bot-spiller mot hvert nivå
-- `node tools/shoottest.js . [avstand] [frames-ladet] [nivå]` — skuddtreff-test
-- `node tools/pens.js . [antall]` — straffekonk-test
-- `node tools/monkey.js . [kamper] [halvtid-sek]` — tilfeldig-input stresstest
-- `node tools/assist.js . [kamper] [halvtid-sek] [scenario]` — ASSIST-balanse (passiv/trykker/wobbly/bot, 1P og 2P)
-- `node tools/qa/t_2p.js` — seter, pad→lag, straffekonk-keeper, assisterte handlinger
-- `python3 tools/uimonkey.py` / `tools/guide.py` / `tools/touch2p.py` / `tools/testtools.py` — nettleser-tester (krever `python3 -m http.server 8091`)
+## Verktøy (headless, node) — kjøres fra repo-roten (fra økt 13 ligger spillet i `fotball/`)
+- `node fotball/tools/sim.js fotball [antall] [halvtid-sek] [vær]` — CPU mot CPU, statistikk
+- `node fotball/tools/bot.js fotball` — enkel bot-spiller mot hvert nivå
+- `node fotball/tools/shoottest.js fotball [avstand] [frames-ladet] [nivå]` — skuddtreff-test
+- `node fotball/tools/pens.js fotball [antall]` — straffekonk-test
+- `node fotball/tools/monkey.js fotball [kamper] [halvtid-sek]` — tilfeldig-input stresstest
+- `node fotball/tools/assist.js fotball [kamper] [halvtid-sek] [scenario]` — ASSIST-balanse (passiv/trykker/wobbly/bot, 1P og 2P)
+- `node fotball/tools/qa/t_2p.js` (og de andre `t_*.js`) — seter, pad→lag, straffekonk-keeper, assisterte handlinger
+- `python3 fotball/tools/uimonkey.py` / `guide.py` / `touch2p.py` / `testtools.py` — nettleser-tester (krever
+  `python3 -m http.server 8091` i roten, eller annen port med `PORT=nnnn`; de åpner `/fotball/index.html`)
+- Spillmappa er standard når mappe-argumentet utelates (`node fotball/tools/monkey.js` holder).
 
 ## Spørsmål stilt / svar
 - Plattform: nettbrett/mobil først, PC nice to have. Frist: innen lille julaften.
@@ -315,6 +321,91 @@ skjermen (skjermbilde!), og hvordan 2P og ASSIST føltes.
 - Lyd starter først etter første trykk (nettleserregel). Alt lagres lokalt i nettleseren; sletting av nettstedsdata
   nullstiller spillet.
 - Noen hemmeligheter krever at menyen har plass til juletreet (bred nok skjerm).
+
+---
+
+# 🗓️ Kalenderen (roten, fra økt 13)
+
+> Erlend ba om: «Make the Free-solo start page a landing page where you choose doors/games (luker). The football game
+> and the pinball are already made and open.» Luke 3 lages i det skjulte (branch `luke3`, mappe `luke3/`) og står
+> lukket med «Kommer snart» uten hint om innholdet.
+
+## Hva
+**Free Solo — en liten adventskalender**: en nattlig Trondheim-scene (samme formspråk som NORDLYS' moderne grafikk) med
+levende nordlys, stjerner og måne, Tyholt-tårnet med blinkende rødt lys, Nidarosdomen i flomlys med glødende rosevindu,
+Bakklandet-bryggene på stolper langs Nidelva med speilbilder og lysstriper i elva, snøbanke med gatelykt og grantrær, og
+snøfall man kan børste i (trykk/dra på himmelen = glitter). Lukene er malte dører med selburose, lusekofte-bord, gullnummer,
+messingknott og snø på karmen. Norsk tekst, «N dager til julaften», lyd av som standard (bjeller/knirk via WebAudio).
+
+## Filer
+- `index.html` — skall, SVG-ikoner (selburose, lås, snøkrystall, stjerne, play, lyd). `?v=N` på kalenderens filer.
+- `kalender/doors.js` — **lukene** (`window.KALENDER_DOORS`): `n`, `status` `'open'|'closed'`, `href`, `title`,
+  `subtitle`, `color`, `thumb`. Lukkede luker har bare `n`, `color`, `status`.
+- `kalender/scene.js` — bakgrunnen i fire lerreter + gnistlag: `#sky` (statisk: gradient, stjerner, måne), `#aurora`
+  (200×100 px, tegnes hver 2. frame med 1 px «strålestriper» og strekkes av CSS = mykt), `#town` (statisk: åser, Tyholt,
+  domkirka, brygger med seedet tilfeldighet, elv med uskarpt speilbilde, snøbanke), `#snow` (snø i dybdelag, blinkende
+  stjerner, Tyholt-lyset), `#fx` (over lukene: gnister, snøpuff, frost). Statiske lag tegnes bare ved ny størrelse
+  (små høydeendringer fra adresselinja ignoreres). Respekterer `prefers-reduced-motion`. API: `Scene.burst/puff/frost/sparkle`.
+- `kalender/kalender.js` — bygger lukene, åpning (første trykk = animasjon + huskes i `localStorage` `kalender_opened`,
+  minne-fallback), neste trykk = lenke (kort «zoom» før navigering), lukket luke = vrikk + frost, aldri lenke.
+  Layout: regner ut største dørbredde som får plass (antall kolonner × rader mot ledig høyde, maks 290 px, min 128 px,
+  deretter rulling) — skalerer til 24 luker. Nedtelling, lydknapp (`kalender_sound`), «Legg til på startskjermen»
+  (beforeinstallprompt), `?fresh=1` = lukk alle lukene igjen.
+- `kalender/kalender.css` — dører med 3D-sving (`rotateY` rundt hengselen, for- og bakside), lysglimt, varmt rom bak døra,
+  container-query-enheter (`cqw`) så alt skalerer med døra; kompakt hode i lave liggende vinduer.
+- `kalender/img/luke1.webp`, `luke2.webp` — 560×420 bilder laget fra ekte skjermbilder (`kalender/tools/shots_games.py`;
+  fotball = menyhimmelen med logoen over et flomlyst stadion fra en demokamp, nordlys = toppen av bordet).
+- `kalender/icons/` — PWA-ikoner (dør på gløtt med selburose, snø og nordlys), tegnet av `kalender/tools/make_icons.py`.
+- `manifest.webmanifest` — «Free Solo – adventskalender» / «Kalender», `start_url`/`scope` `./`, fullskjerm, `id`
+  `./index.html` (= den gamle fotball-appens identitet, så en installert gammel app oppdateres til kalenderen).
+
+## Åpne en luke
+I `kalender/doors.js`, f.eks. luke 3:
+`{ n: 3, status: 'open', href: 'luke3/', title: '…', subtitle: '…', color: '#1f6e4b', thumb: 'kalender/img/luke3.webp' }`,
+legg bildet i `kalender/img/` og i `ASSETS` i `sw.js`, bump `?v=` i `index.html` og `CACHE` i `sw.js`.
+
+## Service workers
+- `/sw.js` (cache `kalender-vN`) har samme URL som den gamle fotball-SW-en i roten og erstatter den
+  (skipWaiting + clients.claim). `activate` sletter bare gamle `kalender-` og de gamle `bd91-`-cachene.
+- `fetch` svarer **bare** på kalenderens egne filer (rotsida, `manifest.webmanifest`, alt under `kalender/`) og gjør
+  `return` for alt annet — spillmappene (`fotball/`, `nordlys/`, `luke*/`) har egne SW-er med scope `./` og egne cacher
+  (`fotball-`, `nordlys-`). Nettverk først, cache etter 3 s eller offline.
+- Fotball: `fotball/sw.js` med cache `fotball-v1` (rydder bare `fotball-`), manifest `start_url`/`scope` `./`.
+
+## Fotball i `fotball/` (økt 13)
+- Flyttet med `git mv` (index, css, js, icons, manifest, sw, tools). `?v=15`, versjon 0.11.3. localStorage-nøklene
+  (`bd91_*`) er uendret — samme opphav, så lagret fremgang følger med.
+- Menyen har **CALENDAR** (→ `../`). Tilbakeknappen fra INSERT DISK / tittelskjermen går til kalenderen: kom man fra
+  kalenderen, `history.back()` (med reserve etter 0,5 s), ellers `location.replace('../')` så tilbake ikke spretter
+  inn i spillet igjen. Inne i spillet virker tilbakeknappen som før.
+- Verktøyene: mappe-argumentet er `fotball` (eller utelates), nettleser-testene åpner `/fotball/index.html` og tar `PORT`.
+
+## Tester
+`python3 kalender/tools/test_kalender.py [ui|nav|sw|all] [utmappe]` — starter egen HTTPS-server på `PORT` (8102) med
+selvsignert sertifikat (sidene registrerer bare SW på https):
+- **ui** (1280×800, 800×1280, 915×412, 412×915 touch + 1440×900 mus): 3 luker fra config, lukket luke viser bare
+  «3 Kommer snart» (ingen lenke/bilde), trykk på lukket luke = bare vrikk, første trykk = animasjon (ingen navigering),
+  husket etter reload, alt får plass uten sidelengs rulling, kortene har plass til tittel/knapp, ingen konsollfeil,
+  uten localStorage (minne), lydknapp.
+- **nav**: kalender → luke 1 → fotball; tilbake fra INSERT DISK → kalender; meny → tilbake = tittelskjerm → tilbake =
+  kalender; CALENDAR i menyen; fotball åpnet direkte → tilbake = kalender; kalender → luke 2 → NORDLYS.
+- **sw**: rot-SW scope `/`, cachen har bare kalenderfiler, ingen av spillenes forespørsler besvares av rot-SW-en (sjekket
+  med `response.from_service_worker` når spillenes egne SW-er er blokkert), kalenderen virker offline, fotballen gjør det
+  ikke via rot-SW-en; `/fotball/` får egen SW med scope `/fotball/` og virker offline; **oppgradering**: gammel `main`
+  (fotball i roten, `bd91-v14`) installeres først, så «deployes» kalenderen på samme opphav → kalenderen vises, ny SW
+  tar over og sletter `bd91-`, fotballen kjører fra `/fotball/` med egen SW.
+
+## Logg
+- 2026-12-11 (økt 13, kalender): Kalenderen bygget på branch `kalender` (parallelt med NORDLYS-arbeid i `nordlys/` og
+  luke 3 i `luke3/`, som ikke er rørt herfra).
+  - Fotballen flyttet til `fotball/` (se over), CALENDAR i menyen, tilbakeknapp til kalenderen, egen SW-cache.
+  - Kalender, bakgrunnsscene, dører med åpne-animasjon, bilder fra ekte skjermbilder, ikoner, manifest og rot-SW.
+  - Tester: `test_kalender.py` ui/nav/sw alle grønne (5 skjermstørrelser, ingen konsollfeil). JS-kostnad for
+    animasjonen ~1–2 ms per frame (headless rastrerer på CPU, så frametider der er pessimistiske).
+    Fotball fra ny plass: `monkey.js fotball 6 40` ingen problemer, alle `qa/t_*.js` kjører, `testtools.py` ALL OK
+    (en utdatert versjonssjekk i testen gjort versjonsuavhengig).
+  - Kjent/videre: ytelse på ekte nettbrett ikke målt; NORDLYS' egen tilbakelenke til kalenderen lages i `nordlys/` av
+    NORDLYS-økta; når luke 3 åpnes: config + bilde + `ASSETS` + bump.
 
 ---
 

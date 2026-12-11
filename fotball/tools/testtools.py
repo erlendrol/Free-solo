@@ -100,7 +100,7 @@ async def run(p, name):
     await page.screenshot(path=f'{OUT}/{name}_05_toast.png')
     await page.wait_for_timeout(300)
     clip = await page.evaluate('navigator.clipboard.readText()')
-    check(clip.startswith("BOXING DAY '91 REPORT v0.11.0") and 'match ' in clip and '1P' in clip and 'fps avg' in clip and 'test boom' in clip and '\nlog\n' in clip,
+    check(clip.startswith("BOXING DAY '91 REPORT v") and 'match ' in clip and '1P' in clip and 'fps avg' in clip and 'test boom' in clip and '\nlog\n' in clip,
           'clipboard holds the report (match, fps, error, log)')
     check(len(clip) < 2600, f'report is compact ({len(clip)} chars)')
     check('report copied (clipboard)' in await page.evaluate("G.logLines.map(l=>l.msg).join('|')"), 'logged as copied via clipboard')
