@@ -8,7 +8,10 @@ function geometry(w) {
     segs: w.segs.map((s) => [s.ax, s.ay, s.bx, s.by, s.type, s.rad]),
     circles: w.circles.map((c) => [c.x, c.y, c.r, c.type]),
     flippers: w.flippers.map((f) => [f.x, f.y, f.len, f.r1, f.r2, f.side]),
-    ramp: [T.ramp.incline, T.ramp.wire],
+    ramp: [T.ramp.incline, T.ramp.wire, T.bridge.incline, T.bridge.path, T.vuk.path],
+    captive: [T.captive.m, T.captive.u, T.captive.L, T.captive.r],
+    toy: [T.sleighToy.x0, T.sleighToy.x1, T.sleighToy.y, T.sleighToy.len, T.sleighToy.rad],
+    lock: [T.lock.x, T.lock.y, T.lock.capR], H: T.H, W: T.W,
     triggers: T.triggers.map((t) => [t.a, t.b]),
     rollovers: T.rollovers.map((r) => [r.x, r.y, r.r]),
     saucer: [T.saucer.x, T.saucer.y, T.saucer.capR],
@@ -24,7 +27,7 @@ function run(setup, secs, ctl) {
   while (t < secs && w.balls.length) {
     if (ctl) ctl(w, t, b);
     w.step(); t += 1 / 480;
-    if (w.stats.steps % 8 === 0) tr.push([+b.x.toFixed(1), +b.y.toFixed(1), b.mode === 'rail' ? 1 : 0]);
+    if (w.stats.steps % 8 === 0) for (const bb of w.balls) if (bb === b) tr.push([+b.x.toFixed(1), +b.y.toFixed(1), b.mode === 'rail' ? 1 : 0]);
   }
   return { tr, ev, geo: geometry(w), flipA: w.flippers.map((f) => f.a) };
 }

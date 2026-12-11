@@ -48,6 +48,7 @@
       this.plungerY = T.plunger.y;
       this.kickbackLit = false;
       this.flipperPower = true; // false when tilted
+      this.divert = false;      // bridge diverter -> cathedral lock
       this.build();
     }
 
@@ -76,22 +77,38 @@
       this.triggers = T.triggers.map((t) => Object.assign({}, t));
       this.spin = { angle: 0, w: 0 };
       this.saucer = Object.assign({ ball: null, timer: 0, ignore: 0 }, T.saucer);
-      this.flippers = T.flippers.map((f) => Object.assign({ a: T.flipRest, w: 0, dadt: 0, pressed: false }, f));
+      this.flippers = T.flippers.map((f) => {
+        const o = Object.assign({ w: 0, dadt: 0, pressed: false }, f);
+        if (o.rest == null) o.rest = T.flipRest;
+        if (o.up == null) o.up = T.flipUp;
+        o.a = o.rest; o.dx = o.side * Math.cos(o.a); o.dy = Math.sin(o.a);
+        return o;
+      });
       this.rest = T.flipRest; this.up = T.flipUp;
+      this.lock = Object.assign({ ball: null, ignore: 0 }, T.lock);
+      const C = T.captive;
+      this.cap = { s: 0, v: 0, x: C.m[0], y: C.m[1], cool: 0, flash: 0 };
+      const S = T.sleighToy;
+      this.toy = { x: (S.x0 + S.x1) / 2, y: S.y, v: 0, ph: 0, cool: 0, flash: 0, speed: S.speed, on: true };
       this.buildRamp();
       this.buildGrid();
     }
 
     buildRamp() {
-      const R = this.T.ramp;
+      const T = this.T, R = T.ramp, Bq = T.bridge;
       const mk = (pts) => {
         const cum = [0];
         for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
         return { pts, cum, len: cum[cum.length - 1] };
       };
+      this.mkPath = mk;
       this.rampIncline = mk(R.incline);
       this.rampWire = mk(R.wire);
       this.rampEntry = segData(R.entry.a, R.entry.b, 0, 0, 'trigger', 'rampEntry', { dir: R.entry.dir });
+      this.bridgeIncline = mk(Bq.incline);
+      this.bridgeRun = mk(Bq.path);
+      this.bridgeEntry = segData(Bq.entry.a, Bq.entry.b, 0, 0, 'trigger', 'bridgeEntry', { dir: Bq.entry.dir });
+      this.vukPath = mk(T.vuk.path);
     }
 
     buildGrid() {
@@ -129,6 +146,7 @@
       const i = this.balls.indexOf(b);
       if (i >= 0) this.balls.splice(i, 1);
       if (this.saucer.ball === b) this.saucer.ball = null;
+      if (this.lock.ball === b) this.lock.ball = null;
     }
     serveBall() {
       const P0 = this.T.plunger;
@@ -152,7 +170,7 @@
       let launched = false;
       for (const b of this.balls) {
         if (this.inLane(b) && b.y > this.plungerY - b.r - 6) {
-          b.vy = -(260 + pull * 940) * (0.985 + Math.random() * 0.03);
+          b.vy = -(300 + pull * 1100) * (0.985 + Math.random() * 0.03);
           b.vx = 0;
           launched = true;
         }
@@ -177,6 +195,9 @@
       for (const s of this.standups) { if (s.cool > 0) s.cool -= dt; if (s.flash > 0) s.flash -= dt; }
       for (const g of this.gates) g.swing *= Math.exp(-dt * 6);
       if (this.saucer.ignore > 0) this.saucer.ignore -= dt;
+      if (this.lock.ignore > 0) this.lock.ignore -= dt;
+      this.stepCaptive(dt);
+      this.stepToy(dt);
       // spinner
       const sp = this.spin;
       if (Math.abs(sp.w) > 0.01) {
@@ -219,17 +240,17 @@
       const prev = f.a;
       const on = f.pressed && this.flipperPower;
       if (on) {
-        if (f.a > this.up) {
+        if (f.a > f.up) {
           if (f.w > -P.flipW0) f.w = -P.flipW0; // solenoid kick (also cancels a falling flipper)
           f.w = Math.max(-P.flipMaxW, f.w - P.flipAcc * dt);
           f.a += f.w * dt;
-          if (f.a <= this.up) { f.a = this.up; f.w = 0; }
-        } else { f.a = this.up; f.w = 0; }
-      } else if (f.a < this.rest) {
+          if (f.a <= f.up) { f.a = f.up; f.w = 0; }
+        } else { f.a = f.up; f.w = 0; }
+      } else if (f.a < f.rest) {
         f.w = P.flipDownW;
         f.a += f.w * dt;
-        if (f.a >= this.rest) { f.a = this.rest; f.w = 0; }
-      } else { f.a = this.rest; f.w = 0; }
+        if (f.a >= f.rest) { f.a = f.rest; f.w = 0; }
+      } else { f.a = f.rest; f.w = 0; }
       f.dadt = (f.a - prev) / dt;
       f.dx = f.side * Math.cos(f.a); f.dy = Math.sin(f.a);
     }
@@ -267,6 +288,8 @@
         for (const c of cell.c) this.collideCircle(b, c);
       }
       for (const f of this.flippers) this.collideFlipper(b, f);
+      this.collideCaptive(b);
+      this.collideToy(b);
       // plunger tip
       if (this.inLane(b)) {
         const ty = this.plungerY;
@@ -372,7 +395,7 @@
       const px = cx + nx * R - f.x, py = cy + ny * R - f.y;
       const svx = -w * py, svy = w * px;
       const rvn = (b.vx - svx) * nx + (b.vy - svy) * ny;
-      const e = -rvn > 160 ? P.flipE : 0;
+      const e = -rvn > 160 ? (f.e != null ? f.e : P.flipE) : 0;
       const imp = this.respond(b, nx, ny, rr - d, e, svx, svy, Math.abs(f.dadt) > 1 ? P.flipMu : P.mu);
       // a swinging flipper always gives a usable shot, even near the pivot
       if (imp > 0 && f.dadt < -1 && P.flipFloor > 0) {
@@ -425,6 +448,8 @@
             const v = Math.abs(b.vy);
             this.spin.w = Math.sign(-b.vy || 1) * Math.min(80, v * 0.06);
             this.emit('spinStart', v);
+          } else if (t.boost) {
+            if (along > 220) { const nv = Math.max(along, t.boost); b.vx *= 0.5; b.vy = -nv; this.emit('boost', b, nv); }
           } else if (along > 0) this.emit('trigger', t.id, b, along);
         }
       }
@@ -434,7 +459,26 @@
         const along = b.vx * re.dir[0] + b.vy * re.dir[1];
         if (along > 0) { this.enterRamp(b, along); return; }
       }
-      if (b.y < re.ay - 1 && b.y > 280 && b.x > re.ax && b.x < re.bx) { this.enterRamp(b, Math.max(30, -b.vy)); return; }
+      if (b.y < re.ay - 1 && b.y > re.ay - 18 && b.x > re.ax && b.x < re.bx) { this.enterRamp(b, Math.max(30, -b.vy)); return; }
+      const be = this.bridgeEntry;
+      if (segCross(ox, oy, b.x, b.y, be.ax, be.ay, be.bx, be.by)) {
+        const along = b.vx * be.dir[0] + b.vy * be.dir[1];
+        if (along > 0) { this.enterRail(b, 'bridge', along); return; }
+      }
+      // cathedral lock
+      const Lk = this.lock;
+      if (!Lk.ball && Lk.ignore <= 0) {
+        const dx = b.x - Lk.x, dy = b.y - Lk.y;
+        if (dx * dx + dy * dy < Lk.capR * Lk.capR) {
+          const v = Math.hypot(b.vx, b.vy);
+          if (v < Lk.maxV) {
+            b.mode = 'lock'; b.x = Lk.x; b.y = Lk.y; b.vx = 0; b.vy = 0;
+            Lk.ball = b;
+            this.emit('lock', b, v);
+            return;
+          } else { b.vx *= 0.85; b.vy *= 0.85; }
+        }
+      }
       // saucer
       const S = this.saucer;
       if (!S.ball && S.ignore <= 0) {
@@ -457,27 +501,110 @@
       }
     }
 
+    // the chimney's up-kicker: the ball rides the wireform to the top of the upper-right lane
     ejectSaucer() {
       const S = this.saucer;
       const b = S.ball;
       if (!b) return;
       S.ball = null;
       S.ignore = 0.6;
-      b.mode = 'play';
-      const jitter = (Math.random() - 0.5) * 0.12;
-      const ex = S.eject[0] + jitter, ey = S.eject[1];
-      const L = Math.hypot(ex, ey);
-      b.vx = (ex / L) * S.ejectV; b.vy = (ey / L) * S.ejectV;
-      b.x = S.x + (ex / L) * 2; b.y = S.y + (ey / L) * 2;
       this.emit('saucerEject', b);
+      this.enterRail(b, 'vuk', this.T.vuk.v);
+    }
+    ejectLock() {
+      const Lk = this.lock;
+      const b = Lk.ball;
+      if (!b) return;
+      Lk.ball = null;
+      Lk.ignore = 0.7;
+      b.mode = 'play';
+      const jitter = (Math.random() - 0.5) * 0.14;
+      const ex = Lk.eject[0], ey = Lk.eject[1] + jitter, L = Math.hypot(ex, ey);
+      b.vx = (ex / L) * Lk.ejectV; b.vy = (ey / L) * Lk.ejectV;
+      b.x = Lk.x + (ex / L) * 2; b.y = Lk.y + (ey / L) * 2;
+      this.emit('lockEject', b);
+    }
+    // take a captured ball out of the world (virtual lock); returns true if there was one
+    keepLock() {
+      const b = this.lock.ball;
+      if (!b) return false;
+      this.lock.ball = null;
+      this.lock.ignore = 0.7;
+      this.removeBall(b);
+      return true;
     }
 
-    // ---------- ramp rail ----------
+    // ---------- snowball (captive ball) ----------
+    stepCaptive(dt) {
+      const C = this.cap, K = this.T.captive;
+      if (C.cool > 0) C.cool -= dt;
+      if (C.flash > 0) C.flash -= dt;
+      C.v += P.g * K.u[1] * dt;          // the slope pulls it back to the rest spot
+      C.v *= Math.exp(-dt * 0.8);
+      C.s += C.v * dt;
+      if (C.s < 0) { C.s = 0; C.v = C.v < -40 ? -C.v * 0.3 : 0; }
+      if (C.s > K.L) {
+        C.s = K.L;
+        if (C.v > 0) { if (C.v > 30) { C.flash = 0.35; this.emit('snowballTop', C.v); } C.v = -C.v * 0.35; }
+      }
+      C.x = K.m[0] + K.u[0] * C.s; C.y = K.m[1] + K.u[1] * C.s;
+    }
+    collideCaptive(b) {
+      const C = this.cap, K = this.T.captive;
+      const dx = b.x - C.x, dy = b.y - C.y, rr = b.r + K.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= rr * rr) return;
+      const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
+      b.x += nx * (rr - d); b.y += ny * (rr - d);
+      const un = nx * K.u[0] + ny * K.u[1];
+      const vn = (b.vx - K.u[0] * C.v) * nx + (b.vy - K.u[1] * C.v) * ny;
+      if (vn >= 0) return;
+      const e = -vn > 60 ? 0.55 : 0;
+      const j = (-(1 + e) * vn) / (1 + un * un);
+      b.vx += j * nx; b.vy += j * ny;
+      C.v -= j * un;
+      if (-vn > 60 && C.cool <= 0) { C.cool = 0.15; this.emit('captiveHit', b, -vn); }
+    }
+
+    // ---------- the sleigh toy: a capsule gliding back and forth on its track ----------
+    stepToy(dt) {
+      const S = this.T.sleighToy, o = this.toy;
+      if (o.cool > 0) o.cool -= dt;
+      if (o.flash > 0) o.flash -= dt;
+      const amp = (S.x1 - S.x0) / 2, mid = (S.x0 + S.x1) / 2;
+      const w = o.on ? o.speed / amp : 0;
+      o.ph += w * dt;
+      o.x = mid + amp * Math.sin(o.ph);
+      o.v = amp * w * Math.cos(o.ph);
+    }
+    collideToy(b) {
+      const S = this.T.sleighToy, o = this.toy;
+      if (Math.abs(b.y - o.y) > S.rad + b.r + 1 || Math.abs(b.x - o.x) > S.len / 2 + S.rad + b.r + 1) return;
+      const ax = o.x - S.len / 2, bx = o.x + S.len / 2;
+      const cx = b.x < ax ? ax : b.x > bx ? bx : b.x, cy = o.y;
+      const dx = b.x - cx, dy = b.y - cy, rr = b.r + S.rad;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= rr * rr) return;
+      const d = Math.sqrt(d2) || 1e-6;
+      const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : 1;
+      const imp = this.respond(b, nx, ny, rr - d, 0.45, o.v, 0);
+      if (imp > 50 && o.cool <= 0) { o.cool = 0.3; o.flash = 0.3; this.emit('toyHit', b, imp); }
+    }
+
+    // ---------- ramp rails ----------
     enterRamp(b, v) {
       b.mode = 'rail';
-      b.rail = { phase: 'incline', s: 0, v: v, t: 0 };
+      b.rail = { kind: 'ski', phase: 'incline', s: 0, v: v, t: 0 };
       b.vx = 0; b.vy = 0;
       this.emit('rampEnter', b, v);
+      this.placeOnRail(b);
+    }
+    enterRail(b, kind, v) {
+      if (kind === 'ski') { this.enterRamp(b, v); return; }
+      b.mode = 'rail';
+      b.rail = { kind, phase: kind === 'bridge' ? 'incline' : 'run', s: 0, v: v, t: 0 };
+      b.vx = 0; b.vy = 0;
+      this.emit(kind + 'Enter', b, v);
       this.placeOnRail(b);
     }
 
@@ -496,6 +623,15 @@
 
     placeOnRail(b) {
       const r = b.rail;
+      if (r.kind === 'bridge' || r.kind === 'vuk') {
+        const path = r.kind === 'vuk' ? this.vukPath : r.phase === 'incline' ? this.bridgeIncline : this.bridgeRun;
+        const p = this.pathPoint(path, r.s);
+        b.x = p[0]; b.y = p[1];
+        if (r.kind === 'vuk') b.z = Math.min(12, r.s * 0.5, (path.len - r.s) * 0.5);
+        else if (r.phase === 'incline') b.z = (r.s / path.len) * 14;
+        else b.z = Math.max(0, Math.min(14, (path.len - r.s) * 0.45));
+        return;
+      }
       if (r.phase === 'incline') {
         const p = this.pathPoint(this.rampIncline, r.s);
         b.x = p[0]; b.y = p[1]; b.z = (r.s / this.rampIncline.len) * 10;
@@ -512,8 +648,58 @@
       }
     }
 
+    // leave a rail at the end of `path`, moving along its last direction
+    railExit(b, path, v, ev) {
+      const p = this.pathPoint(path, path.len);
+      const L = Math.hypot(p[2], p[3]) || 1;
+      b.mode = 'play'; b.rail = null; b.z = 0;
+      b.x = p[0]; b.y = p[1];
+      b.vx = (p[2] / L) * v; b.vy = (p[3] / L) * v;
+      this.emit(ev, b);
+    }
+
     stepRail(b, dt) {
       const r = b.rail;
+      if (r.kind === 'vuk') {
+        r.v += (this.T.vuk.v - r.v) * Math.min(1, dt * 3);
+        r.s += r.v * dt;
+        if (r.s >= this.vukPath.len) { this.railExit(b, this.vukPath, 90, 'vukExit'); return; }
+        this.placeOnRail(b);
+        return;
+      }
+      if (r.kind === 'bridge') {
+        const Bq = this.T.bridge;
+        if (r.phase === 'incline') {
+          r.v -= Bq.decel * dt;
+          r.s += r.v * dt;
+          if (r.s >= this.bridgeIncline.len) { r.phase = 'run'; r.s = 0; this.emit('bridgeTop', b, r.v); }
+          else if (r.s <= 0) {
+            const p = this.pathPoint(this.bridgeIncline, 0), L = Math.hypot(p[2], p[3]);
+            b.mode = 'play'; b.rail = null; b.z = 0;
+            b.x = p[0]; b.y = p[1] + 1;
+            b.vx = (-p[2] / L) * Math.abs(r.v); b.vy = (-p[3] / L) * Math.abs(r.v);
+            this.emit('bridgeFail', b);
+            return;
+          }
+        } else {
+          r.v += (Bq.vRun - r.v) * Math.min(1, dt * 2);
+          r.s += r.v * dt;
+          if (r.s >= this.bridgeRun.len) {
+            // the diverter at the end of the bridge sends the ball into the cathedral when the lock is lit
+            if (this.divert && !this.lock.ball) {
+              const Lk = this.lock;
+              b.mode = 'lock'; b.rail = null; b.z = 0; b.x = Lk.x; b.y = Lk.y; b.vx = 0; b.vy = 0;
+              Lk.ball = b;
+              this.emit('lock', b, 0, 'bridge');
+              return;
+            }
+            this.railExit(b, this.bridgeRun, 120, 'bridgeExit');
+            return;
+          }
+        }
+        this.placeOnRail(b);
+        return;
+      }
       const R = this.T.ramp;
       if (r.phase === 'incline') {
         r.v -= R.decel * dt;
