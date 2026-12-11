@@ -396,12 +396,14 @@
       UI().text(ctx, title, x + w / 2, y + 24 * u, { size: 17 * u, weight: 900, align: 'center', spacing: 2, color: '#ffd34a' });
       ctx.save();
       UI().rr(ctx, x + 2, y + 40 * u, w - 4, h - 42 * u, 12 * u); ctx.clip();
-      const gy = y + h - 26 * u, ppm = Math.min(w / 9, (h - 60 * u) / 3.2);
+      const gy = y + h - 22 * u, ppm = Math.min(w / 6, (h - 50 * u) / 2.7);
       const cx = x + w * 0.42;
       const T = 2.4, k = ((t + idx * 0.3) % T) / T;
-      // ground
+      // ground, with snow marks sliding past so it feels like riding
       ctx.fillStyle = '#dfe9ff'; ctx.fillRect(x, gy, w, h);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(x, gy, w, 2);
+      ctx.fillStyle = 'rgba(120,140,200,0.35)';
+      for (let i = 0; i < 8; i++) { const mx = x + ((i * 0.13 - t * 0.9) % 1 + 1) % 1 * w; ctx.fillRect(mx, gy + 6 * u + (i % 3) * 5 * u, 14 * u, 1.5); }
       let jy = 0, ang = 0, finger = null, bad = false, label = null;
       if (kind === 'jump') {
         const rx = x + w * (1.1 - k * 1.2);

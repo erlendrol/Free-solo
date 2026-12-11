@@ -155,6 +155,7 @@
       for (const e of w.events) this.onEvent(e);
       w.events.length = 0;
       G.render.update(dt, w);
+      if (G.render.tramDing) { G.render.tramDing = false; G.audio.sfx('tram'); }
       this.updatePops(dt);
       if (this.banner) { this.banner.t += dt; if (this.banner.t > 3.2) this.banner = null; }
       const r = w.r;

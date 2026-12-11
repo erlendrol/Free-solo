@@ -394,6 +394,7 @@
       for (let sx = 0; sx <= W; sx += 20) ctx.lineTo(sx, lineY(sx) - 22 * sc);
       ctx.stroke();
       const period = 36, ph = (this.t % period) / period;
+      if (ph < 0.03 && !this.tramRang) { this.tramRang = true; this.tramDing = true; } else if (ph > 0.5) this.tramRang = false;
       const tw = 120 * sc;
       const tx = -tw + ph * (W + tw * 2) * 1.6;
       if (tx < W + tw) {

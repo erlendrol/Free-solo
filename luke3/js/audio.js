@@ -13,7 +13,7 @@
     seq: null,
     songNodes: [],
     last: {},
-    SFX_GAIN: 1.6,
+    SFX_GAIN: 1.2,
     MUSIC_GAIN: 0.55,
     intensity: 0.3,
 
@@ -34,7 +34,10 @@
       const c = this.ctx;
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -14; comp.ratio.value = 3.5; comp.attack.value = 0.003; comp.release.value = 0.2;
-      comp.connect(c.destination);
+      // a brick-wall-ish limiter after the glue compressor keeps big moments from clipping
+      const lim = c.createDynamicsCompressor();
+      lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+      comp.connect(lim); lim.connect(c.destination);
       this.master = c.createGain(); this.master.gain.value = 0.9; this.master.connect(comp);
       this.sfxBus = c.createGain(); this.sfxBus.connect(this.master);
       this.musicBus = c.createGain(); this.musicBus.connect(this.master);
