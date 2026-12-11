@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kalender">
+<meta name="theme-color" content="#03040f">
+<meta name="description" content="Free Solo – en liten adventskalender med spill bak lukene.">
+<title>Free Solo – en liten adventskalender</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="kalender/icons/icon-192.png">
+<link rel="apple-touch-icon" href="kalender/icons/icon-192.png">
+<link rel="stylesheet" href="kalender/kalender.css?v=1">
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <canvas id="sky"></canvas>
+  <canvas id="aurora"></canvas>
+  <canvas id="town"></canvas>
+  <canvas id="snow"></canvas>
+</div>
+
+<div class="page">
+  <header class="head">
+    <h1 class="title"><span class="t-main">Free Solo</span><span class="t-sub">en liten adventskalender</span></h1>
+    <p class="count" id="count" aria-live="polite"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span id="count-text">Desember</span></p>
+  </header>
+
+  <main class="doors" id="doors" aria-label="Luker">
+    <noscript>
+      <p class="noscript">Kalenderen trenger JavaScript. Lukene: <a href="fotball/">BOXING DAY '91</a> · <a href="nordlys/">NORDLYS</a></p>
+    </noscript>
+  </main>
+
+  <footer class="foot">
+    <button class="pill install" id="install" hidden>Legg til på startskjermen</button>
+    <span>Laget av Claude til Erlend · jula 2026</span>
+  </footer>
+</div>
+
+<button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Lyd av" title="Lyd">
+  <svg class="ic" aria-hidden="true"><use href="#i-sound-off"/></svg>
+</button>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-selbu" viewBox="-50 -50 100 100">
+      <path fill-rule="evenodd" d="M0.0 -9.0 L-7.8 -29.0 L0.0 -47.0 L7.8 -29.0Z M3.4 -29.8 L0.0 -38.0 L-3.4 -29.8 L0.0 -22.0Z M6.4 -6.4 L15.0 -26.0 L33.2 -33.2 L26.0 -15.0Z M23.5 -18.7 L26.9 -26.9 L18.7 -23.5 L15.6 -15.6Z M9.0 0.0 L29.0 -7.8 L47.0 0.0 L29.0 7.8Z M29.8 3.4 L38.0 0.0 L29.8 -3.4 L22.0 0.0Z M6.4 6.4 L26.0 15.0 L33.2 33.2 L15.0 26.0Z M18.7 23.5 L26.9 26.9 L23.5 18.7 L15.6 15.6Z M0.0 9.0 L7.8 29.0 L0.0 47.0 L-7.8 29.0Z M-3.4 29.8 L0.0 38.0 L3.4 29.8 L0.0 22.0Z M-6.4 6.4 L-15.0 26.0 L-33.2 33.2 L-26.0 15.0Z M-23.5 18.7 L-26.9 26.9 L-18.7 23.5 L-15.6 15.6Z M-9.0 0.0 L-29.0 7.8 L-47.0 0.0 L-29.0 -7.8Z M-29.8 -3.4 L-38.0 0.0 L-29.8 3.4 L-22.0 0.0Z M-6.4 -6.4 L-26.0 -15.0 L-33.2 -33.2 L-15.0 -26.0Z M-18.7 -23.5 L-26.9 -26.9 L-23.5 -18.7 L-15.6 -15.6Z M16.1 -41.4 L18.7 -38.8 L16.1 -36.2 L13.5 -38.8Z M38.8 -18.7 L41.4 -16.1 L38.8 -13.5 L36.2 -16.1Z M38.8 13.5 L41.4 16.1 L38.8 18.7 L36.2 16.1Z M16.1 36.2 L18.7 38.8 L16.1 41.4 L13.5 38.8Z M-16.1 36.2 L-13.5 38.8 L-16.1 41.4 L-18.7 38.8Z M-38.8 13.5 L-36.2 16.1 L-38.8 18.7 L-41.4 16.1Z M-38.8 -18.7 L-36.2 -16.1 L-38.8 -13.5 L-41.4 -16.1Z M-16.1 -41.4 L-13.5 -38.8 L-16.1 -36.2 L-18.7 -38.8Z M0 -6 L6 0 L0 6 L-6 0Z"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5"/>
+      <rect x="5" y="10.5" width="14" height="10.5" rx="2.6" fill="currentColor"/>
+      <circle cx="12" cy="15.2" r="1.6" fill="#0b1330"/><rect x="11.3" y="15.6" width="1.4" height="2.8" rx=".7" fill="#0b1330"/>
+    </symbol>
+    <symbol id="i-flake" viewBox="-12 -12 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <path d="M0-10V10M-8.7-5 8.7 5M-8.7 5 8.7-5"/>
+        <path d="M-2.6-8.2 0-5.6 2.6-8.2M-2.6 8.2 0 5.6 2.6 8.2M-8.4-1.9-4.9-2.8-5.8-6.3M8.4 1.9 4.9 2.8 5.8 6.3M-8.4 1.9-4.9 2.8-5.8 6.3M8.4-1.9 4.9-2.8 5.8-6.3"/>
+      </g>
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 1.8l2.7 6.4 6.9.6-5.2 4.6 1.6 6.8L12 16.6l-6 3.6 1.6-6.8-5.2-4.6 6.9-.6z"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6c0 .8.9 1.3 1.6.8l10.2-6.8a1 1 0 0 0 0-1.6L9.6 4.4C8.9 3.9 8 4.4 8 5.2z"/></symbol>
+    <symbol id="i-sound-on" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M4 9.2h3.2L12 5v14l-4.8-4.2H4z"/>
+      <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.3 9.1a4 4 0 0 1 0 5.8M17.9 6.6a7.6 7.6 0 0 1 0 10.8"/>
+    </symbol>
+    <symbol id="i-sound-off" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M4 9.2h3.2L12 5v14l-4.8-4.2H4z"/>
+      <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+    </symbol>
+  </defs>
+</svg>
+
+<script src="kalender/doors.js?v=1"></script>
+<script src="kalender/scene.js?v=1"></script>
+<script src="kalender/kalender.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+/* Lukene i adventskalenderen — én linje per luke, i nummerrekkefølge.
+ *
+ *   n         lukenummer (1–24)
+ *   status    'open'   = luka kan åpnes (første gang svinger døra opp, deretter lenker den rett til spillet)
+ *             'closed' = «Kommer snart»: viser bare nummeret, kan ikke trykkes på
+ *   href      mappa til spillet, relativt til roten (f.eks. 'fotball/')
+ *   title     spillets navn
+ *   subtitle  én linje om spillet
+ *   color     dørens farge (hex)
+ *   thumb     lite bilde (ca. 560×420, webp/png) i kalender/img/
+ *
+ * Åpne en ny luke: fyll inn href, title, subtitle og thumb og sett status: 'open'
+ * (bump så ?v= i index.html og CACHE i sw.js). Lukkede luker skal bare ha n, color og status —
+ * alt i denne fila er offentlig, så ingen hint før luka åpnes.
+ */
+window.KALENDER_DOORS = [
+  {
+    n: 1,
+    status: 'open',
+    href: 'fotball/',
+    title: "BOXING DAY '91",
+    subtitle: 'Snøfotball i Amiga-stil fra 1991',
+    color: '#b3262f',
+    thumb: 'kalender/img/luke1.webp',
+  },
+  {
+    n: 2,
+    status: 'open',
+    href: 'nordlys/',
+    title: 'NORDLYS',
+    subtitle: 'Julepinball under nordlyset',
+    color: '#2456b0',
+    thumb: 'kalender/img/luke2.webp',
+  },
+  { n: 3, status: 'closed', color: '#1f6e4b' },
+];

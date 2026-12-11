@@ -1,0 +1,18 @@
+{
+  "id": "./index.html",
+  "name": "Free Solo – adventskalender",
+  "short_name": "Kalender",
+  "description": "En liten adventskalender med spill bak lukene.",
+  "lang": "nb",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#03040f",
+  "theme_color": "#03040f",
+  "icons": [
+    { "src": "kalender/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "kalender/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "kalender/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
