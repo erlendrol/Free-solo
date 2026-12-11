@@ -109,9 +109,9 @@
       { id: 'cabin', rad: 1.5, e: 0.4, style: 'cabin',
         pts: [[232, 431], [194, 444], ...arc(200, 476, 13, -125, 20, 10), [200, 523], [224, 555], [232, 561]] },
       // centre bell holder (peaked top so nothing can rest on it)
-      { id: 'lysBlock', rad: 1.5, e: 0.4, style: 'block', pts: [[99, 456], [99, 450], [120, 442], [141, 450], [141, 456], [99, 456]] },
+      { id: 'lysBlock', rad: 1.5, e: 0.4, style: 'block', pts: [[102, 456], [102, 450], [121, 442], [141, 450], [141, 456], [102, 456]] },
       // the tram lane (between the ski jump hill and the bells): right-hand guide
-      { id: 'tramR', rad: 1.5, e: 0.4, style: 'guide', pts: [[99, 456], [99, 474]] },
+      { id: 'tramR', rad: 1.5, e: 0.4, style: 'guide', pts: [[102, 456], [102, 474]] },
       // the reindeer stable on the right side of the town (R-E-N targets on its left face; peaked roof)
       { id: 'stable', rad: 1.5, e: 0.4, style: 'stable', pts: [[190, 328], [201, 318], [213, 327], [213, 368], [203, 368], [190, 328]] },
       // bridge ramp mouth: left post wall
@@ -135,7 +135,7 @@
       { x: 104, y: 191, r: 2.5, e: 0.6 }, // cathedral door posts
       { x: 98, y: 228, r: 2.5, e: 0.6 },
       { x: 153, y: 470, r: 2.5, e: 0.6 }, // bridge mouth post
-      { x: 99, y: 475, r: 2.5, e: 0.6 },  // tram lane post
+      { x: 102, y: 475, r: 2.5, e: 0.6 }, // tram lane post
       { x: 24, y: 692, r: 3, e: 0.6 },   // separator tops
       { x: 216, y: 692, r: 3, e: 0.6 },
       { x: 42, y: 722, r: 3, e: 0.6 },   // sling corners
@@ -160,9 +160,9 @@
     drops: bank([200, 523], [224, 555], 3, 3, ['d1', 'd2', 'd3']),
     standups: [
       // the three bells under the wharf houses (light the cathedral lock)
-      { id: 'L', a: [101, 459.5], b: [112, 459.5], letter: 'L' },
-      { id: 'Y', a: [114.5, 459.5], b: [125.5, 459.5], letter: 'Y' },
-      { id: 'S', a: [128, 459.5], b: [139, 459.5], letter: 'S' },
+      { id: 'L', a: [104, 459.5], b: [114.3, 459.5], letter: 'L' },
+      { id: 'Y', a: [116.3, 459.5], b: [126.7, 459.5], letter: 'Y' },
+      { id: 'S', a: [128.7, 459.5], b: [139, 459.5], letter: 'S' },
       { id: 'K', a: [46.2, 553.2], b: [40.2, 566.8], letter: 'K' }, // on the hill face next to the orbit
       // R-E-N (reindeer) on the stable's face: the upper-left flipper's long shot
       ...bank([190, 328], [203, 368], 3, 3.2, ['R', 'E', 'N']).map((t) => Object.assign(t, { letter: t.id, group: 'ren' })),
@@ -186,7 +186,7 @@
     // trigger lines (no collision); `dir` = direction that counts
     triggers: [
       { id: 'spinner', a: [10, 502], b: [32, 502], dir: [0, -1], spin: 0 },
-      { id: 'tramSpin', a: [81, 483], b: [98, 483], dir: [0, -1], spin: 1 },
+      { id: 'tramSpin', a: [81, 483], b: [101, 483], dir: [0, -1], spin: 1 },
       // reindeer boost: the sleigh lane pulls a ball that makes it this far round the top loop
       { id: 'boost', a: [10, 530], b: [32, 530], dir: [0, -1], boost: 830 },
       { id: 'orbitIn', a: [10, 470], b: [32, 470], dir: [0, -1] },
@@ -194,7 +194,7 @@
       { id: 'laneExit', a: [233, 150], b: [247, 150], dir: [0, -1] },
     ],
     spinner: { x: 21, y: 502, w: 20 },
-    spinners: [{ id: 'spinner', x: 21, y: 502, w: 20 }, { id: 'tramSpin', x: 89.5, y: 483, w: 16 }],
+    spinners: [{ id: 'spinner', x: 21, y: 502, w: 20 }, { id: 'tramSpin', x: 91, y: 483, w: 19 }],
     // the chimney: a scoop whose up-kicker (VUK) sends the ball up a wireform to the upper-right flipper
     saucer: { id: 'saucer', x: 200, y: 476, capR: 13.5, maxV: 1100 },
     // the cathedral lock (hole at the back of the alcove)
@@ -246,7 +246,7 @@
   // the run climbs from the lane mouth over the bridge to the station by the Tyholt tower, then a helix spirals
   // down round the tower and joins the ski jump wire (back to the right inlane)
   const HX = 182, HY = 112;
-  const tramRun = chaikin([[90, 444], [91, 425], [96, 396], [106, 362], [119, 325], [133, 288], [146, 252], [156, 218], [163, 186], [167, 156], [168.6, 132], [169, 118], [169, 112]], 3);
+  const tramRun = chaikin([[91, 444], [91.5, 425], [96, 396], [106, 362], [119, 325], [133, 288], [146, 252], [156, 218], [163, 186], [167, 156], [168.6, 132], [169, 118], [169, 112]], 3);
   const helix = [];
   for (let a = 180; a <= 675; a += 7.5) {
     const u = (a - 180) / 495, r = 13.5 - u * 2.5, t = (a * Math.PI) / 180;
@@ -255,8 +255,8 @@
   const hEnd = helix[helix.length - 1];
   const tramOut = chaikin([hEnd, [hEnd[0] + 5, hEnd[1] + 4.6], [200, 110], [206, 112.4], [212, 112]], 2).slice(1);
   T.tram = {
-    entry: { a: [81.5, 474], b: [97.5, 474], dir: [0, -1] },
-    incline: [[89.5, 476], [89.5, 460], [90, 444]],
+    entry: { a: [81.5, 474], b: [100.5, 474], dir: [0, -1] },
+    incline: [[91, 476], [91, 460], [91, 444]],
     run: tramRun, helix, path: tramRun.concat(helix.slice(1), tramOut),
     helixC: [HX, HY], helixR: 13.5,
     stationI: tramRun.length - 1, helixEndI: tramRun.length - 2 + helix.length,
@@ -268,11 +268,12 @@
   // over the town and drops it down the chimney ----------
   T.sleigh = {
     home: [196, 66], station: [169, 112],
-    deliver: chaikin([[169, 112], [158, 98], [138, 80], [110, 70], [80, 78], [58, 104], [52, 140], [60, 178], [80, 214], [108, 252], [138, 292], [166, 334], [190, 380], [205, 420], [205, 450], [200, 474]], 3),
+    // take off to the right, loop round in front of the moon, sweep over the sky and the town, down the chimney
+    deliver: chaikin([[169, 112], [184, 104], [198, 94], [204, 82], [194, 72], [170, 72], [138, 78], [106, 86], [80, 102], [62, 128], [58, 160], [68, 196], [90, 234], [120, 274], [150, 316], [178, 358], [198, 402], [206, 436], [204, 460], [200, 474]], 3),
     back: chaikin([[200, 474], [212, 440], [222, 380], [224, 300], [218, 220], [208, 150], [200, 100], [196, 66]], 3),
-    toStation: chaikin([[196, 66], [186, 80], [174, 98], [169, 112]], 2),
+    toStation: chaikin([[196, 66], [180, 74], [164, 90], [162, 104], [169, 112]], 2),
     v: 250, vBack: 300,
-    zHome: 44, zStation: 34, zPeak: 62, zDrop: 14,
+    zHome: 44, zStation: 34, zPeak: 52, zDrop: 14,
   };
 
   // ---------- depth: a part at height z is drawn PZ units higher (towards the player's eye) and a little larger;

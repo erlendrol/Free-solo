@@ -179,6 +179,7 @@
         { label: 'HOW TO PLAY', action: () => G.setScene('howto') },
         { label: 'SETTINGS', action: () => G.setScene('settings', { back: 'title' }) },
         { label: 'CREDITS', action: () => G.setScene('credits') },
+        { label: 'CALENDAR', action: () => G.toCalendar() },
       );
       if (G.installPrompt && !G.isStandalone()) items.push({ label: 'INSTALL APP', action: () => G.promptInstall() });
       if (G.portrait) {
@@ -247,6 +248,13 @@
     if (G.input.touchSeen && !(G.isStandalone && G.isStandalone()) && !G.isFullscreen()) G.goFullscreen();
     G.setScene('game', { restore: s, mode: s.mode });
   };
+  // back to the advent calendar (the site root; this game lives in /nordlys/)
+  G.toCalendar = function () {
+    try { G.scene && G.scene.save && G.scene.save(); } catch (e) { /* ignore */ }
+    G.log('to calendar');
+    G.leaving = true;
+    location.assign('../');
+  };
   G.playNow = function () { if (G.savedGame()) G.continueGame(); else G.startGame(); };
   G.toggleMusic = function () {
     const S = G.settings;
@@ -261,8 +269,8 @@
   };
 
   // ================= GAME =================
-  const SHOT_POS = { ski: [63, 452], bridge: [167, 410], loop: [21, 260], chimney: [200, 476], lock: [76, 207], snowball: [178, 296], drops: [210, 540], bells: [120, 462], sleigh: [146, 204] };
-  const SHOT_COL = { ski: 'blue', bridge: 'red', loop: 'green', chimney: 'gold', lock: 'purple', snowball: 'cyan', drops: 'gold', bells: 'gold', sleigh: 'gold' };
+  const SHOT_POS = { ski: [63, 452], bridge: [167, 410], loop: [21, 260], chimney: [200, 476], lock: [76, 207], snowball: [178, 296], drops: [210, 540], bells: [120, 462], sleigh: [146, 204], tram: [169, 100], reindeer: [196, 348] };
+  const SHOT_COL = { ski: 'blue', bridge: 'red', loop: 'green', chimney: 'gold', lock: 'purple', snowball: 'cyan', drops: 'gold', bells: 'gold', sleigh: 'gold', tram: 'orange', reindeer: 'red' };
   const flashShot = (R, shot, size, dur) => { const p = SHOT_POS[shot]; if (p) R.flash(p[0], p[1], SHOT_COL[shot], dur || 0.6, size || 2); };
   const fxMap = (scene) => (type, d) => {
     const g = scene.g, A = G.audio, R = G.render;
@@ -288,14 +296,36 @@
         break;
       case 'bellsDone': A.sfx('bells', 120); D.flash('BELLS', '+25,000', 1.2, 2); break;
       case 'lockLit': A.sfx('bells', 76); D.flash('LOCK IS LIT', 'BRIDGE OR CATHEDRAL', 2.2, 3); flashShot(R, 'lock', 2); scene.tip('lockLit', 'TIP: UPPER RIGHT FLIPPER', 'AIMS AT THE CATHEDRAL'); break;
-      case 'spin': A.sfx('spin', 18); break;
+      case 'spin': A.sfx('spin', d.id === 'tramSpin' ? 90 : 18); break;
+      case 'tramEnter': A.sfx('rampUp', 90); break;
+      case 'tramClimb': A.sfx('tramBell', 90); R.flasher('flTram', 0.3); break;
+      case 'tramFail': scene.tip('tramFail', 'ALMOST!', 'THE TRAM NEEDS A HARD SHOT'); break;
+      case 'tram':
+        A.sfx('tramBell', 170); G.shows.tram(d); R.flasher('flTram', 0.6); R.flash(169, 100, 'orange', 0.6, 2);
+        if (d.end) { R.sparks(169, 100, 18, '#ffc070', 120); scene.tip('lian', 'END OF THE LINE', 'THE SLEIGH IS CALLED'); }
+        else scene.tip('tram', 'GRAKALLBANEN', '3 STOPS CALL THE SLEIGH');
+        break;
+      case 'helix': A.sfx('helix', 182); break;
+      case 'tramWire': A.sfx('wire', 212); break;
+      case 'reindeer': A.sfx('reindeer', 196, d.i); R.sparks(193, 348, 6, '#ff8090', 70); scene.tip('ren', 'R-E-N REINDEER', 'ALL 3 CALL THE SLEIGH'); break;
+      case 'renDone': A.sfx('bells', 196); D.flash('REINDEER', '+25,000', 1.2, 2); break;
+      case 'sleighLit':
+        A.sfx('sleighBells', 196); G.shows.sleighLit(d.src); R.flash(169, 100, 'red', 0.8, 2.5);
+        scene.tip('sleighLit', 'THE SLEIGH WAITS', 'AT THE TOP OF THE TRAM');
+        break;
+      case 'sleighBoard': A.sfx('sleighBells', 169); A.sfx('boost', 169); R.sparks(169, 95, 16, '#fff4c0', 110); break;
+      case 'delivery':
+        A.jingle(G.music.extra, g.mb ? G.music.multi : G.music.main); G.shows.delivery(d); R.puff(200, 470, 16); R.confetti(200, 470, 30); R.flasher('flCabin', 0.8); R.kick(3); G.vibrate([30, 30, 30]);
+        break;
+      case 'sleighDrop': R.puff(214, 446, 10); break;
+      case 'sleighHome': break;
       case 'boost': A.sfx('boost', 20); R.sparks(21, 528, 8, '#60ff9a', 70); break;
       case 'orbitIn': break;
       case 'orbit': A.sfx('bells', 60); R.startSleigh(); G.shows.sleigh(d.n, d.val); R.flasher('flLeft', 0.45); break;
       case 'rampEnter': A.sfx('rampUp', 63); break;
       case 'rampFail': if (d.bridge) scene.tip('bridgeFail', 'ALMOST!', 'HIT THE BRIDGE HARDER'); else scene.tip('rampFail', 'ALMOST!', 'HIT THE SKI JUMP HARDER'); break;
       case 'jump': A.sfx('jump', 140); G.shows.jump(d.m, d.record); R.flasher('flSki', 0.5); break;
-      case 'rampLand': A.sfx('wire', 225); R.puff(212, 112, 12); break;
+      case 'rampLand': A.sfx('wire', 225); R.puff(212, 107, 12); break;
       case 'rampExit': break;
       case 'bridgeEnter': A.sfx('rampUp', 170); break;
       case 'bridge': A.sfx('bridge', 120); G.shows.bridge(d.n, d.val); break;
@@ -334,7 +364,7 @@
       case 'jackpot':
         A.jingle(G.music.jackpot, G.music.multi); G.shows.jackpot(d.value);
         flashShot(R, d.where, 3, 0.9); R.flash(120, 300, 'gold', 0.8, 4); R.kick(5); R.confetti(SHOT_POS[d.where][0], SHOT_POS[d.where][1], 30); R.fireworks(3); G.vibrate([30, 40, 30]);
-        R.flasher(d.where === 'ski' ? 'flSki' : 'flCabin', 0.7);
+        R.flasher(d.where === 'ski' ? 'flSki' : d.where === 'tram' ? 'flTram' : 'flCabin', 0.7);
         break;
       case 'superLit': D.flash('SUPER JACKPOT', 'IS LIT AT THE CATHEDRAL', 2.2, 4); break;
       case 'superJackpot':
@@ -476,10 +506,15 @@
       for (let i = 0; i < 7; i++) UI.text(ctx, G.LETTERS[i], x + 40 + i * 9, y - 1, g.letters[i] ? ['#ff6070', '#ffd36a', '#6aa8ff', '#7fe08a'][i % 4] : '#2a3058');
       y += 13;
       UI.small(ctx, 'MODES', x, y, col);
-      G.MODES.forEach((m, i) => { const st = g.modes[i], run = g.cur && g.cur.i === i; UI.small(ctx, m.short, x + 40 + i * 22, y, run ? (Math.floor(G.sceneTime * 4) % 2 ? '#ffffff' : '#ff9aa8') : st === 2 ? '#7fe08a' : st === 1 ? '#8a7060' : '#3a4270'); });
+      const mw = Math.max(18, Math.min(22, Math.floor((r.w - 54 - G.safe.l) / G.MODES.length)));
+      G.MODES.forEach((m, i) => { const st = g.modes[i], run = g.cur && g.cur.i === i; UI.small(ctx, m.short, x + 40 + i * mw, y, run ? (Math.floor(G.sceneTime * 4) % 2 ? '#ffffff' : '#ff9aa8') : st === 2 ? '#7fe08a' : st === 1 ? '#8a7060' : '#3a4270'); });
       y += 11;
       if (g.cur) { UI.small(ctx, 'TIME', x, y + 1, col); UI.text(ctx, g.cur.def.name + ' ' + Math.max(0, Math.ceil(g.cur.t)), x + 40, y, '#ffffff'); y += 13; }
       if (g.locked || g.lockLit) { UI.small(ctx, 'LOCK', x, y + 1, col); UI.text(ctx, g.locked + ' / ' + G.LOCKS + (g.lockLit ? '  LIT' : ''), x + 40, y, '#d8a0ff'); y += 13; }
+      UI.small(ctx, 'TRAM', x, y + 1, col);
+      if (g.sleighLit) UI.text(ctx, 'SLEIGH WAITS', x + 40, y, Math.floor(G.sceneTime * 3) % 2 ? '#ff8090' : '#ffd36a');
+      else UI.text(ctx, G.STATIONS.map((n, i) => (i < g.stations ? '#' : '-')).join(' ') + '  ' + G.STATIONS[g.stations], x + 40, y, '#ffc890');
+      y += 13;
       // backglass in the right panel
       drawBackglass(ctx, L.panelR, Math.max(30, Math.round((L.panelR.h - L.panelR.w * 1.25) / 2)));
       // control help at the bottom of the left panel
@@ -802,8 +837,8 @@
       drawFrame(ctx, Attract.game, G.sceneTime);
       UI.dim(ctx, 0.82);
       const W = G.W, x = Math.round(W / 2 - Math.min(W - 10, 250) / 2), w = Math.min(W - 10, 250);
-      const lh = G.clamp(Math.floor((G.H - 110) / 19), 7, 11);
-      let y = Math.max(8, Math.round((G.H - 40 - (lh * 16 + 70)) / 2));
+      const lh = G.clamp(Math.floor((G.H - 110) / 21), 7, 11);
+      let y = Math.max(8, Math.round((G.H - 40 - (lh * 18 + 70)) / 2));
       const H1 = (s) => { UI.text(ctx, s, W / 2, y, '#ffd36a', 'center'); y += 12; };
       const P = (s, c) => { UI.small(ctx, s, x, y, c || '#c8d0f0'); y += lh; };
       H1('HOW TO PLAY');
@@ -819,15 +854,17 @@
       y += 3;
       H1('THE TABLE');
       P('3 PRESENTS LIGHT A MODE - SHOOT THE CHIMNEY TO START:', '#ff8a96');
-      P('  PRESENT HUNT, SLEIGH RIDE, GRANASEN, CHIMNEY RUSH.', '#ff8a96');
+      P('  PRESENT HUNT, SLEIGH RIDE, GRANASEN, RUSH, TRAM RUN.', '#ff8a96');
       P('3 BELLS LIGHT THE LOCK: BRIDGE OR CATHEDRAL (UPPER', '#d8a0ff');
       P('  RIGHT FLIPPER). 2 LOCKS = MIDNIGHT MULTIBALL.', '#d8a0ff');
-      P('  JACKPOTS: SKI JUMP + BRIDGE, SUPER: CATHEDRAL.', '#d8a0ff');
-      P('UPPER LEFT FLIPPER: SNOWBALL (5 = EXTRA BALL).', '#9cf0ff');
+      P('  JACKPOTS: SKI JUMP, BRIDGE, TRAM. SUPER: CATHEDRAL.', '#d8a0ff');
+      P('UPPER LEFT FLIPPER: SNOWBALL (5 = EXTRA BALL), R-E-N.', '#9cf0ff');
+      P('TRAM (CENTRE LANE): 3 STOPS OR R-E-N CALL THE SLEIGH -', '#ffc890');
+      P('  IT FLIES THE BALL DOWN THE CHIMNEY: MODE + LETTER.', '#ffc890');
       P('SLEIGH LOOP, J-U-L LANES (BONUS X), COMBOS, K = KICKBACK.', '#b0ffb8');
       y += 2;
-      P('EVERY MODE COMPLETED AND EVERY MULTIBALL FEAT', '#ffffff');
-      P('LIGHTS A LETTER OF N-O-R-D-L-Y-S ON THE TREE.', '#ffffff');
+      P('MODES, MULTIBALL FEATS AND THE FIRST DELIVERY', '#ffffff');
+      P('LIGHT THE LETTERS OF N-O-R-D-L-Y-S ON THE TREE.', '#ffffff');
       P('ALL 7: SHOOT THE CHIMNEY FOR THE NORDLYS FINALE.', '#7fe08a');
       this.drawButtons(ctx);
     },

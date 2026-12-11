@@ -1,6 +1,6 @@
 'use strict';
-// Shot windows: for each flipper, sweep the flip timing in 2.5 ms steps and report how many ms of timing
-// send the ball to each target first. Techniques: from a cradle (hold the flipper up, drop it, flip after d)
+// Shot windows: for each flipper, sweep the flip timing in 2.5 ms steps (table time) and report how many ms of
+// real timing send the ball to each target first (the table runs at PHYS.timeScale, so real ms = table ms / scale). Techniques: from a cradle (hold the flipper up, drop it, flip after d)
 // and live (the ball comes down the feeding lane, flip at t).
 // usage: node tools/windows.js [flippers=L,R,UL,UR] [json-overrides-for-PHYS] [v]
 const G = require('./load.js')();
@@ -9,7 +9,7 @@ const which = (process.argv[2] || 'L,R,UL,UR').split(',');
 if (process.argv[3] && process.argv[3] !== '-') Object.assign(G.PHYS, JSON.parse(process.argv[3]));
 const verbose = process.argv[4] === 'v';
 const NAMES = {
-  rampTop: 'SKIJUMP', bridgeTop: 'BRIDGE', saucer: 'CHIMNEY', lock: 'LOCK', captiveHit: 'SNOWBALL', toyHit: 'SLEIGH',
+  rampTop: 'SKIJUMP', bridgeTop: 'BRIDGE', tramTop: 'TRAM', 'su:R': 'REN', 'su:E': 'REN', 'su:N': 'REN', saucer: 'CHIMNEY', lock: 'LOCK', captiveHit: 'SNOWBALL', toyHit: 'SLEIGH',
   drop: 'PRESENTS', orbitTop: 'LOOP', 'su:K': 'K', 'su:L': 'BELLS', 'su:Y': 'BELLS', 'su:S': 'BELLS', top: 'LANES', bumper: 'BUMPERS',
 };
 // where a ball starts for each flipper: [x, y, vx, vy] cradle / live
@@ -60,7 +60,8 @@ for (const live of [false, true]) for (const id of which) {
   }
   const key = (live ? 'live ' : 'cradle ') + id;
   out[key] = counts;
-  console.log(key.padEnd(10), Object.entries(counts).filter(([k]) => k !== 'none').sort((a, b) => b[1] - a[1]).map(([k, c]) => `${k} ${Math.round(c * 2.5)}ms`).join(', '), `| weak(<500px/s) ${Math.round((weak / Math.max(1, n)) * 100)}%`);
+  const ms = (c) => Math.round((c * 2.5) / G.PHYS.timeScale);
+  console.log(key.padEnd(10), Object.entries(counts).filter(([k]) => k !== 'none').sort((a, b) => b[1] - a[1]).map(([k, c]) => `${k} ${ms(c)}ms`).join(', '), `| weak(<500px/s) ${Math.round((weak / Math.max(1, n)) * 100)}%`);
   if (verbose) console.log(rows.join('\n'));
 }
 module.exports = out;

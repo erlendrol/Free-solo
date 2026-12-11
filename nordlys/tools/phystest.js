@@ -55,6 +55,7 @@ function pip(pts, x, y) {
 const BLOCKS = [
   T.walls.find((w) => w.id === 'cabin').pts,
   T.walls.find((w) => w.id === 'lysBlock').pts,
+  T.walls.find((w) => w.id === 'stable').pts,
 ];
 // the snowball channel behind the captive ball's rest spot is off limits for a play ball's centre
 const CAPV = (() => { const K = T.captive; const nx = -K.u[1], ny = K.u[0]; const h = K.half - 1.5; const p = (s, o) => [K.m[0] + K.u[0] * s + nx * o, K.m[1] + K.u[1] * s + ny * o]; return [p(4, -h), p(K.L + 6, -h), p(K.L + 6, h), p(4, h)]; })();
@@ -187,6 +188,8 @@ if (!process.env.ONLY2)
   const cls = (ev) => {
     for (const e of ev) {
       if (e === 'rampTop') return 'ramp';
+      if (e === 'tramTop') return 'tram';
+      if (e === 'standup:R' || e === 'standup:E' || e === 'standup:N') return 'REN';
       if (e === 'bridgeTop') return 'bridge';
       if (e === 'lock') return 'lock';
       if (e === 'captiveHit') return 'snowball';
@@ -224,7 +227,7 @@ if (!process.env.ONLY2)
       const c = cls(ev);
       counts[c] = (counts[c] || 0) + 1; n++;
     }
-    const pct = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((v / n) * 100)}% (~${Math.round(v * 2.5)} ms)`).join(', ');
+    const pct = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((v / n) * 100)}% (~${Math.round((v * 2.5) / G.PHYS.timeScale)} ms)`).join(', ');
     console.log(`[4] ${side} flipper, cradle -> drop -> flip, delay 50..500 ms, first target within 2.5 s: ${pct}`);
   }
 }

@@ -1,13 +1,15 @@
 # Browser test: layouts, multitouch flippers (lower + upper move together), plunger, nudge, pause/back, settings incl.
 # GRAPHICS MODERN/1992, continue after reload, old saves discarded, forced mode / lock multiball / wizard,
-# full game flow, errors, frame time.
-# usage: (python3 -m http.server 8092 in repo root) python3 nordlys/tools/browser_test.py [outdir]
+# tram -> reindeer sleigh -> chimney delivery, 10% slow table clock, full game flow, errors, frame time,
+# CALENDAR menu item + Android back on the title -> '../'.
+# usage: (python3 -m http.server 8092 in repo root) [NORDLYS_PORT=8092] python3 nordlys/tools/browser_test.py [outdir] [view names]
 import asyncio, sys, json, os
 from playwright.async_api import async_playwright
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/pb_shots'
 import os; os.makedirs(OUT, exist_ok=True)
 URL = 'http://localhost:' + os.environ.get('NORDLYS_PORT', '8092') + '/nordlys/index.html'
 VIEWS = [(1280, 800, 1, False, 'tab_land_pc'), (800, 1280, 2, True, 'tab_port'), (915, 412, 2.625, True, 'phone_land'), (412, 915, 2.625, True, 'phone_port'), (1280, 800, 2, True, 'tab_land_touch')]
+if len(sys.argv) > 2: VIEWS = [v for v in VIEWS if v[4] in sys.argv[2].split(',')]
 fails = []
 def check(ok, msg):
     if not ok: fails.append(msg); print('  FAIL', msg)
@@ -91,6 +93,9 @@ async def run(b, w, h, dpr, touch, name):
         fl = await page.evaluate("G.scene.g.w.flippers.map(f=>f.pressed)")
         await page.keyboard.up('KeyZ'); await page.keyboard.up('KeyM')
         check(fl == [True, True, True, True], f'{name} key flippers {fl}')
+    # the table runs 10% slow: table clock / game clock ~ 0.9
+    tr = await page.evaluate("(()=>{const g=G.scene.g; return {w:g.w.time, g:g.time}})()")
+    check(tr['g'] > 1 and abs(tr['w'] / tr['g'] - 0.9) < 0.03, f'{name} table time scale {tr}')
     # let a bot play a bit and screenshot the action
     await page.evaluate("window.__bot = new G.Bot(G.scene.g, 0.95); window.__bi = setInterval(()=>{ if (G.sceneName==='game' && !G.scene.paused) window.__bot.update(1/60); }, 16)")
     for i in range(3):
@@ -166,6 +171,19 @@ async def run(b, w, h, dpr, touch, name):
     check(wz['mb'] == 'wizard' and wz['balls'] >= 3, f'{name} NORDLYS wizard {wz}')
     await page.screenshot(path=f'{OUT}/{name}_7w_wizard.png')
     print('  multiball', mb, 'wizard', wz)
+    # Gråkallbanen + the reindeer sleigh: R-E-N lights it, a tram ride boards it, it delivers down the chimney
+    await page.evaluate("(()=>{const g=G.scene.g; g.ballSave=30; for(const b of g.w.balls.slice(1)) g.w.removeBall(b); g.mb=null; g.wiz=null; g.wizardLit=false; g.cur=null; g.modeLit=false; g.letters=[0,0,0,0,0,0,0].map(Boolean); g.endMultiball && 0; g.onStandup({id:'R'}); g.onStandup({id:'E'}); g.onStandup({id:'N'}); })()")
+    await page.wait_for_timeout(1800)
+    await page.screenshot(path=f'{OUT}/{name}_7s_sleighready.png')
+    sl = await page.evaluate("({lit:G.scene.g.sleighLit, st:G.scene.g.w.sl.state})")
+    check(sl['lit'] and sl['st'] == 'ready', f'{name} sleigh waits at the tram station {sl}')
+    await page.evaluate("(()=>{const g=G.scene.g; const b=g.w.balls.find(b=>b.mode==='play')||g.w.balls[0]; if(g.w.saucer.ball===b) g.w.saucer.ball=null; if(g.w.lock.ball===b) g.w.lock.ball=null; b.mode='play'; b.rail=null; b.z=0; b.x=89.5; b.y=492; b.vx=0; b.vy=-640; })()")
+    await page.wait_for_timeout(2300)
+    await page.screenshot(path=f'{OUT}/{name}_7t_sleighflight.png')
+    await page.wait_for_timeout(3200)
+    dv = await page.evaluate("({d:G.scene.g.deliveries, cur:G.scene.g.cur&&G.scene.g.cur.def.id, letters:G.scene.g.lettersLit})")
+    check(dv['d'] == 1 and dv['cur'] is not None and dv['letters'] >= 1, f'{name} sleigh delivery down the chimney {dv}')
+    await page.screenshot(path=f'{OUT}/{name}_7u_delivered.png')
     # ---- full flow: last ball, high score -> drain -> bonus -> game over -> initials -> scores ----
     await page.evaluate("clearInterval(window.__bi)")
     await page.evaluate("(()=>{const g=G.scene.g; g.ball=3; g.extraBalls=0; g.score=2500000; g.ballSave=0; g.bonus=12345; g.bonusX=3; g.mb=null; g.cur=null; g.timers.length=0; g.pending=0; for(const b of g.w.balls){ if(b.mode!=='play'){b.mode='play'; b.rail=null; b.z=0; if(g.w.saucer.ball===b) g.w.saucer.ball=null; if(g.w.lock.ball===b) g.w.lock.ball=null;} b.x=120;b.y=870;b.vx=0;b.vy=200;} })()")
@@ -209,6 +227,15 @@ async def run(b, w, h, dpr, touch, name):
     await tap(spot['x'], spot['y']); await page.wait_for_timeout(700)
     st = await page.evaluate("({scene:G.sceneName, score:G.scene.g&&G.scene.g.score, ball:G.scene.g&&G.scene.g.ball})")
     check(st['scene'] == 'game' and st['score'] == 0 and st['ball'] == 1, f'{name} fresh game after old save {st}')
+    # a save from v0.4 (format v2, before the tram) is discarded gracefully too
+    await page.evaluate("G.setScene('title')")
+    await page.evaluate("localStorage.setItem('pb92_save', JSON.stringify({v:2, mode:'normal', score:5555, ball:2, letters:[true,false,false,false,false,false,false], modes:[2,1,0,0], modeLetter:[true,false,false,false], drops:[true,true,true]}))")
+    await page.reload(); await page.wait_for_timeout(800)
+    lab = await page.evaluate("G.scene.buttons[0] && (typeof G.scene.buttons[0].label==='function'?G.scene.buttons[0].label():G.scene.buttons[0].label)")
+    check(lab == 'START GAME', f'{name} v2 save ignored ({lab})')
+    await tap(spot['x'], spot['y']); await page.wait_for_timeout(700)
+    st = await page.evaluate("({scene:G.sceneName, score:G.scene.g&&G.scene.g.score, ball:G.scene.g&&G.scene.g.ball, modes:G.scene.g&&G.scene.g.modes})")
+    check(st['scene'] == 'game' and st['score'] == 0 and st['ball'] == 1 and st['modes'] == [0, 0, 0, 0, 0], f'{name} fresh game after v2 save {st}')
     await page.evaluate("G.setScene('title')"); await page.wait_for_timeout(300)
     for scn, lab in [('settings', 'SETTINGS'), ('howto', 'HOW TO PLAY'), ('credits', 'CREDITS')]:
         await tap_button(lambda l, lab=lab: l == lab); await page.wait_for_timeout(1500 if scn == 'credits' else 400)
@@ -218,6 +245,18 @@ async def run(b, w, h, dpr, touch, name):
     perf = await page.evaluate("(()=>{const st=(a)=>{a=a.slice().sort((x,y)=>x-y); return {avg:+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2), p95:+a[Math.floor(a.length*0.95)].toFixed(2)}}; return {js:st(G.frameMs), interval:st(G.frameDt), k:G.k, quality:G.quality}})()")
     print('  frame ms', perf, 'errors', errs)
     check(not errs, f'{name} console errors {errs}')
+    # the advent calendar: a CALENDAR item on the title, and Android back on the title goes there too
+    await page.evaluate("G.setScene('title')"); await page.wait_for_timeout(300)
+    labs = await page.evaluate("G.scene.buttons.map(b=>typeof b.label==='function'?b.label():b.label)")
+    check('CALENDAR' in labs, f'{name} CALENDAR on the title {labs}')
+    await page.screenshot(path=f'{OUT}/{name}_13_title_calendar.png')
+    await tap_button(lambda l: l == 'CALENDAR'); await page.wait_for_timeout(900)
+    path = await page.evaluate("location.pathname")
+    check(path == '/', f'{name} CALENDAR goes to ../ ({path})')
+    await page.goto(URL); await page.wait_for_timeout(800)
+    await page.evaluate("history.back()"); await page.wait_for_timeout(900)
+    path = await page.evaluate("location.pathname")
+    check(path == '/', f'{name} back on the title goes to ../ ({path})')
     await ctx.close()
 
 async def main():

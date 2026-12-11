@@ -31,7 +31,8 @@
   try {
     history.pushState({ pb92: 1 }, '');
     window.addEventListener('popstate', () => {
-      if (G.sceneName === 'title') { history.back(); return; }
+      // back from the title goes to the advent calendar instead of leaving
+      if (G.sceneName === 'title') { G.log('back -> calendar'); G.leaving = true; location.replace('../'); return; }
       history.pushState({ pb92: 1 }, '');
       if (G.scene && G.scene.onBack) G.scene.onBack();
     });

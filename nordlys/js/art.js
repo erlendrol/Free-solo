@@ -160,10 +160,22 @@
     { id: 'n6', x: 145, y: 667, kind: 'round', r: 4, col: 'blue', label: 'S' },
     { id: 'star', x: 120, y: 572, kind: 'star', r: 7, col: 'gold' },
     // modes
-    { id: 'mode0', x: 97, y: 522, kind: 'rect', w: 14, h: 10, col: 'red', label: 'HUNT', icon: 'gift' },
-    { id: 'mode1', x: 112.5, y: 522, kind: 'rect', w: 14, h: 10, col: 'green', label: 'RIDE', icon: 'sleigh' },
-    { id: 'mode2', x: 128, y: 522, kind: 'rect', w: 14, h: 10, col: 'blue', label: 'JUMP', icon: 'ski' },
-    { id: 'mode3', x: 143.5, y: 522, kind: 'rect', w: 14, h: 10, col: 'gold', label: 'RUSH', icon: 'house' },
+    { id: 'mode0', x: 106, y: 522, kind: 'rect', w: 13, h: 10, col: 'red', label: 'HUNT', icon: 'gift' },
+    { id: 'mode1', x: 120, y: 522, kind: 'rect', w: 13, h: 10, col: 'green', label: 'RIDE', icon: 'sleigh' },
+    { id: 'mode2', x: 134, y: 522, kind: 'rect', w: 13, h: 10, col: 'blue', label: 'JUMP', icon: 'ski' },
+    { id: 'mode3', x: 148, y: 522, kind: 'rect', w: 13, h: 10, col: 'gold', label: 'RUSH', icon: 'house' },
+    { id: 'mode4', x: 162, y: 522, kind: 'rect', w: 13, h: 10, col: 'orange', label: 'TRAM', icon: 'tram' },
+    // Gråkallbanen: arrow, jackpot, the three stops; R-E-N at the stable
+    { id: 'tramArrow', x: 91, y: 497, kind: 'arrow', r: 5.5, col: 'orange', ang: -90 },
+    { id: 'tramJackpot', x: 91, y: 508.5, kind: 'rect', w: 15, h: 5, col: 'red', label: 'JP' },
+    { id: 'stop0', x: 86, y: 517, kind: 'round', r: 2.3, col: 'gold' },
+    { id: 'stop1', x: 91, y: 520, kind: 'round', r: 2.3, col: 'gold' },
+    { id: 'stop2', x: 96, y: 517, kind: 'round', r: 2.3, col: 'orange' },
+    { id: 'sleighLamp', x: 91, y: 529, kind: 'star', r: 4.2, col: 'red' },
+    { id: 'renArrow', x: 179, y: 364, kind: 'arrow', r: 5, col: 'red', ang: -25, label: 'R-E-N', lx: 182, ly: 374 },
+    { id: 'ren0', x: 183, y: 338, kind: 'round', r: 2.2, col: 'red' },
+    { id: 'ren1', x: 187, y: 350, kind: 'round', r: 2.2, col: 'red' },
+    { id: 'ren2', x: 191, y: 362, kind: 'round', r: 2.2, col: 'red' },
     // shots
     { id: 'skiArrow', x: 63, y: 559, kind: 'arrow', r: 6, col: 'blue', ang: -90, label: 'SKI JUMP', retroLabel: 'JUMP', lx: 67, ly: 568.5 },
     { id: 'skiJackpot', x: 63, y: 579, kind: 'rect', w: 30, h: 7, col: 'red', label: 'JACKPOT' },
@@ -180,8 +192,8 @@
     { id: 'drop1', x: 195, y: 538, kind: 'round', r: 2.8, col: 'red' },
     { id: 'drop2', x: 203, y: 549, kind: 'round', r: 2.8, col: 'gold' },
     { id: 'drop3', x: 211, y: 560, kind: 'round', r: 2.8, col: 'green' },
-    { id: 'bell0', x: 106, y: 469, kind: 'round', r: 2.8, col: 'gold' },
-    { id: 'bell1', x: 120, y: 469, kind: 'round', r: 2.8, col: 'gold' },
+    { id: 'bell0', x: 109, y: 469, kind: 'round', r: 2.8, col: 'gold' },
+    { id: 'bell1', x: 121.5, y: 469, kind: 'round', r: 2.8, col: 'gold' },
     { id: 'bell2', x: 134, y: 469, kind: 'round', r: 2.8, col: 'gold' },
     { id: 'kTarget', x: 52, y: 566, kind: 'round', r: 2.6, col: 'green' },
     { id: 'x2', x: 96, y: 706, kind: 'round', r: 4.2, col: 'blue', label: '2X' },
@@ -201,6 +213,7 @@
     { id: 'flCabin', x: 229, y: 434, col: 'red' },
     { id: 'flTop', x: 204, y: 181, col: 'gold' },
     { id: 'flLeft', x: 34, y: 171, col: 'green' },
+    { id: 'flTram', x: 203, y: 150, col: 'orange' },
   ];
 
   function lampPath(ctx, L, grow) {
@@ -232,6 +245,7 @@
     if (L.icon === 'gift') { ctx.fillRect(x - 2.2, y - 1.2, 4.4, 3); ctx.clearRect && null; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x - 0.4, y - 1.2, 0.8, 3); ctx.fillRect(x - 2.2, y - 0.2, 4.4, 0.6); }
     else if (L.icon === 'sleigh') { ctx.beginPath(); ctx.moveTo(x - 3, y + 1.2); ctx.lineTo(x + 3, y + 1.2); ctx.quadraticCurveTo(x + 3.6, y + 0.6, x + 3, y - 0.2); ctx.stroke(); ctx.fillRect(x - 2, y - 1.4, 3.4, 2); }
     else if (L.icon === 'ski') { ctx.beginPath(); ctx.moveTo(x - 3, y - 1.6); ctx.lineTo(x + 3, y + 1.6); ctx.stroke(); disc(ctx, x - 0.4, y - 1.6, 0.8, col); }
+    else if (L.icon === 'tram') { ctx.fillRect(x - 2.6, y - 1.2, 5.2, 2.6); ctx.fillRect(x - 0.3, y - 2.6, 0.6, 1.4); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x - 2, y - 0.7, 1.2, 0.9); ctx.fillRect(x - 0.1, y - 0.7, 1.2, 0.9); ctx.fillRect(x + 1.6, y - 0.7, 0.7, 0.9); }
     else if (L.icon === 'house') { ctx.beginPath(); ctx.moveTo(x - 2.4, y); ctx.lineTo(x, y - 2); ctx.lineTo(x + 2.4, y); ctx.lineTo(x + 2.4, y + 1.8); ctx.lineTo(x - 2.4, y + 1.8); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
@@ -301,6 +315,7 @@
     if (vis(560, 700)) { paintTree(ctx); paintPoster(ctx); paintFootballer(ctx); }
     if (vis(420, 570)) { paintBellStand(ctx); paintCabin(ctx); }
     if (vis(96, 250)) paintCathedral(ctx);
+    if (vis(312, 378)) paintStable(ctx);
     paintLaneFloor(ctx, vis);
     // inserts
     for (const L of LAMPS) { const [, by, , bh] = lampBounds(L); if (vis(by - 6, by + bh + 12)) paintLampOff(ctx, L); }
@@ -361,11 +376,12 @@
       ctx.fillRect(x, y, sz, sz);
       if (b > 0.96) glowDot(ctx, x + 0.4, y + 0.4, 2.5, '#c8d8ff', 0.4);
     }
-    // moon with halo
-    ctx.fillStyle = radial(ctx, 186, 52, 24, [[0, 'rgba(255,248,210,0.35)'], [0.3, 'rgba(200,210,255,0.12)'], [1, 'rgba(160,180,255,0)']]);
-    ctx.fillRect(160, 26, 52, 52);
-    disc(ctx, 186, 52, 7, radial(ctx, 184, 50, 8, [[0, '#fffbe6'], [0.7, '#efe6bc'], [1, '#cfc595']]));
-    disc(ctx, 188.5, 50, 1.6, 'rgba(160,150,110,0.45)'); disc(ctx, 183.5, 55, 1.1, 'rgba(160,150,110,0.4)');
+    // a big full moon (the reindeer sleigh parks in front of it)
+    const MX = 198, MY = 44, MR = 11;
+    ctx.fillStyle = radial(ctx, MX, MY, 34, [[0, 'rgba(255,248,210,0.38)'], [0.32, 'rgba(200,210,255,0.13)'], [1, 'rgba(160,180,255,0)']]);
+    ctx.fillRect(MX - 34, MY - 34, 68, 68);
+    disc(ctx, MX, MY, MR, radial(ctx, MX - 2.5, MY - 3, MR + 1, [[0, '#fffbe6'], [0.7, '#efe6bc'], [1, '#cfc595']]));
+    disc(ctx, MX + 3.5, MY - 2.5, 2.4, 'rgba(160,150,110,0.42)'); disc(ctx, MX - 3.5, MY + 4, 1.6, 'rgba(160,150,110,0.38)'); disc(ctx, MX + 1, MY + 5.5, 1.1, 'rgba(160,150,110,0.3)');
     // far ridge with snowy crests
     ctx.beginPath(); ctx.moveTo(0, 175);
     for (let x = 0; x <= 256; x += 2) ctx.lineTo(x, ridgeFar(x));
@@ -383,13 +399,21 @@
     ctx.beginPath(); ctx.moveTo(57, 109); ctx.quadraticCurveTo(70, 112, 86, 124); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(210,225,255,0.8)'; ctx.stroke();
     glowDot(ctx, 35.7, 90, 3, '#ffd36a', 0.8); disc(ctx, 35.7, 95, 0.5, '#ff4060');
     ctx.restore();
-    // Tyholt tower on the right ridge
-    ctx.fillStyle = '#22336e';
-    ctx.fillRect(214, 80, 2.4, 42);
-    ctx.beginPath(); ctx.ellipse(215.2, 86, 4.2, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(214.6, 70, 1.2, 12);
-    for (let i = 0; i < 4; i++) disc(ctx, 212 + i * 2.1, 86, 0.45, '#ffd36a');
-    glowDot(ctx, 215.2, 70, 3, '#ff4060', 0.9);
+    // the Tyholt tower: the tram's helix spirals down round its shaft
+    {
+      const [tx, ty] = G.TABLE.tram.helixC;
+      ctx.save();
+      blurShadow(ctx, 2, 1.2, 1.6, 'rgba(0,0,20,0.5)');
+      ctx.fillStyle = linear(ctx, tx - 2, 0, tx + 2, 0, [[0, '#6a7aa8'], [0.5, '#3c4c84'], [1, '#22336e']]);
+      ctx.fillRect(tx - 1.8, ty - 40, 3.6, 46);
+      noShadow(ctx);
+      ctx.beginPath(); ctx.ellipse(tx, ty - 34, 6, 2.8, 0, 0, Math.PI * 2); ctx.fillStyle = '#2c3d78'; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(tx, ty - 35, 6, 2.2, 0, 0, Math.PI * 2); ctx.fillStyle = '#4a5c98'; ctx.fill();
+      for (let i = 0; i < 6; i++) disc(ctx, tx - 4.4 + i * 1.75, ty - 34, 0.5, '#ffd36a');
+      ctx.fillStyle = '#22336e'; ctx.fillRect(tx - 0.6, ty - 52, 1.2, 14);
+      glowDot(ctx, tx, ty - 52, 3.4, '#ff4060', 0.9);
+      ctx.restore();
+    }
     // near ridge
     ctx.beginPath(); ctx.moveTo(0, 186);
     for (let x = 0; x <= 256; x += 2) ctx.lineTo(x, ridgeNear(x));
@@ -544,6 +568,33 @@
     ctx.restore();
   }
 
+  // the reindeer stable (R-E-N targets on its face): red barn with a snowy peaked roof
+  function paintStable(ctx) {
+    const wall = G.TABLE.walls.find((w) => w.id === 'stable');
+    const P = wall.pts.slice(0, -1);
+    ctx.save();
+    blurShadow(ctx, 3, 1.6, 2.4);
+    path(ctx, P, true); ctx.fillStyle = '#8e2a22'; ctx.fill();
+    noShadow(ctx);
+    path(ctx, P, true); ctx.clip();
+    for (let x = 186; x < 216; x += 2.6) { ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(x, 314, 0.5, 60); }
+    ctx.fillStyle = linear(ctx, 190, 0, 214, 0, [[0, 'rgba(255,255,255,0.12)'], [1, 'rgba(0,0,0,0.3)']]); ctx.fillRect(186, 314, 30, 60);
+    // snow roof
+    ctx.beginPath(); ctx.moveTo(188, 331); ctx.lineTo(201, 316.5); ctx.lineTo(215, 328); ctx.lineTo(215, 335); ctx.quadraticCurveTo(201, 325, 189, 337); ctx.closePath();
+    ctx.fillStyle = linear(ctx, 0, 316, 0, 336, [[0, '#ffffff'], [1, '#c8d6f2']]); ctx.fill();
+    // white trim, a door and a warm window
+    ctx.fillStyle = '#efe6cc'; ctx.fillRect(203.5, 349, 7, 0.8); ctx.fillRect(203.5, 349, 0.8, 18); ctx.fillRect(209.7, 349, 0.8, 18);
+    ctx.strokeStyle = 'rgba(239,230,204,0.8)'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(204, 350); ctx.lineTo(210, 366); ctx.moveTo(210, 350); ctx.lineTo(204, 366); ctx.stroke();
+    ctx.fillStyle = '#1a0c06'; ctx.fillRect(205, 339, 5, 4); ctx.fillStyle = radial(ctx, 207.5, 341, 4, [[0, '#ffe7a0'], [1, '#e08a2a']]); ctx.fillRect(205.5, 339.5, 4, 3);
+    ctx.restore();
+    glowDot(ctx, 207.5, 341, 8, '#ffb84a', 0.18);
+    // antlers over the door
+    ctx.save(); ctx.strokeStyle = '#efe0c0'; ctx.lineWidth = 0.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(207, 347.6); ctx.lineTo(204.6, 344.6); ctx.moveTo(205.6, 345.8); ctx.lineTo(204.4, 346.2); ctx.moveTo(208, 347.6); ctx.lineTo(210.4, 344.6); ctx.moveTo(209.4, 345.8); ctx.lineTo(210.6, 346.2); ctx.stroke();
+    ctx.restore();
+    label(ctx, 'REN', 207.5, 330.5, 3.2, '#7a1a14', { weight: 800, retro: false });
+  }
+
   function paintHill(ctx) {
     const T = G.TABLE;
     const rb = T.walls.find((w) => w.id === 'rampBase');
@@ -588,13 +639,13 @@
     // a little wooden bell stand with a snowy peaked roof (the bells are the targets under it)
     ctx.save();
     blurShadow(ctx, 2.5, 1.4, 2);
-    path(ctx, [[98, 457], [98, 450], [120, 441], [142, 450], [142, 457]], true);
+    path(ctx, [[101, 457], [101, 450], [121, 441], [142, 450], [142, 457]], true);
     ctx.fillStyle = '#5a3018'; ctx.fill();
     noShadow(ctx);
-    path(ctx, [[97, 451], [120, 440.5], [143, 451], [141, 452.5], [120, 443.5], [99, 452.5]], true);
+    path(ctx, [[100, 451], [121, 440.5], [143, 451], [141, 452.5], [121, 443.5], [102, 452.5]], true);
     ctx.fillStyle = '#f2f6ff'; ctx.fill();
-    ctx.fillStyle = '#3a1c0c'; ctx.fillRect(99, 453, 42, 3.4);
-    ctx.fillStyle = 'rgba(255,220,150,0.4)'; ctx.fillRect(100, 453.6, 40, 0.6);
+    ctx.fillStyle = '#3a1c0c'; ctx.fillRect(102, 453, 39, 3.4);
+    ctx.fillStyle = 'rgba(255,220,150,0.4)'; ctx.fillRect(103, 453.6, 37, 0.6);
     ctx.restore();
   }
 
@@ -760,6 +811,7 @@
     if (vis(60, 80)) for (const [ch, x] of [['J', 96], ['U', 120], ['L', 144]]) label(ctx, ch, x, 70.5, 5.5, '#ffe7a8', { weight: 800, outline: 1 });
     if (vis(160, 180)) { label(ctx, 'NIDAROSDOMEN', 83, 174.5, 3, '#eef0fa', { spacing: 0.25, outline: 0.8, retro: false }); }
     if (vis(440, 470)) label(ctx, 'BYBRUA', 170, 465, 3.6, '#ffd0d6', { outline: 1 });
+    if (vis(525, 545)) label(ctx, 'TRAM', 91, 538.5, 3.4, '#ffd8a8', { outline: 1, weight: 800 });
   }
 
   function paintWalls(ctx, vis) {
@@ -785,9 +837,9 @@
         noShadow(ctx);
         stroke(ctx, w.pts, 2.6, linear(ctx, 60, 0, 104, 0, [[0, '#a7acba'], [1, '#6d7384']]));
         ctx.save(); ctx.translate(-0.3, -0.4); stroke(ctx, w.pts, 0.7, 'rgba(255,255,255,0.55)'); ctx.restore();
-      } else if (w.style === 'block' || w.style === 'rampbase' || w.style === 'cabin') {
+      } else if (w.style === 'block' || w.style === 'rampbase' || w.style === 'cabin' || w.style === 'stable') {
         stroke(ctx, w.pts, 3, 'rgba(8,10,20,0.85)');
-        stroke(ctx, w.pts, 1.6, w.style === 'cabin' ? '#3a1c0c' : w.style === 'rampbase' ? '#eef4ff' : '#5a3018');
+        stroke(ctx, w.pts, 1.6, w.style === 'cabin' ? '#3a1c0c' : w.style === 'rampbase' ? '#eef4ff' : w.style === 'stable' ? '#efe6cc' : '#5a3018');
       }
     }
     // the snowball channel back plate
@@ -878,29 +930,46 @@
     }
     return out;
   }
-  function makeWire(pts, s, gap, w) {
+  // ---------- depth: rails are drawn lifted by their height, their shadows dropped (see TABLE.proj) ----------
+  function resample(pts, step) {
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+      for (let k = 1; k <= n; k++) out.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
+    }
+    return out;
+  }
+  function cumLen(pts) { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; }
+  function zProfile(pts, zf) { const c = cumLen(pts), len = c[c.length - 1]; return c.map((v) => zf(v, len)); }
+  function lift(pts, zs, extra) { const P = G.TABLE.proj; return pts.map((p, i) => [p[0], p[1] - P.dy * (zs[i] + (extra || 0))]); }
+  function drop(pts, zs) { const P = G.TABLE.proj; return pts.map((p, i) => [p[0] + P.shx + P.shzx * zs[i], p[1] + P.shy + P.shzy * zs[i]]); }
+
+  function makeWire(pts0, zf, s, gap, w) {
+    const D = resample(pts0, 3), zs = zProfile(D, zf), pts = lift(D, zs), sh = drop(D, zs);
     return chunked(pts, gap + 5, s, (ctx) => {
       // shadow on the playfield below the wire
-      ctx.save(); ctx.translate(2.5, 3.5);
-      stroke(ctx, railOffsets(pts, -gap), w * 1.2, 'rgba(0,0,12,0.28)'); stroke(ctx, railOffsets(pts, gap), w * 1.2, 'rgba(0,0,12,0.28)');
-      ctx.restore();
+      stroke(ctx, railOffsets(sh, -gap), w * 1.2, 'rgba(0,0,12,0.26)'); stroke(ctx, railOffsets(sh, gap), w * 1.2, 'rgba(0,0,12,0.26)');
       wireform(ctx, pts, gap, w);
-    });
+    }, sh);
   }
   function makeBridge(s) {
-    const T = G.TABLE;
+    const T = G.TABLE, Z = T.rz;
     // the deck ends where the ball drops into the upper-left lane
-    const run = T.bridge.path;
+    const inc = resample(T.bridge.incline, 3), zi = zProfile(inc, Z.bridgeIncline);
+    const run = resample(T.bridge.path, 3), zr = zProfile(run, Z.bridgeRun);
     let cut = run.length - 1;
     for (let i = 0; i < run.length; i++) if (run[i][1] < run[cut][1]) cut = i;
-    const pts = T.bridge.incline.concat(run.slice(1, cut + 1));
+    const D = inc.concat(run.slice(1, cut + 1)), zs = zi.concat(zr.slice(1, cut + 1));
+    const pts = lift(D, zs), sh = drop(D, zs);
     const portal = [[T.bridge.entry.a[0] - 6, 432], [T.bridge.entry.b[0] + 6, 432]];
     return chunked(pts, 12, s, (ctx) => {
       const half = 6.6;
       const L = railOffsets(pts, -half), R = railOffsets(pts, half);
       const deck = L.concat(R.slice().reverse());
-      // shadow
-      ctx.save(); ctx.translate(3, 4.5); path(ctx, deck, true); ctx.fillStyle = 'rgba(0,0,14,0.32)'; ctx.fill(); ctx.restore();
+      // shadow (the deck seen from above, dropped by its height)
+      const sL = railOffsets(sh, -half), sR = railOffsets(sh, half);
+      path(ctx, sL.concat(sR.slice().reverse()), true); ctx.fillStyle = 'rgba(0,0,14,0.3)'; ctx.fill();
       // translucent wooden deck
       path(ctx, deck, true);
       ctx.fillStyle = 'rgba(122,66,36,0.7)';
@@ -932,7 +1001,154 @@
       noShadow(ctx);
       label(ctx, 'LYKKENS PORTAL', (m0[0] + m1[0]) / 2, m0[1] - 11.6, 2.6, '#ffe7a8', { retro: false });
       ctx.restore();
-    }, portal);
+    }, portal.concat(sh));
+  }
+
+  // ---------- GRÅKALLBANEN: a tram line on a viaduct, with catenary, a station and a helix round the tower ----------
+  function tramTrack(ctx, pts, zs, from, to, opts) {
+    const o = opts || {};
+    const seg = pts.slice(from, to + 1);
+    if (seg.length < 2) return;
+    const L = railOffsets(seg, -4.4), R = railOffsets(seg, 4.4);
+    // a see-through deck between the side beams, then the sleepers
+    const dL = railOffsets(seg, -5.2), dR = railOffsets(seg, 5.2);
+    path(ctx, dL.concat(dR.slice().reverse()), true); ctx.fillStyle = 'rgba(16,14,30,0.5)'; ctx.fill();
+    for (let i = 0; i < seg.length; i += 1) {
+      if ((from + i) % 2) continue;
+      stroke(ctx, [L[i], R[i]], 1.15, o.sleeper || 'rgba(140,92,54,0.95)', 'butt');
+    }
+    // two rails
+    for (const off of [-3.1, 3.1]) {
+      const r = railOffsets(seg, off);
+      stroke(ctx, r, 1.5, '#0b0d16');
+      stroke(ctx, r, 0.95, '#8a93ac');
+      ctx.save(); ctx.translate(-0.15, -0.25); stroke(ctx, r, 0.4, '#f2f5ff'); ctx.restore();
+    }
+    // side beams of the viaduct: dark steel with a warm lit edge
+    for (const off of [-5.4, 5.4]) { const r = railOffsets(seg, off); stroke(ctx, r, 1.2, '#14121e'); ctx.save(); ctx.translate(-0.15, -0.3); stroke(ctx, r, 0.45, o.trim || '#d8904a'); ctx.restore(); }
+  }
+  function makeTram(s) {
+    const T = G.TABLE, Tm = T.tram, Z = T.rz;
+    const inc = resample(Tm.incline, 2.5), zi = zProfile(inc, Z.tramIncline);
+    const stS = cumLen(Tm.path)[Tm.stationI];
+    const D = resample(Tm.path, 2.5), zp = zProfile(D, (v, len) => Z.tramPath(v, len, stS));
+    const cD = cumLen(D);
+    let sti = 0; while (sti < D.length - 1 && cD[sti] < stS) sti++;
+    const all = inc.concat(D.slice(1)), zs = zi.concat(zp.slice(1));
+    const P = lift(all, zs), Sh = drop(all, zs);
+    const nInc = inc.length - 1, st = nInc + sti;           // index of the station in `all`
+    // viaduct pillars along the run
+    const pillars = [];
+    const cAll = cumLen(all);
+    let next = 26;
+    for (let i = 0; i < st; i++) if (cAll[i] >= next) { pillars.push(i); next += 34; }
+    const catenary = pillars.filter((_, k) => k % 2 === 0);
+    const extra = Sh.concat(pillars.map((i) => all[i]));
+    // the station platform beside the helix entrance
+    const sp = P[st];
+    const gate = { x0: 80.5, x1: 101.5, y: 470 };
+    extra.push([gate.x0 - 3, gate.y - 18], [gate.x1 + 3, gate.y + 2], [sp[0] - 16, sp[1] - 12], [sp[0] + 4, sp[1] + 8]);
+    return chunked(P, 14, s, (ctx) => {
+      // shadows: track, pillars
+      for (const off of [-3.6, 3.6]) stroke(ctx, railOffsets(Sh, off), 1.6, 'rgba(0,0,14,0.24)');
+      for (const i of pillars) { const g = [all[i][0] + 1.2, all[i][1] + 2]; stroke(ctx, [g, Sh[i]], 1.8, 'rgba(0,0,14,0.22)'); }
+      // pillars from the ground up to the deck
+      for (const i of pillars) {
+        const g = all[i], t = P[i];
+        stroke(ctx, [[g[0], g[1] + 0.5], [t[0], t[1] + 1]], 2.2, '#0b0d16', 'butt');
+        stroke(ctx, [[g[0] - 0.3, g[1] + 0.5], [t[0] - 0.3, t[1] + 1]], 1.1, '#6a6070', 'butt');
+        disc(ctx, g[0], g[1] + 0.6, 1.4, 'rgba(10,10,20,0.6)');
+      }
+      // lane-mouth gantry with the line's name
+      const gz = 18, top = gate.y - gz * T.proj.dy;
+      for (const x of [gate.x0, gate.x1]) { stroke(ctx, [[x, gate.y], [x, top]], 1.6, '#0b0d16', 'butt'); stroke(ctx, [[x - 0.2, gate.y], [x - 0.2, top]], 0.8, '#c8a050', 'butt'); }
+      // the climb and the run
+      tramTrack(ctx, P, zs, 0, st);
+      // catenary poles beside the track, each with an arm and a little insulator over the rails
+      for (const i of catenary) {
+        const r = railOffsets(P.slice(Math.max(0, i - 1), i + 2), 7.5)[Math.min(1, i)], up = 9;
+        stroke(ctx, [r, [r[0], r[1] - up]], 1.3, '#0b0d16', 'butt'); stroke(ctx, [[r[0] - 0.2, r[1]], [r[0] - 0.2, r[1] - up]], 0.6, '#9aa0b0', 'butt');
+        stroke(ctx, [[r[0], r[1] - up + 1], [P[i][0], P[i][1] - up + 3]], 0.6, '#2a2e3c');
+        disc(ctx, P[i][0], P[i][1] - up + 3, 0.6, '#c8a050');
+      }
+      // sign board on the gantry
+      ctx.save();
+      blurShadow(ctx, 1.5, 1, 1.5);
+      ctx.fillStyle = '#1c3a7a'; UIrr(ctx, gate.x0 - 2.5, top - 5.6, gate.x1 - gate.x0 + 5, 6.2, 1); ctx.fill();
+      noShadow(ctx);
+      ctx.strokeStyle = '#f0d890'; ctx.lineWidth = 0.4; UIrr(ctx, gate.x0 - 2.1, top - 5.2, gate.x1 - gate.x0 + 4.2, 5.4, 0.8); ctx.stroke();
+      label(ctx, 'GRÅKALLBANEN', (gate.x0 + gate.x1) / 2, top - 2.4, 2.5, '#ffe7a8', { retro: false, weight: 800 });
+      ctx.restore();
+      // the helix, drawn from the bottom ring up so the higher ring passes over the lower one
+      const n = all.length - 1;
+      for (let a = n; a > st; a -= 6) tramTrack(ctx, P, zs, Math.max(st, a - 7), a, { noBeams: true });
+      // station platform with a shelter and a lantern
+      const px = sp[0] - 12, py = sp[1] - 4;
+      ctx.save();
+      blurShadow(ctx, 2, 1.4, 2);
+      ctx.fillStyle = '#5a4a40'; ctx.fillRect(px, py, 7, 10);
+      noShadow(ctx);
+      ctx.fillStyle = '#8a7a6c'; ctx.fillRect(px, py, 7, 1);
+      ctx.fillStyle = '#b8352f'; ctx.fillRect(px + 0.5, py - 5, 6, 4.2);
+      ctx.fillStyle = '#eef4ff'; ctx.beginPath(); ctx.moveTo(px - 0.8, py - 4.6); ctx.lineTo(px + 3.5, py - 7.6); ctx.lineTo(px + 7.8, py - 4.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd27a'; ctx.fillRect(px + 2, py - 3.6, 3, 2);
+      ctx.restore();
+      glowDot(ctx, px + 3.5, py - 2.6, 6, '#ffb84a', 0.35);
+    }, extra);
+  }
+  function UIrr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+
+  // ---------- the reindeer sleigh (side view, facing left; the ball rides at 0,0) ----------
+  function reindeer(ctx, x, y, frame, rudolph, dark) {
+    const body = dark ? '#5a3418' : '#7a4a24', belly = dark ? '#3a200c' : '#c8a070';
+    // legs (galloping: stretched or tucked)
+    ctx.strokeStyle = dark ? '#2a1606' : '#4a2a10'; ctx.lineWidth = 0.6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (frame) { ctx.moveTo(x - 1.8, y + 1); ctx.lineTo(x - 3.6, y + 3); ctx.moveTo(x - 1.2, y + 1); ctx.lineTo(x - 2.6, y + 3.3); ctx.moveTo(x + 1.8, y + 1); ctx.lineTo(x + 3.8, y + 2.6); ctx.moveTo(x + 1.2, y + 1); ctx.lineTo(x + 3, y + 3); }
+    else { ctx.moveTo(x - 1.6, y + 1); ctx.lineTo(x - 1, y + 3.2); ctx.moveTo(x - 1, y + 1); ctx.lineTo(x + 0.2, y + 2.8); ctx.moveTo(x + 1.6, y + 1); ctx.lineTo(x + 1, y + 3.2); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + 2.2, y + 2.8); }
+    ctx.stroke();
+    // body, neck, head
+    ctx.beginPath(); ctx.ellipse(x, y, 2.8, 1.35, 0, 0, Math.PI * 2); ctx.fillStyle = body; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + 0.3, y + 0.6, 2.2, 0.6, 0, 0, Math.PI * 2); ctx.fillStyle = belly; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 2, y - 0.6); ctx.lineTo(x - 3.4, y - 2.6); ctx.lineTo(x - 2.4, y - 2.9); ctx.lineTo(x - 1.2, y - 0.2); ctx.closePath(); ctx.fillStyle = body; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x - 3.7, y - 2.9, 1.2, 0.75, -0.3, 0, Math.PI * 2); ctx.fill();
+    disc(ctx, x + 2.7, y - 0.4, 0.55, '#efe0c0'); // tail
+    // antlers
+    ctx.strokeStyle = '#efe0c0'; ctx.lineWidth = 0.35;
+    ctx.beginPath(); ctx.moveTo(x - 3.3, y - 3.4); ctx.lineTo(x - 2.6, y - 5.2); ctx.lineTo(x - 1.8, y - 5.6); ctx.moveTo(x - 2.85, y - 4.6); ctx.lineTo(x - 3.6, y - 5.4); ctx.moveTo(x - 3.7, y - 3.5); ctx.lineTo(x - 4.2, y - 5); ctx.stroke();
+    if (rudolph) { glowDot(ctx, x - 4.9, y - 2.7, 2.6, '#ff3040', 0.8); disc(ctx, x - 4.85, y - 2.7, 0.55, '#ff2030'); }
+    else disc(ctx, x - 4.8, y - 2.7, 0.35, '#1a0c06');
+  }
+  function makeSleighTeam(s, frame) {
+    return sprite(-36, -12, 48, 20, s, (ctx) => {
+      // reins
+      ctx.strokeStyle = 'rgba(255,215,110,0.85)'; ctx.lineWidth = 0.35;
+      ctx.beginPath(); ctx.moveTo(-5.6, -1.4); ctx.quadraticCurveTo(-14, 0.5, -26.5, -2.2); ctx.moveTo(-5.6, -1.4); ctx.quadraticCurveTo(-12, -0.8, -16.5, -2.4); ctx.stroke();
+      // two pairs and Rudolph in front (the far animal of a pair a little darker and higher)
+      const f2 = frame ? 0 : 1;
+      reindeer(ctx, -16.5, -2.6, f2, false, true); reindeer(ctx, -24.5, -2.6, frame, false, true);
+      reindeer(ctx, -15, -0.9, frame, false, false); reindeer(ctx, -23, -0.9, f2, false, false);
+      reindeer(ctx, -31, -1.8, frame, true, false);
+      // the sleigh: runners, back with Santa
+      ctx.strokeStyle = '#ffd040'; ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.moveTo(8, 4.2); ctx.lineTo(-5.5, 4.2); ctx.quadraticCurveTo(-9, 4.2, -8.4, 1.2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3, 4.2); ctx.lineTo(-3, 2.6); ctx.moveTo(5, 4.2); ctx.lineTo(5, 2.6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-6, 2.6); ctx.lineTo(7.5, 2.6); ctx.quadraticCurveTo(9.5, 2.4, 9, -4.5); ctx.quadraticCurveTo(8.6, -7, 6.4, -6.4); ctx.lineTo(4.2, -2); ctx.lineTo(-6, -2); ctx.closePath();
+      ctx.fillStyle = linear(ctx, 0, -7, 0, 3, [[0, '#ff5a6a'], [1, '#7a0e1c']]); ctx.fill();
+      // Santa
+      disc(ctx, 5.2, -4.6, 2.5, '#d8243a'); disc(ctx, 4.4, -7.6, 1.45, '#f2c8a8');
+      ctx.beginPath(); ctx.moveTo(3, -7.6); ctx.quadraticCurveTo(4.2, -4.4, 5.6, -7.2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(3, -8.3); ctx.lineTo(5.9, -8.3); ctx.lineTo(7.4, -10.4); ctx.closePath(); ctx.fillStyle = '#d8243a'; ctx.fill();
+      disc(ctx, 7.5, -10.4, 0.55, '#ffffff'); ctx.fillStyle = '#ffffff'; ctx.fillRect(2.9, -8.6, 3.2, 0.7);
+    });
+  }
+  function makeSleighFront(s) {
+    return sprite(-10, -4, 20, 9, s, (ctx) => {
+      ctx.beginPath(); ctx.moveTo(-7.4, 2.6); ctx.lineTo(6, 2.6); ctx.lineTo(6.4, -0.6); ctx.lineTo(-5, -0.6); ctx.quadraticCurveTo(-8.6, -0.8, -8.4, -3.2); ctx.quadraticCurveTo(-9.6, -1, -7.4, 2.6); ctx.closePath();
+      ctx.fillStyle = linear(ctx, 0, -2, 0, 3, [[0, '#ff4a5a'], [1, '#8a0e1c']]); ctx.fill();
+      stroke(ctx, [[-5.4, -0.3], [6.2, -0.3]], 0.5, '#ffd040');
+      for (let i = 0; i < 4; i++) disc(ctx, -3.5 + i * 2.8, 1.2, 0.4, '#ffd040');
+    });
   }
   function makeApron(s) {
     return sprite(6, 848, 244, 40, s, (ctx) => {
@@ -1086,6 +1302,22 @@
       ctx.save(); ctx.translate(-0.3, -0.3); stroke(ctx, [[d.ax, d.ay], [d.bx, d.by]], 0.6, 'rgba(255,255,255,0.7)'); ctx.restore();
     });
   }
+  // a reindeer target: a wooden plate with the letter, a red rubber face
+  function makeRenTarget(s, d, hit) {
+    const minx = Math.min(d.ax, d.bx) - 6, miny = Math.min(d.ay, d.by) - 6;
+    const L = Math.sqrt(d.len2), ux = d.dx / L, uy = d.dy / L, nx = uy, ny = -ux;
+    return sprite(minx, miny, Math.abs(d.dx) + 12, Math.abs(d.dy) + 12, s, (ctx) => {
+      const a = [d.ax, d.ay], b = [d.bx, d.by];
+      blurShadow(ctx, 1.2, 0.6, 1);
+      stroke(ctx, [a, b], 3.4, '#0b0d16');
+      noShadow(ctx);
+      stroke(ctx, [a, b], 2.5, hit ? '#ffffff' : '#c8202e');
+      ctx.save(); ctx.translate(-0.3, -0.3); stroke(ctx, [a, b], 0.6, 'rgba(255,255,255,0.65)'); ctx.restore();
+      const cx = (d.ax + d.bx) / 2 + nx * 3.2, cy = (d.ay + d.by) / 2 + ny * 3.2;
+      disc(ctx, cx, cy, 2.4, hit ? '#fff2cc' : '#6a3a18');
+      label(ctx, d.id, cx, cy + 0.15, 3.2, hit ? '#7a1a14' : '#ffe7a8', { weight: 800 });
+    });
+  }
   function makeSleigh(s) {
     const S = G.TABLE.sleighToy, hw = S.len / 2 + S.rad;
     return sprite(-hw - 2, -S.rad - 4, hw * 2 + 4, S.rad * 2 + 8, s, (ctx) => {
@@ -1145,7 +1377,11 @@
       const A = {};
       A.s = s; A.retro = RETRO;
       A.base = new Layer(s, paintBase);
-      A.over = [].concat(makeWire(T.ramp.wire, s, 3.6, 1.15), makeWire(T.vuk.path, s, 3, 1), makeBridge(s), [makeApron(s)]);
+      // over the ball, by height: 1 = ski jump wire, chimney wireform, bridge, apron; 2 = the tram viaduct and helix
+      A.over = [].concat(makeWire(T.ramp.wire, T.rz.skiWire, s, 3.6, 1.15), makeWire(T.vuk.path, T.rz.vuk, s, 3, 1), makeBridge(s), [makeApron(s)]);
+      A.over2 = makeTram(s);
+      A.sleighTeam = [makeSleighTeam(s, 0), makeSleighTeam(s, 1)];
+      A.sleighFront = makeSleighFront(s);
       A.ball = makeBall(s, T.ballR, false);
       A.snowball = makeBall(s, T.captive.r, true);
       A.shadow = makeShadow(s, T.ballR);
@@ -1155,13 +1391,13 @@
       const w = new G.World(T);
       const pcols = [['#e0283c', '#ffe08a'], ['#22a05a', '#ff4050'], ['#3a6ae0', '#f4f4ff']];
       A.presents = w.drops.map((d, i) => ({ up: makePresent(s, d, pcols[i][0], pcols[i][1], true), down: makePresent(s, d, pcols[i][0], pcols[i][1], false) }));
-      A.standups = w.standups.map((d) => (d.id === 'K' ? { up: makeKTarget(s, d, false), hit: makeKTarget(s, d, true) } : { up: makeBell(s, d, false), hit: makeBell(s, d, true) }));
+      A.standups = w.standups.map((d) => (d.id === 'K' ? { up: makeKTarget(s, d, false), hit: makeKTarget(s, d, true) } : ['R', 'E', 'N'].indexOf(d.id) >= 0 ? { up: makeRenTarget(s, d, false), hit: makeRenTarget(s, d, true) } : { up: makeBell(s, d, false), hit: makeBell(s, d, true) }));
       A.lamps = {};
       for (const L of LAMPS) A.lamps[L.id] = makeLampOn(L, s);
       A.glow = {};
       for (const c of Object.keys(FAM)) A.glow[c] = makeGlow(c, s, 12);
       A.bigGlow = {};
-      for (const c of ['white', 'gold', 'red', 'blue', 'green', 'purple', 'cyan']) A.bigGlow[c] = makeGlow(c, s, 40);
+      for (const c of ['white', 'gold', 'red', 'blue', 'green', 'purple', 'cyan', 'orange']) A.bigGlow[c] = makeGlow(c, s, 40);
       A.sleigh = makeSleigh(s);
       A.flashers = {};
       for (const F of FLASHERS) A.flashers[F.id] = [makeFlasher(s, F.col, false), makeFlasher(s, F.col, true)];

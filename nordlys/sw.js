@@ -1,5 +1,5 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'nordlys-v4';
+const CACHE = 'nordlys-v5';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/core.js', './js/font.js', './js/pix.js', './js/table.js', './js/physics.js', './js/rules.js', './js/art.js',

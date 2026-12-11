@@ -298,6 +298,24 @@
           this._sleigh(t, 5, 0.12, d);
           this._tone(t, 'triangle', 600, 400, 0.06, 0.1, d);
           break;
+        case 'tramBell':
+          // the tram's ding-ding
+          this._bell(t, 1175, 0.35, 0.08, d); this._bell(t + 0.16, 1175, 0.45, 0.08, d);
+          break;
+        case 'helix': {
+          const n = this._noise(t, 0.4, 'bandpass', 1400, 3, 0.07, d, 0.05);
+          n.f.frequency.exponentialRampToValueAtTime(700, t + 0.4);
+          break;
+        }
+        case 'reindeer':
+          this._tone(t, 'triangle', [523, 659, 784][v || 0] || 523, 0, 0.12, 0.09, d);
+          this._noise(t, 0.04, 'bandpass', 2000, 2, 0.16, d);
+          this._sleigh(t + 0.02, 3, 0.08, d);
+          break;
+        case 'sleighBells':
+          this._sleigh(t, 12, 0.13, d);
+          [1568, 1760, 2093].forEach((f, i) => this._bell(t + 0.06 + i * 0.08, f, 0.4, 0.04, d));
+          break;
         case 'combo': {
           const n = Math.min(6, v || 2);
           for (let i = 0; i < n; i++) this._tone(t + i * 0.045, 'p25', 784 * Math.pow(1.122, i), 784 * Math.pow(1.122, i), 0.07, 0.06, d);

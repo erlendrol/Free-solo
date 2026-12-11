@@ -191,7 +191,7 @@
         // presents (drop targets) and bells
         w.drops.forEach((d, i) => G.drawSpr(ctx, d.active ? A.presents[i].up : A.presents[i].down));
         w.standups.forEach((d, i) => { const sp = A.standups[i]; G.drawSpr(ctx, d.flash > 0 ? sp.hit : sp.up, d.flash > 0 ? 0 : 0, d.flash > 0 ? -0.6 : 0); });
-        this.drawSpinner(ctx, w);
+        this.drawSpinners(ctx, w);
         for (const g of w.gates) this.drawGate(ctx, g);
         // bumpers
         const cols = ['red', 'gold', 'blue'];
@@ -231,9 +231,17 @@
       } else {
         T.flippers.forEach((f, i) => { const o = { x: f.x, y: f.y, a: f.rest, side: f.side }; this.drawFlipper(ctx, o, A.flip[i].shadow, 1.4, 2.2); this.drawFlipper(ctx, o, A.flip[i].body, 0, 0); });
       }
-      // ramps, wireforms and the apron over the ball
-      for (const sp of A.over) if (sp.y < y1 && sp.y + sp.h > y0) G.drawSpr(ctx, sp);
-      if (w) for (const b of w.balls) if (b.mode === 'rail') this.drawBall(ctx, b, A);
+      // over the ball, from low to high: wires/bridge/apron, balls on them; the tram viaduct, balls on it;
+      // the reindeer sleigh; balls in flight off the ski jump
+      const overL = (list) => { for (const sp of list) if (sp.y < y1 && sp.y + sp.h > y0) G.drawSpr(ctx, sp); };
+      const railBalls = (lvl) => { if (w) for (const b of w.balls) if (b.mode === 'rail' && (b.lvl || 1) === lvl && b.rail.kind !== 'sleigh') this.drawBall(ctx, b, A); };
+      overL(A.over);
+      railBalls(1);
+      overL(A.over2);
+      railBalls(2);
+      if (w && w.sl) this.drawSleigh(ctx, w, A, t, vis);
+      else if (!w) this.drawSleigh(ctx, null, A, t, vis);
+      railBalls(3);
       // flasher domes and the light they throw
       for (const F of G.art.FLASHERS) {
         if (!vis(F.y, 60)) continue;
@@ -313,9 +321,11 @@
       ctx.restore();
     },
 
-    drawSpinner(ctx, w) {
-      const S = G.TABLE.spinner;
-      const c = Math.abs(Math.cos(w.spin.angle));
+    drawSpinners(ctx, w) {
+      G.TABLE.spinners.forEach((S, i) => this.drawSpinner(ctx, S, w.spins[i]));
+    },
+    drawSpinner(ctx, S, spin) {
+      const c = Math.abs(Math.cos(spin.angle));
       const h = Math.max(0.6, c * 4.5);
       ctx.fillStyle = '#0b0d16'; ctx.fillRect(S.x - S.w / 2 - 1, S.y - 0.8, S.w + 2, 1.6);
       ctx.fillStyle = c > 0.5 ? '#c8d0e8' : '#8890a8'; ctx.fillRect(S.x - S.w / 2, S.y - h / 2, S.w, h);
@@ -375,12 +385,13 @@
 
     drawBall(ctx, b, A) {
       if (b.mode === 'rail' && b.z > 0.5) {
-        const z = b.z;
+        const z = b.z, P = G.TABLE.proj;
+        // soft contact shadow dropped by the height (falls on whatever lies below: playfield, bridge, viaduct)
         ctx.globalAlpha = Math.max(0.15, 0.55 - z * 0.008);
-        ctx.save(); ctx.translate(b.x + 1.2 + z * 0.3, b.y + 2 + z * 0.25); ctx.scale(1 + z * 0.02, 1 + z * 0.02); G.drawSpr(ctx, A.shadow); ctx.restore();
+        ctx.save(); ctx.translate(b.x + P.shx + z * P.shzx, b.y + P.shy + z * P.shzy); ctx.scale(1 + z * 0.02, 1 + z * 0.02); G.drawSpr(ctx, A.shadow); ctx.restore();
         ctx.globalAlpha = 1;
-        const s = 1 + z / 60;
-        ctx.save(); ctx.translate(b.x, b.y - z * 0.5); ctx.scale(s, s); G.drawSpr(ctx, A.ball); ctx.restore();
+        const s = 1 + z * P.ds;
+        ctx.save(); ctx.translate(b.x, b.y - z * P.dy); ctx.scale(s, s); G.drawSpr(ctx, A.ball); ctx.restore();
         return;
       }
       // motion trail when fast
@@ -391,6 +402,53 @@
       }
       ctx.globalAlpha = 0.75; G.drawSpr(ctx, A.shadow, b.x + 1.3, b.y + 2); ctx.globalAlpha = 1;
       G.drawSpr(ctx, A.ball, b.x, b.y);
+    },
+
+    // the reindeer sleigh: parked by the moon, waiting at the tram station, or flying a ball to the chimney
+    drawSleigh(ctx, w, A, t, vis) {
+      const T = G.TABLE, P = T.proj;
+      const o = w ? w.sl : { x: T.sleigh.home[0], y: T.sleigh.home[1] + Math.sin(t * 1.6) * 1.2, z: T.sleigh.zHome, dx: -1, dy: 0, state: 'home' };
+      const sy = o.y - o.z * P.dy;
+      if (!vis(sy, 40) && !vis(o.y, 40)) return;
+      const sc = 0.62 + o.z / 200;
+      // shadow far below: a soft elongated blob
+      const shx = o.x + P.shx + o.z * P.shzx, shy = o.y + P.shy + o.z * P.shzy;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.12, 0.4 - o.z * 0.004);
+      ctx.translate(shx - (o.dx < 0 ? 10 : -10) * sc, shy); ctx.scale(2.6 * sc * (1 + o.z * 0.01), 0.9 * sc * (1 + o.z * 0.01));
+      G.drawSpr(ctx, A.shadow);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      const flying = o.state !== 'home' && o.state !== 'ready';
+      const frame = Math.floor(t * (flying ? 9 : 3)) % 2;
+      const right = o.dx > 0.05;
+      let ang = Math.atan2(o.dy, Math.abs(o.dx) || 1e-6);
+      ang = G.clamp(ang, -0.45, 0.45);
+      ctx.save();
+      ctx.translate(o.x, sy);
+      if (right) ctx.scale(-1, 1);
+      ctx.rotate(right ? -ang : ang);
+      ctx.scale(sc, sc);
+      // magic sparkle trail behind the sleigh while flying
+      if (flying && !A.retro) {
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 1; i < 9; i++) { ctx.globalAlpha = (1 - i / 9) * 0.8; ctx.fillStyle = i % 2 ? '#fff4c0' : '#9fe0ff'; ctx.fillRect(9 + i * 3.4, 1 + Math.sin(i * 1.7 + t * 12) * 1.6, 0.9, 0.9); }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      }
+      G.drawSpr(ctx, A.sleighTeam[frame]);
+      const b = o.ball;
+      if (b && b.rail && b.rail.kind === 'sleigh') { ctx.save(); ctx.translate(0, -2.2); ctx.scale(0.95, 0.95); G.drawSpr(ctx, A.ball); ctx.restore(); }
+      G.drawSpr(ctx, A.sleighFront);
+      ctx.restore();
+      // Rudolph's nose glows
+      if (!A.retro && (o.state === 'ready' || flying)) {
+        const ra = right ? -ang : ang, lx = -35.8 * sc, ly = -4.5 * sc;
+        let nx = lx * Math.cos(ra) - ly * Math.sin(ra); const ny = sy + lx * Math.sin(ra) + ly * Math.cos(ra);
+        nx = o.x + (right ? -nx : nx);
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 8);
+        this.glow(ctx, A, nx, ny, 'red', 0.5);
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      }
     },
 
     drawParticles(ctx, add, vis) {
@@ -456,14 +514,18 @@
         else if (i === game.letters.indexOf(false) && blinkS) on('n' + i, 0.6);
       }
       if (wiz || (game.wizardLit && blinkF)) on('star');
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < G.MODES.length; i++) {
         if (game.cur && game.cur.i === i) { if (blinkF) on('mode' + i); }
         else if (game.modes[i] === 2) on('mode' + i);
         else if (game.modeLit && !game.cur && G.MODES.indexOf(game.nextMode()) === i && blinkS) on('mode' + i);
       }
       const arrow = (id, shot, i) => { if (want(shot)) { if (blinkF) on(id); } else { const a = idle(i); if (a) on(id, a); } };
       arrow('skiArrow', 'ski', 0); arrow('loopArrow', 'loop', 1); arrow('bridgeArrow', 'bridge', 2); arrow('chimneyArrow', 'chimney', 3); arrow('lockArrow', 'lock', 4); arrow('snowArrow', 'snowball', 5);
-      if (game.mb === 'midnight') { if (game.jackpotLit.ski && blinkF) on('skiJackpot'); if (game.jackpotLit.bridge && !blinkF) on('bridgeJackpot'); }
+      arrow('tramArrow', 'tram', 6); arrow('renArrow', 'reindeer', 2);
+      if (game.mb === 'midnight') { if (game.jackpotLit.ski && blinkF) on('skiJackpot'); if (game.jackpotLit.bridge && !blinkF) on('bridgeJackpot'); if (game.jackpotLit.tram && blinkF) on('tramJackpot'); }
+      for (let i = 0; i < 3; i++) { if (game.stations > i) on('stop' + i); else if (game.stations === i && blinkS && !wiz) on('stop' + i, 0.6); }
+      if (game.sleighLit) { if (blinkF) on('sleighLamp'); }
+      game.ren.forEach((r, i) => { if (r) on('ren' + i); else if (want('reindeer') && blinkF) on('ren' + i); });
       if (game.superLit && blinkF) on('super');
       if (game.extraBallLit) on('extraBall');
       for (let i = 0; i < 2; i++) { if (game.locked > i) on('lock' + (i + 1)); else if (game.lockLit && game.locked === i && blinkS) on('lock' + (i + 1)); }

@@ -848,7 +848,7 @@
         if (o.s >= this.slTo.len) { o.state = 'ready'; o.t = 0; }
         else if (!this.sleighLit) { o.state = 'back'; o.path = this.slTo; o.s = this.slTo.len - o.s; o.rev = true; }
       } else if (o.state === 'ready') {
-        o.x = SL.station[0]; o.y = SL.station[1] + Math.sin(o.t * 2.2) * 0.8; o.z = SL.zStation; o.dx = -1; o.dy = 0;
+        o.x = SL.station[0]; o.y = SL.station[1] + Math.sin(o.t * 2.2) * 0.8; o.z = SL.zStation; o.dx = 1; o.dy = 0;
         if (!this.sleighLit) { o.state = 'back'; o.path = this.slTo; o.s = 0; o.rev = true; }
       } else if (o.state === 'carry') {
         o.v = Math.min(SL.v, o.v + 260 * dt);

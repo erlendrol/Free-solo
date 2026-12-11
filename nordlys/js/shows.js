@@ -27,6 +27,15 @@
     '...................',
   ]);
   const PRESENT = sprite(['#+#+#', '+++++', '#+#+#', '#+#+#']);
+  const TRAM = sprite([
+    '.....#......',
+    '....#.......',
+    '############',
+    '#--#--#--#-#',
+    '#--#--#--#-#',
+    '############',
+    '.##......##.',
+  ]);
   const STAR = sprite(['..#..', '.###.', '#####', '.###.', '.#.#.']);
 
   const S = (G.shows = {
@@ -101,6 +110,36 @@
         d.text(G.fmt(val), 60, 18, 3, 's', 'c');
       }, 3);
     },
+    // Gråkallbanen: the tram climbs, the stop is announced
+    tram(o) {
+      D.show('tram', 2.0, (d, t) => {
+        for (let x = 0; x < 44; x++) d.dot(x, 22 - Math.round(x * 0.28), 1);
+        const u = Math.min(1, t / 1.0), x = Math.round(-10 + u * 30);
+        blit(d, TRAM, x, 13 - Math.round((x + 6) * 0.28));
+        d.text(o.end ? 'END OF THE LINE' : 'NEXT STOP', 70, 1, 3, 's', 'c');
+        d.text(o.stop, 70, 8, blink(t, 5) ? 4 : 3, 'b', 'c');
+        d.text(o.boarding ? 'ALL ABOARD!' : G.fmt(o.val), 70, 17, 3, 's', 'c');
+      }, 3);
+    },
+    sleighLit(src) {
+      D.show('sleighLit', 2.6, (d, t) => {
+        const x = Math.round(W - ((t * 70) % (W + 30)));
+        blit(d, SLEIGH, x, 1);
+        d.text('SLEIGH IS READY', W / 2, 9, blink(t, 6) ? 4 : 3, 's', 'c');
+        d.text(src === 'lian' ? 'LIAN! RIDE THE TRAM' : 'RIDE THE TRAM', W / 2, 17, 3, 's', 'c');
+      }, 4);
+    },
+    delivery(o) {
+      D.show('delivery', 2.8, (d, t) => {
+        d.rect(8, 14, 12, 10, 2); d.rect(6, 12, 16, 2, 3);
+        const y = Math.min(13, Math.round(-6 + t * 26));
+        if (t < 1) d.rect(12, y, 4, 4, 4);
+        if (t > 0.8) for (let i = 0; i < 6; i++) d.dot(10 + i * 2 + Math.round(Math.sin(t * 9 + i) * 2), 11 - (Math.round((t - 0.8) * 12 + i) % 9), 2);
+        d.text("SANTA'S DELIVERY", 58, 1, 3, 's', 'c');
+        d.text(G.fmt(o.val), 58, 9, blink(t, 5) ? 4 : 3, 'b', 'c');
+        d.text(o.n > 1 ? 'DELIVERY ' + o.n : 'DOWN THE CHIMNEY', 58, 18, 3, 's', 'c');
+      }, 5);
+    },
     multiball() {
       D.show('mb', 3.4, (d, t) => {
         for (let x = 0; x < W; x++) {
@@ -155,13 +194,13 @@
         d.frame(blink(t, 4) ? 3 : 2);
         d.fitText(mode.name, Math.round(-12 + 14 * k), 4);
         const g = game && game.cur;
-        const what = mode.id === 'hunt' ? 'FIND ' + (g ? g.goal : 3) + ' PRESENTS' : mode.id === 'ride' ? (g ? g.goal : 4) + ' LOOPS / RAMPS' : mode.id === 'jump' ? (g ? g.goal : 3) + ' SKI JUMPS' : (g ? g.goal : 3) + ' CHIMNEYS';
+        const what = mode.id === 'hunt' ? 'FIND ' + (g ? g.goal : 3) + ' PRESENTS' : mode.id === 'ride' ? (g ? g.goal : 4) + ' LOOPS / RAMPS' : mode.id === 'jump' ? (g ? g.goal : 3) + ' SKI JUMPS' : mode.id === 'tram' ? 'RIDE THE TRAM ' + (g ? g.goal : 3) + 'X' : (g ? g.goal : 3) + ' CHIMNEYS';
         if (t > 0.5) d.text(what, W / 2, 17, 3, 's', 'c');
       }, 5);
     },
     modeProgress(o) {
       D.show('modeProg', 1.5, (d, t) => {
-        d.text(o.mode.id === 'jump' && o.dist ? o.dist.toFixed(1) + ' M' : o.mode.id === 'ride' && o.chain > 1 ? 'SLEIGH X' + o.chain : o.mode.id === 'hunt' ? 'FOUND ONE!' : 'DELIVERED!', W / 2, 1, blink(t, 7) ? 4 : 3, 'b', 'c');
+        d.text(o.mode.id === 'jump' && o.dist ? o.dist.toFixed(1) + ' M' : o.mode.id === 'ride' && o.chain > 1 ? 'SLEIGH X' + o.chain : o.mode.id === 'hunt' ? 'FOUND ONE!' : o.mode.id === 'tram' ? 'ALL ABOARD!' : 'DELIVERED!', W / 2, 1, blink(t, 7) ? 4 : 3, 'b', 'c');
         d.text(G.fmt(o.val), W / 2, 10, 4, 'b', 'c');
         for (let i = 0; i < o.goal; i++) d.rect(W / 2 - o.goal * 4 + i * 8 + 1, 19, 6, 3, i < o.n ? 4 : 1);
       }, 3);
