@@ -87,7 +87,7 @@
       { id: 'lg3', rad: 2, e: 0.5, style: 'lane', pts: [[132, 50], [132, 78]] },
       { id: 'lg4', rad: 2, e: 0.5, style: 'lane', pts: [[156, 50], [156, 78]] },
       // upper-left flipper lane guide (the cathedral leans on it)
-      { id: 'ulGuide', rad: 1.5, e: 0.4, style: 'guide', pts: [[60, 176], [60, 356]] },
+      { id: 'ulGuide', rad: 1.5, e: 0.4, style: 'guide', pts: [[60, 158], [60, 356]] },
       // the cathedral: a roof that sheds balls to the right and an alcove with the lock at the back
       { id: 'domeRoof', rad: 1.5, e: 0.35, style: 'dome', pts: [[60, 178], [101, 186], [104, 190]] },
       { id: 'domeFloor', rad: 1.5, e: 0.35, style: 'dome', pts: [[60, 240], [97, 228]] },
@@ -122,7 +122,8 @@
       { x: 34, y: 578, r: 3, e: 0.6 },   // orbit wall end
       { x: 46, y: 542, r: 2.5, e: 0.6 },  // ramp mouth corner / funnel end
       { x: 88, y: 557, r: 2.5, e: 0.6 },
-      { x: 60, y: 358, r: 2.5, e: 0.6 },  // upper-left lane guide end
+      { x: 60, y: 358, r: 2.5, e: 0.6 },  // upper-left lane guide ends
+      { x: 60, y: 157, r: 2.5, e: 0.6 },
       { x: 204, y: 240, r: 2.5, e: 0.6 }, // upper-right lane guide end
       { x: 104, y: 191, r: 2.5, e: 0.6 }, // cathedral door posts
       { x: 98, y: 228, r: 2.5, e: 0.6 },

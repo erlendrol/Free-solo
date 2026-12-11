@@ -150,6 +150,7 @@
     ctx.imageSmoothingEnabled = false;
     UI.logo(ctx, x + w / 2, y + 8, w >= 170 ? 3 : 2);
     UI.small(ctx, 'A CHRISTMAS PINBALL', x + w / 2, y + (w >= 170 ? 34 : 26), '#ffe8a0', 'center');
+    if (h > 150) UI.text(ctx, 'GOD JUL', x + w / 2, y + h - 22, Math.floor(G.sceneTime * 1.5) % 4 ? '#ff6070' : '#ffd36a', 'center', w >= 170 ? 2 : 1);
     return h + 8;
   }
 
@@ -209,8 +210,9 @@
       drawFrame(ctx, Attract.game, t);
       const L = G.L;
       if (G.portrait) {
-        UI.dim(ctx, 0.45);
+        UI.dim(ctx, G.retro() ? 0.45 : 0.55);
         drawDmd(ctx);
+        if (!G.retro()) { const g = ctx.createRadialGradient(G.W / 2, this.logoY + 14, 4, G.W / 2, this.logoY + 14, 120); g.addColorStop(0, 'rgba(40,255,160,0.22)'); g.addColorStop(0.5, 'rgba(120,80,255,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, this.logoY - 60, G.W, 150); }
         UI.logo(ctx, G.W / 2, this.logoY, 4);
         UI.small(ctx, 'A CHRISTMAS PINBALL', G.W / 2, this.logoY + 34, '#ffe8a0', 'center');
       } else {
@@ -312,17 +314,17 @@
       case 'modeStart': A.sfx('modeStart', 200); G.shows.modeStart(d.mode, g); R.flasher('flCabin', 0.8); R.flash(200, 476, 'gold', 0.8, 2.5); break;
       case 'modeProgress': A.sfx('present', 120); G.shows.modeProgress(d, g); if (d.target === undefined) break; break;
       case 'modeTick': A.sfx('tick', 120, d.s); break;
-      case 'modeComplete': A.jingle(G.music.jackpot, g.mb ? G.music.multi : G.music.main); G.shows.modeComplete(d); R.confetti(120, 560, 40); R.kick(3); break;
+      case 'modeComplete': A.jingle(G.music.jackpot, g.mb ? G.music.multi : G.music.main); G.shows.modeComplete(d); R.confetti(120, 560, 40); R.fireworks(3); R.kick(3); break;
       case 'modeEnd': A.sfx('warn', 120); D.flash(d.mode.name, 'TIME UP  ' + G.fmt(d.total), 2, 3); break;
       case 'letter': A.sfx('letter', 120); G.shows.letters(d.n); R.flash(120, 630, 'green', 0.6, 3); R.sparks(120, 620, 18, '#80ffb0', 140); break;
       case 'wizardLit': A.sfx('bells', 200); D.flash('NORDLYS IS LIT', 'SHOOT THE CHIMNEY!', 2.8, 5); break;
       case 'wizardStart':
         A.sfx('mb', 120); G.shows.wizard(); A.playSong(G.music.multi);
         for (const F of G.art.FLASHERS) R.flasher(F.id, 1.4);
-        R.flash(120, 80, 'green', 1.6, 5); R.flash(120, 300, 'purple', 1.2, 4); R.kick(5); R.confetti(120, 300, 60); G.vibrate([40, 40, 40]);
+        R.flash(120, 80, 'green', 1.6, 5); R.flash(120, 300, 'purple', 1.2, 4); R.kick(5); R.confetti(120, 300, 60); R.fireworks(7); G.vibrate([40, 40, 40]);
         break;
       case 'aurora': A.jingle(G.music.jackpot, G.music.multi); G.shows.aurora(d); flashShot(R, d.shot, 3, 0.9); R.confetti(SHOT_POS[d.shot][0], SHOT_POS[d.shot][1], 24); break;
-      case 'superAurora': G.shows.superAurora(d.value); R.confetti(120, 400, 80); R.kick(6); for (const F of G.art.FLASHERS) R.flasher(F.id, 1.2); break;
+      case 'superAurora': G.shows.superAurora(d.value); R.confetti(120, 400, 80); R.fireworks(8); R.kick(6); for (const F of G.art.FLASHERS) R.flasher(F.id, 1.2); break;
       case 'auroraRelit': D.flash('AURORA SHOTS', 'RELIT!', 1.4, 3); break;
       case 'wizardEnd': A.playSong(G.music.main); D.flash('NORDLYS', 'TOTAL ' + G.fmt(d.total), 3.2, 6); break;
       case 'mbStart':
@@ -331,13 +333,13 @@
         break;
       case 'jackpot':
         A.jingle(G.music.jackpot, G.music.multi); G.shows.jackpot(d.value);
-        flashShot(R, d.where, 3, 0.9); R.flash(120, 300, 'gold', 0.8, 4); R.kick(5); R.confetti(SHOT_POS[d.where][0], SHOT_POS[d.where][1], 30); G.vibrate([30, 40, 30]);
+        flashShot(R, d.where, 3, 0.9); R.flash(120, 300, 'gold', 0.8, 4); R.kick(5); R.confetti(SHOT_POS[d.where][0], SHOT_POS[d.where][1], 30); R.fireworks(3); G.vibrate([30, 40, 30]);
         R.flasher(d.where === 'ski' ? 'flSki' : 'flCabin', 0.7);
         break;
       case 'superLit': D.flash('SUPER JACKPOT', 'IS LIT AT THE CATHEDRAL', 2.2, 4); break;
       case 'superJackpot':
         A.jingle(G.music.jackpot, G.music.multi); G.shows.jackpot(d.value, true);
-        flashShot(R, 'lock', 4, 1.2); R.confetti(76, 207, 70); R.kick(6); G.vibrate([50, 40, 50]);
+        flashShot(R, 'lock', 4, 1.2); R.confetti(76, 207, 70); R.fireworks(6); R.kick(6); G.vibrate([50, 40, 50]);
         for (const F of G.art.FLASHERS) R.flasher(F.id, 1);
         break;
       case 'jackpotLit': D.flash('JACKPOTS', 'RELIT', 1.4, 3); break;

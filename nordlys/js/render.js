@@ -56,6 +56,19 @@
       }
       if (this.parts.length > 400) this.parts.splice(0, this.parts.length - 400);
     },
+    // fireworks over the town: a few bursts at random spots in the sky, staggered
+    fireworks(n) {
+      const cols = ['#ff5070', '#ffd040', '#60ff9a', '#70b0ff', '#d080ff', '#ffffff'];
+      for (let i = 0; i < (n || 4); i++) {
+        const x = 30 + Math.random() * 196, y = 40 + Math.random() * 80, col = cols[Math.floor(Math.random() * cols.length)];
+        const delay = i * 0.28;
+        for (let k = 0; k < 26; k++) {
+          const a = (k / 26) * TAU + Math.random() * 0.2, v = 55 + Math.random() * 30;
+          this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: -delay, life: 0.9 + Math.random() * 0.5, col, size: 0.9, kind: 'spark' });
+        }
+      }
+      if (this.parts.length > 500) this.parts.splice(0, this.parts.length - 500);
+    },
     puff(x, y, n) {
       for (let i = 0; i < n; i++) {
         const a = Math.random() * TAU, v = 20 + Math.random() * 50;
@@ -111,10 +124,11 @@
       for (const id in this.flasherT) this.flasherT[id] = Math.max(0, this.flasherT[id] - dt);
       for (const p of this.parts) {
         p.t += dt;
+        if (p.t < 0) continue;
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.kind === 'confetti') { p.vy += 120 * dt; p.vx *= Math.exp(-dt * 1.5); p.vy *= Math.exp(-dt * 1.2); p.rot += p.vr * dt; }
         else if (p.kind === 'snow') { p.vx *= Math.exp(-dt * 3); p.vy *= Math.exp(-dt * 3); }
-        else { p.vx *= Math.exp(-dt * 4); p.vy *= Math.exp(-dt * 4); }
+        else { p.vx *= Math.exp(-dt * 3); p.vy *= Math.exp(-dt * 3); p.vy += 25 * dt; }
       }
       this.parts = this.parts.filter((p) => p.t < p.life);
       if (this.sleigh) { this.sleigh.t += dt; if (this.sleigh.t > 4) this.sleigh = null; }
@@ -382,7 +396,7 @@
     drawParticles(ctx, add, vis) {
       if (!this.parts.length) return;
       for (const p of this.parts) {
-        if (!vis(p.y, 10)) continue;
+        if (p.t < 0 || !vis(p.y, 10)) continue;
         const k = 1 - p.t / p.life;
         if (p.kind === 'confetti') {
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
@@ -397,7 +411,7 @@
       ctx.globalAlpha = 1;
       add(() => {
         for (const p of this.parts) {
-          if (p.kind !== 'spark' || !vis(p.y, 10)) continue;
+          if (p.kind !== 'spark' || p.t < 0 || !vis(p.y, 10)) continue;
           const k = 1 - p.t / p.life;
           ctx.globalAlpha = k;
           ctx.strokeStyle = p.col; ctx.lineWidth = p.size; ctx.lineCap = 'round';
@@ -574,6 +588,12 @@
         }
         x.fillStyle = '#2a1408'; for (let k2 = hx + 1; k2 < hx + hw; k2 += 4) x.fillRect(k2, horizon - 2, 1, 4);
         hx += hw + 1; i++;
+      }
+      // the river below: aurora and window light reflected in long soft streaks
+      for (let i = 0; i < 70; i++) {
+        const rx = (i * 53) % w, ry = horizon + 8 + ((i * 29) % Math.max(10, h - horizon - 14));
+        x.fillStyle = i % 3 ? 'rgba(80,255,170,0.10)' : 'rgba(255,210,120,0.14)';
+        x.fillRect(rx, ry, 6 + (i % 5) * 3, 0.7);
       }
       if (retro) {
         const img = x.getImageData(0, 0, w, h);

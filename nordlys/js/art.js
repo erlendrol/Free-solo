@@ -82,7 +82,11 @@
   function label(ctx, text, x, y, size, col, opts) {
     opts = opts || {};
     if (RETRO) {
-      const small = size < 6.5;
+      if (opts.retro === false) return;
+      if (opts.retroText) text = opts.retroText;
+      let small = size < 6.5;
+      if (opts.maxW && !small && G.font.width(text, 1, false) > opts.maxW) small = true;
+      if (opts.maxW && G.font.width(text, 1, true) > opts.maxW) return;
       const w = G.font.width(text, 1, small), h = small ? 5 : 7;
       const F = small ? G.font.small : G.font.big;
       let cx = Math.round(opts.align === 'left' ? x : x - w / 2), cy = Math.round(y - h / 2);
@@ -160,7 +164,7 @@
     { id: 'mode2', x: 128, y: 522, kind: 'rect', w: 14, h: 10, col: 'blue', label: 'JUMP', icon: 'ski' },
     { id: 'mode3', x: 143.5, y: 522, kind: 'rect', w: 14, h: 10, col: 'gold', label: 'RUSH', icon: 'house' },
     // shots
-    { id: 'skiArrow', x: 63, y: 559, kind: 'arrow', r: 6, col: 'blue', ang: -90, label: 'SKI JUMP', lx: 63, ly: 568.5 },
+    { id: 'skiArrow', x: 63, y: 559, kind: 'arrow', r: 6, col: 'blue', ang: -90, label: 'SKI JUMP', lx: 67, ly: 568.5 },
     { id: 'skiJackpot', x: 63, y: 579, kind: 'rect', w: 30, h: 7, col: 'red', label: 'JACKPOT' },
     { id: 'loopArrow', x: 21, y: 592, kind: 'arrow', r: 5.5, col: 'green', ang: -90 },
     { id: 'extraBall', x: 21, y: 606, kind: 'round', r: 4, col: 'red', label: 'EB' },
@@ -246,7 +250,7 @@
     ctx.restore();
     const lc = mix(f[1], '#000000', 0.25);
     if (L.label && (L.kind === 'round' || L.kind === 'rect') && !L.icon) label(ctx, L.label, L.x, L.y + 0.2, L.kind === 'rect' ? Math.min(5.2, L.h * 0.75) : L.r * 1.25, lc);
-    if (L.icon) { lampIcon(ctx, L, lc); label(ctx, L.label, L.x, L.y + 3.2, 3, lc); }
+    if (L.icon) { lampIcon(ctx, L, lc); label(ctx, L.label, L.x, L.y + 3.2, 3, lc, { retro: false }); }
     if (L.label && L.kind === 'arrow') label(ctx, L.label, L.lx, L.ly, 4.4, '#cfe0ff', { outline: 1.2 });
   }
   // lit insert sprite
@@ -260,7 +264,7 @@
       ctx.save(); lampPath(ctx, L); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(L.x - 10, L.y - 10, 20, 9.4); ctx.restore();
       const dark = mix(f[0], '#000000', 0.2);
       if (L.label && (L.kind === 'round' || L.kind === 'rect') && !L.icon) label(ctx, L.label, L.x, L.y + 0.2, L.kind === 'rect' ? Math.min(5.2, L.h * 0.75) : L.r * 1.25, dark);
-      if (L.icon) { lampIcon(ctx, L, dark); label(ctx, L.label, L.x, L.y + 3.2, 3, dark); }
+      if (L.icon) { lampIcon(ctx, L, dark); label(ctx, L.label, L.x, L.y + 3.2, 3, dark, { retro: false }); }
     });
   }
   function makeGlow(col, s, r) {
@@ -323,9 +327,8 @@
     ctx.fillRect(0, 140, 256, 760);
     const r = rng(11);
     for (let i = 0; i < 140; i++) {
-      const x = r() * 256, y = 160 + r() * 730, rr = 8 + r() * 30;
+      const x = r() * 256, y = 160 + r() * 730, rr = 8 + r() * 30, light = r() < 0.55;
       if (!vis(y - rr, y + rr)) continue;
-      const light = r() < 0.55;
       ctx.fillStyle = radial(ctx, x, y, rr, [[0, light ? 'rgba(150,180,255,0.10)' : 'rgba(5,10,40,0.16)'], [1, 'rgba(0,0,0,0)']]);
       ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2);
     }
@@ -334,9 +337,9 @@
     ctx.fillRect(0, 150, 256, 750);
     const r2 = rng(23);
     for (let i = 0; i < 260; i++) {
-      const x = r2() * 256, y = 170 + r2() * 720;
+      const x = r2() * 256, y = 170 + r2() * 720, a = 0.25 + r2() * 0.5;
       if (!vis(y, y)) continue;
-      ctx.fillStyle = `rgba(220,235,255,${0.25 + r2() * 0.5})`;
+      ctx.fillStyle = `rgba(220,235,255,${a})`;
       ctx.fillRect(x, y, 0.5, 0.5);
     }
     // warm pools of light from lamp posts around the town
@@ -347,8 +350,8 @@
 
   function paintSky(ctx) {
     // sky gradient down to the ridges
-    ctx.fillStyle = linear(ctx, 0, 20, 0, 170, [[0, '#03040f'], [0.45, '#08103a'], [0.8, '#122259'], [1, '#18275a']]);
-    ctx.fillRect(0, 16, 256, 156);
+    ctx.fillStyle = linear(ctx, 0, 20, 0, 168, [[0, '#03040f'], [0.45, '#08103a'], [0.8, '#122259'], [1, '#18275a']]);
+    ctx.fillRect(0, 16, 256, 150);
     const r = rng(3);
     for (let i = 0; i < 120; i++) {
       const x = 10 + r() * 236, y = 24 + r() * 100, b = r();
@@ -387,10 +390,10 @@
     for (let i = 0; i < 4; i++) disc(ctx, 212 + i * 2.1, 86, 0.45, '#ffd36a');
     glowDot(ctx, 215.2, 70, 3, '#ff4060', 0.9);
     // near ridge
-    ctx.beginPath(); ctx.moveTo(0, 180);
+    ctx.beginPath(); ctx.moveTo(0, 186);
     for (let x = 0; x <= 256; x += 2) ctx.lineTo(x, ridgeNear(x));
-    ctx.lineTo(256, 180); ctx.closePath();
-    ctx.fillStyle = linear(ctx, 0, 140, 0, 176, [[0, '#16245a'], [1, '#1a2a62']]);
+    ctx.lineTo(256, 186); ctx.closePath();
+    ctx.fillStyle = linear(ctx, 0, 140, 0, 186, [[0, '#16245a'], [0.62, 'rgba(26,42,98,1)'], [1, 'rgba(26,42,98,0)']]);
     ctx.fill();
     // pines along the ridge
     const r2 = rng(9);
@@ -401,12 +404,18 @@
     ctx.save();
     ctx.globalAlpha = a == null ? 1 : a;
     blurShadow(ctx, 1.2, 0.8, 1, 'rgba(0,0,15,0.45)');
-    ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x + h * 0.42, y); ctx.lineTo(x - h * 0.42, y); ctx.closePath();
-    ctx.fillStyle = linear(ctx, x - h * 0.4, 0, x + h * 0.4, 0, [[0, '#2f7a52'], [0.5, '#1b5a3a'], [1, '#0f3a26']]);
-    ctx.fill();
-    noShadow(ctx);
-    ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x - h * 0.2, y - h * 0.5); ctx.lineTo(x + h * 0.05, y - h * 0.55); ctx.lineTo(x - h * 0.32, y - h * 0.15); ctx.lineTo(x, y - h * 0.22);
-    ctx.lineWidth = h * 0.08; ctx.strokeStyle = 'rgba(235,242,255,0.85)'; ctx.stroke();
+    ctx.fillStyle = '#3a1c0c'; ctx.fillRect(x - h * 0.05, y - h * 0.12, h * 0.1, h * 0.14);
+    for (let i = 0; i < 3; i++) {
+      const ty = y - h + i * h * 0.28, hw = h * (0.2 + i * 0.11), bh = h * 0.42;
+      ctx.beginPath(); ctx.moveTo(x, ty); ctx.lineTo(x + hw, ty + bh); ctx.quadraticCurveTo(x, ty + bh * 0.82, x - hw, ty + bh); ctx.closePath();
+      ctx.fillStyle = linear(ctx, x - hw, 0, x + hw, 0, [[0, '#3a8a5c'], [0.5, '#1d5e3c'], [1, '#0e3824']]);
+      ctx.fill();
+      if (i === 0) noShadow(ctx);
+      // snow resting on the tier
+      ctx.beginPath(); ctx.moveTo(x - hw * 0.9, ty + bh * 0.96); ctx.quadraticCurveTo(x - hw * 0.2, ty + bh * 0.55, x + hw * 0.15, ty + bh * 0.7); ctx.quadraticCurveTo(x - hw * 0.2, ty + bh * 0.72, x - hw * 0.9, ty + bh * 0.96);
+      ctx.fillStyle = 'rgba(238,244,255,0.9)'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x + h * 0.06, y - h * 0.82); ctx.lineTo(x - h * 0.08, y - h * 0.82); ctx.closePath(); ctx.fillStyle = '#f2f6ff'; ctx.fill();
     ctx.restore();
   }
 
@@ -436,15 +445,15 @@
       x += w + 1.5;
     }
     // a few small houses on the south bank
-    house(ctx, 150, 372, 10, 11, '#d9d2bd', r);
-    house(ctx, 162, 376, 11, 12, '#b8352f', r);
-    house(ctx, 120, 392, 10, 10, '#3f6fae', r);
+    house(ctx, 150, 372, 10, 11, '#d9d2bd', r, true);
+    house(ctx, 162, 376, 11, 12, '#b8352f', r, true);
+    house(ctx, 120, 392, 10, 10, '#3f6fae', r, true);
     pine(ctx, 104, 366, 9); pine(ctx, 186, 360, 8); pine(ctx, 198, 380, 7); pine(ctx, 90, 396, 8); pine(ctx, 140, 404, 6);
     // street lamps
     for (const [lx, ly] of [[138, 360], [176, 352], [100, 288]]) { ctx.fillStyle = '#0c0f1c'; ctx.fillRect(lx - 0.3, ly - 6, 0.6, 6); glowDot(ctx, lx, ly - 6.5, 6, '#ffc66a', 0.6); disc(ctx, lx, ly - 6.5, 0.8, '#fff2cc'); }
   }
 
-  function house(ctx, x, base, w, h, col, r) {
+  function house(ctx, x, base, w, h, col, r, dry) {
     const top = base - h;
     ctx.save();
     blurShadow(ctx, 2, 1.2, 1.6, 'rgba(0,0,20,0.5)');
@@ -466,10 +475,12 @@
       ctx.fillRect(wx, wy, 1.6, 2.2);
       if (lit) glowDot(ctx, wx + 0.8, wy + 1.1, 3, '#ffb84a', 0.35);
     }
-    // stilts + reflection
-    ctx.fillStyle = '#2a160c';
-    for (let sx = x + 1; sx < x + w; sx += 3) ctx.fillRect(sx, base, 0.7, 3);
-    ctx.fillStyle = rgba(col, 0.18); ctx.fillRect(x, base + 3, w, 6);
+    // stilts + reflection in the river
+    if (!dry) {
+      ctx.fillStyle = '#2a160c';
+      for (let sx = x + 1; sx < x + w; sx += 3) ctx.fillRect(sx, base, 0.7, 3);
+      ctx.fillStyle = linear(ctx, 0, base + 3, 0, base + 10, [[0, rgba(col, 0.25)], [1, rgba(col, 0)]]); ctx.fillRect(x, base + 3, w, 7);
+    }
     ctx.restore();
   }
 
@@ -479,31 +490,31 @@
     const stone = (x0, x1) => linear(ctx, x0, 0, x1, 0, [[0, '#9aa0b0'], [0.5, '#7a8092'], [1, '#555a6c']]);
     const copper = (x0, x1) => linear(ctx, x0, 0, x1, 0, [[0, '#9ae8c8'], [0.5, '#5ab496'], [1, '#2a7460']]);
     // central spire behind the front
-    ctx.beginPath(); ctx.moveTo(76, 140); ctx.lineTo(79, 104); ctx.lineTo(82, 140); ctx.closePath(); ctx.fillStyle = copper(76, 82); ctx.fill();
-    disc(ctx, 79, 103, 0.8, '#ffd36a');
+    ctx.beginPath(); ctx.moveTo(80, 140); ctx.lineTo(83, 104); ctx.lineTo(86, 140); ctx.closePath(); ctx.fillStyle = copper(80, 86); ctx.fill();
+    disc(ctx, 83, 103, 0.8, '#ffd36a');
     // the west front: a wide gothic facade with two towers
     blurShadow(ctx, 3.5, 1.6, 2.4);
-    path(ctx, [[52, 140], [52, 178], [60, 178], [101, 186], [106, 186], [106, 140]], true);
-    ctx.fillStyle = stone(52, 106); ctx.fill();
+    path(ctx, [[61, 140], [61, 178], [101, 186], [106, 186], [106, 140]], true);
+    ctx.fillStyle = stone(61, 106); ctx.fill();
     noShadow(ctx);
     // towers
-    for (const [tx, tw] of [[52, 12], [94, 12]]) {
+    for (const [tx, tw] of [[62, 10], [95, 10]]) {
       ctx.fillStyle = stone(tx, tx + tw); ctx.fillRect(tx, 128, tw, 50);
       ctx.beginPath(); ctx.moveTo(tx - 0.8, 129); ctx.lineTo(tx + tw / 2, 108); ctx.lineTo(tx + tw + 0.8, 129); ctx.closePath();
       ctx.fillStyle = copper(tx, tx + tw); ctx.fill();
-      ctx.fillStyle = 'rgba(20,20,30,0.55)'; for (let i = 0; i < 3; i++) ctx.fillRect(tx + 2 + i * 3.2, 133, 1.4, 6);
+      ctx.fillStyle = 'rgba(20,20,30,0.55)'; for (let i = 0; i < 3; i++) ctx.fillRect(tx + 1.6 + i * 2.6, 133, 1.2, 6);
     }
     // gable of the nave between the towers
-    ctx.beginPath(); ctx.moveTo(64, 140); ctx.lineTo(79, 126); ctx.lineTo(94, 140); ctx.closePath(); ctx.fillStyle = stone(64, 94); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(71, 140); ctx.lineTo(83, 126); ctx.lineTo(95, 140); ctx.closePath(); ctx.fillStyle = stone(71, 95); ctx.fill();
     // rows of statues in pointed niches
-    for (const yy of [145, 152]) for (let i = 0; i < 10; i++) {
-      const x = 56 + i * 4.6;
+    for (const yy of [145, 152]) for (let i = 0; i < 9; i++) {
+      const x = 63.5 + i * 4.6;
       ctx.beginPath(); ctx.moveTo(x, yy + 5); ctx.lineTo(x, yy + 1.2); ctx.lineTo(x + 1.4, yy); ctx.lineTo(x + 2.8, yy + 1.2); ctx.lineTo(x + 2.8, yy + 5); ctx.closePath();
       ctx.fillStyle = 'rgba(25,26,38,0.7)'; ctx.fill();
       disc(ctx, x + 1.4, yy + 2, 0.55, 'rgba(210,214,226,0.8)');
     }
     // rose window
-    const rx = 79, ry = 134;
+    const rx = 83, ry = 134;
     disc(ctx, rx, ry, 5.6, '#2a2f44');
     ctx.fillStyle = radial(ctx, rx, ry, 5, [[0, '#ffe7a0'], [0.35, '#d060e0'], [0.75, '#4a60e0'], [1, '#202a60']]);
     ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.fill();
@@ -512,7 +523,7 @@
     ctx.beginPath(); ctx.arc(rx, ry, 2, 0, Math.PI * 2); ctx.stroke();
     // the great door: a pointed arch whose inside is the lock alcove
     ctx.fillStyle = 'rgba(25,26,38,0.75)';
-    ctx.beginPath(); ctx.moveTo(70, 178); ctx.lineTo(70, 168); ctx.quadraticCurveTo(70, 160, 79, 158); ctx.quadraticCurveTo(88, 160, 88, 168); ctx.lineTo(88, 182); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(74, 179); ctx.lineTo(74, 168); ctx.quadraticCurveTo(74, 160, 83, 158); ctx.quadraticCurveTo(92, 160, 92, 168); ctx.lineTo(92, 183); ctx.closePath(); ctx.fill();
     // the nave interior (the alcove): warm candle light on stone flags
     ctx.beginPath(); ctx.moveTo(60, 178); ctx.lineTo(101, 186); ctx.lineTo(104, 190); ctx.lineTo(98, 228); ctx.lineTo(60, 240); ctx.closePath();
     ctx.fillStyle = linear(ctx, 104, 0, 60, 0, [[0, '#3a3046'], [1, '#1c1626']]);
@@ -568,7 +579,7 @@
     ctx.fillStyle = '#2b5ad8'; ctx.fillRect(cx - 9, ya - 0.5, 18, 1.6);
     ctx.fillStyle = '#1a2a6a'; ctx.fillRect(cx - 12, 500, 24, 0.7);
     label(ctx, 'HS140', cx, 522, 5.5, '#28408c', { weight: 800 });
-    label(ctx, 'GRANÅSEN', cx, 512, 3.2, '#5a72b8');
+    label(ctx, 'GRANÅSEN', cx, 512, 3.2, '#5a72b8', { maxW: 22 });
     ctx.restore();
   }
 
@@ -603,8 +614,13 @@
     // red roof with snow (top part)
     ctx.beginPath(); ctx.moveTo(180, 430); ctx.lineTo(240, 410); ctx.lineTo(240, 452); ctx.lineTo(180, 470); ctx.closePath();
     ctx.fillStyle = linear(ctx, 0, 420, 0, 470, [[0, '#c02838'], [1, '#7a1220']]); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(180, 430); ctx.lineTo(240, 410); ctx.lineTo(240, 440); ctx.lineTo(180, 450); ctx.closePath();
-    ctx.fillStyle = 'rgba(240,246,255,0.92)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(60,8,14,0.5)'; ctx.lineWidth = 0.5;
+    for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(180, 440 + k * 4); ctx.lineTo(240, 420 + k * 4); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(180, 430); ctx.lineTo(240, 410); ctx.lineTo(240, 437); ctx.quadraticCurveTo(212, 444, 180, 449); ctx.closePath();
+    ctx.fillStyle = linear(ctx, 0, 420, 0, 448, [[0, '#ffffff'], [1, '#c8d6f2']]); ctx.fill();
+    // icicles under the snow
+    ctx.fillStyle = 'rgba(220,236,255,0.9)';
+    for (let k = 0; k < 9; k++) { const ix = 186 + k * 5.6, iy = 448 - (ix - 180) * 0.2; ctx.beginPath(); ctx.moveTo(ix - 0.8, iy); ctx.lineTo(ix + 0.8, iy); ctx.lineTo(ix, iy + 2.5 + (k % 3)); ctx.closePath(); ctx.fill(); }
     ctx.restore();
     // warm window, door, wreath
     ctx.fillStyle = '#1a0c06'; ctx.fillRect(214, 486, 10, 9);
@@ -613,7 +629,7 @@
     glowDot(ctx, 219, 491, 14, '#ffb84a', 0.25);
     ctx.fillStyle = '#2a1408'; ctx.fillRect(222, 502, 7, 12); ctx.fillStyle = '#5a3018'; ctx.fillRect(223, 503, 5, 11);
     ctx.beginPath(); ctx.arc(225.5, 499, 2.6, 0, Math.PI * 2); ctx.lineWidth = 1.3; ctx.strokeStyle = '#2a8a4a'; ctx.stroke(); disc(ctx, 225.5, 501.4, 0.7, '#e0283c');
-    label(ctx, 'JULELANDSBY', 222, 520, 2.8, 'rgba(255,230,180,0.8)');
+    label(ctx, 'JULELANDSBY', 216, 522, 2.7, 'rgba(255,230,180,0.85)', { retro: false });
     // the chimney: bricks around the scoop
     const Sc = T.saucer;
     ctx.save();
@@ -633,33 +649,52 @@
   function paintTree(ctx) {
     const top = 566, base = 690, cx = 120;
     ctx.save();
-    // glow behind
-    ctx.fillStyle = radial(ctx, cx, 630, 70, [[0, 'rgba(255,200,120,0.16)'], [1, 'rgba(255,200,120,0)']]); ctx.fillRect(cx - 70, 560, 140, 140);
-    ctx.fillStyle = '#3a1c0c'; ctx.fillRect(cx - 3.5, base - 6, 7, 9);
-    blurShadow(ctx, 4, 2, 3);
-    const tiers = 5;
+    // warm glow behind and a snowy mound at the foot
+    ctx.fillStyle = radial(ctx, cx, 630, 72, [[0, 'rgba(255,200,120,0.18)'], [1, 'rgba(255,200,120,0)']]); ctx.fillRect(cx - 72, 558, 144, 144);
+    ctx.save(); ctx.translate(cx, base); ctx.scale(1, 0.28);
+    ctx.fillStyle = radial(ctx, 0, 0, 44, [[0, 'rgba(240,246,255,0.55)'], [1, 'rgba(240,246,255,0)']]); ctx.fillRect(-44, -44, 88, 88);
+    ctx.restore();
+    ctx.fillStyle = '#3a1c0c'; ctx.fillRect(cx - 3.5, base - 8, 7, 10);
+    const tiers = 5, r = rng(29);
     for (let i = 0; i < tiers; i++) {
-      const ty = top + 6 + i * 22, hw = 12 + i * 7.5, th = 30;
-      ctx.beginPath(); ctx.moveTo(cx, ty - 6 - (i ? 0 : 4)); ctx.quadraticCurveTo(cx + hw * 0.5, ty + th * 0.4, cx + hw, ty + th); ctx.quadraticCurveTo(cx, ty + th - 5, cx - hw, ty + th); ctx.quadraticCurveTo(cx - hw * 0.5, ty + th * 0.4, cx, ty - 6 - (i ? 0 : 4)); ctx.closePath();
-      ctx.fillStyle = linear(ctx, cx - hw, 0, cx + hw, 0, [[0, '#3fa868'], [0.45, '#1f6e42'], [1, '#0c3a22']]);
+      const ty = top + 2 + i * 21, hw = 13 + i * 7.6, th = 31;
+      // a tier with drooping branch tips along its lower edge
+      const n = 4 + i;
+      ctx.beginPath();
+      ctx.moveTo(cx, ty - (i ? 2 : 8));
+      ctx.quadraticCurveTo(cx + hw * 0.45, ty + th * 0.45, cx + hw, ty + th);
+      for (let k = n; k > 0; k--) {
+        const x0 = cx - hw + (k / n) * hw * 2, x1 = cx - hw + ((k - 1) / n) * hw * 2;
+        const sag = 4 + r() * 2;
+        ctx.quadraticCurveTo((x0 + x1) / 2, ty + th - sag, x1, ty + th + (k === 1 ? 0 : r() * 1.5));
+      }
+      ctx.quadraticCurveTo(cx - hw * 0.45, ty + th * 0.45, cx, ty - (i ? 2 : 8));
+      ctx.closePath();
+      blurShadow(ctx, 3.5, 1.8, 2.6);
+      ctx.fillStyle = linear(ctx, cx - hw, 0, cx + hw, 0, [[0, '#46b072'], [0.42, '#21703f'], [0.75, '#155230'], [1, '#0a3220']]);
       ctx.fill();
-      if (i === 0) noShadow(ctx);
-      // snow on the tier edge
-      ctx.beginPath(); ctx.moveTo(cx - hw, ty + th); ctx.quadraticCurveTo(cx, ty + th - 5, cx + hw, ty + th);
-      ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(235,244,255,0.85)'; ctx.stroke();
+      noShadow(ctx);
+      // needles: short darker strokes
+      ctx.save(); ctx.clip();
+      ctx.strokeStyle = 'rgba(4,30,16,0.35)'; ctx.lineWidth = 0.5;
+      for (let k = 0; k < 18 + i * 6; k++) { const px = cx - hw + r() * hw * 2, py = ty + 4 + r() * (th - 6); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + (px < cx ? -2.2 : 2.2), py + 2.4); ctx.stroke(); }
+      ctx.fillStyle = linear(ctx, 0, ty, 0, ty + th, [[0, 'rgba(0,0,0,0.25)'], [0.3, 'rgba(0,0,0,0)']]); ctx.fillRect(cx - hw, ty, hw * 2, th);
+      ctx.restore();
+      // snow along the branch tips
+      ctx.beginPath(); ctx.moveTo(cx - hw * 0.95, ty + th - 1.5); ctx.quadraticCurveTo(cx - hw * 0.3, ty + th - 7, cx + hw * 0.3, ty + th - 4.5);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(236,244,255,0.85)'; ctx.lineCap = 'round'; ctx.stroke();
     }
-    noShadow(ctx);
     // garlands of lights
-    const r = rng(17);
+    const r2 = rng(17);
     for (let i = 0; i < 4; i++) {
-      const y0 = top + 24 + i * 22, hw = 14 + i * 7.5;
+      const y0 = top + 22 + i * 21, hw = 15 + i * 7.6;
       ctx.beginPath();
       for (let k = 0; k <= 20; k++) { const u = k / 20, x = cx - hw + u * hw * 2, y = y0 + u * 9 + Math.sin(u * Math.PI) * 3; if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
       ctx.lineWidth = 0.5; ctx.strokeStyle = 'rgba(255,215,120,0.55)'; ctx.stroke();
       for (let k = 0; k <= 8; k++) {
         const u = k / 8, x = cx - hw + u * hw * 2, y = y0 + u * 9 + Math.sin(u * Math.PI) * 3;
-        const c = ['#ff5060', '#ffd040', '#60a0ff', '#70ff90'][Math.floor(r() * 4)];
-        glowDot(ctx, x, y, 2.4, c, 0.55); disc(ctx, x, y, 0.55, '#fffbe8');
+        const c = ['#ff5060', '#ffd040', '#60a0ff', '#70ff90'][Math.floor(r2() * 4)];
+        glowDot(ctx, x, y, 2.6, c, 0.6); disc(ctx, x, y, 0.55, '#fffbe8');
       }
     }
     ctx.restore();
@@ -679,7 +714,7 @@
     ctx.fillStyle = linear(ctx, 0, y, 0, y + h, [[0, '#d9a54a'], [1, '#8a5a1c']]); ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = linear(ctx, 0, y, 0, y + h, [[0, '#1c120c'], [1, '#0a0604']]); ctx.fillRect(x, y, w, h);
     label(ctx, 'MØRKETID', x + 3, y + 7, 7.4, '#f0c050', { align: 'left', weight: 800 });
-    label(ctx, 'IMPERIAL STOUT', x + 3, y + 14.5, 4.2, '#efe2c0', { align: 'left' });
+    label(ctx, 'IMPERIAL STOUT', x + 3, y + 14.5, 4.2, '#efe2c0', { align: 'left', retroText: 'STOUT' });
     label(ctx, '11%', x + 3, y + 21, 3.6, '#c89a40', { align: 'left' });
     label(ctx, 'JUL', x + 3, y + 26.5, 3.6, '#ff5064', { align: 'left' });
     // a glass of stout
@@ -722,7 +757,7 @@
 
   function paintLabels(ctx, vis) {
     if (vis(60, 80)) for (const [ch, x] of [['J', 96], ['U', 120], ['L', 144]]) label(ctx, ch, x, 70.5, 5.5, '#ffe7a8', { weight: 800, outline: 1 });
-    if (vis(160, 180)) { label(ctx, 'NIDAROSDOMEN', 79, 174, 3, '#eef0fa', { spacing: 0.25, outline: 0.8 }); }
+    if (vis(160, 180)) { label(ctx, 'NIDAROSDOMEN', 83, 174.5, 3, '#eef0fa', { spacing: 0.25, outline: 0.8, retro: false }); }
     if (vis(440, 470)) label(ctx, 'BYBRUA', 170, 465, 3.6, '#ffd0d6', { outline: 1 });
   }
 
@@ -852,7 +887,7 @@
       ctx.save(); ctx.translate(3, 4.5); path(ctx, deck, true); ctx.fillStyle = 'rgba(0,0,14,0.32)'; ctx.fill(); ctx.restore();
       // translucent wooden deck
       path(ctx, deck, true);
-      ctx.fillStyle = 'rgba(120,64,34,0.78)';
+      ctx.fillStyle = 'rgba(122,66,36,0.7)';
       ctx.fill();
       ctx.save(); path(ctx, deck, true); ctx.clip();
       // planks across the deck
@@ -879,7 +914,7 @@
       ctx.beginPath(); ctx.moveTo(m0[0] - 3, m0[1] - 10); ctx.quadraticCurveTo((m0[0] + m1[0]) / 2, m0[1] - 17, m1[0] + 3, m1[1] - 10); ctx.lineTo(m1[0] + 3, m1[1] - 7); ctx.quadraticCurveTo((m0[0] + m1[0]) / 2, m0[1] - 14, m0[0] - 3, m0[1] - 7); ctx.closePath();
       ctx.fill();
       noShadow(ctx);
-      label(ctx, 'LYKKENS PORTAL', (m0[0] + m1[0]) / 2, m0[1] - 11.6, 2.6, '#ffe7a8');
+      label(ctx, 'LYKKENS PORTAL', (m0[0] + m1[0]) / 2, m0[1] - 11.6, 2.6, '#ffe7a8', { retro: false });
       ctx.restore();
     });
   }

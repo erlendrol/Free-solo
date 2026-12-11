@@ -1,11 +1,13 @@
-# Browser test: layouts, multitouch flippers, plunger, nudge, pause/back, full game flow, errors, frame time.
+# Browser test: layouts, multitouch flippers (lower + upper move together), plunger, nudge, pause/back, settings incl.
+# GRAPHICS MODERN/1992, continue after reload, old saves discarded, forced mode / lock multiball / wizard,
+# full game flow, errors, frame time.
 # usage: (python3 -m http.server 8092 in repo root) python3 nordlys/tools/browser_test.py [outdir]
 import asyncio, sys, json
 from playwright.async_api import async_playwright
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/pb_shots'
 import os; os.makedirs(OUT, exist_ok=True)
 URL = 'http://localhost:8092/nordlys/index.html'
-VIEWS = [(1280, 800, 1, False, 'tab_land_pc'), (800, 1280, 2, True, 'tab_port'), (915, 412, 2.625, True, 'phone_land'), (412, 915, 2.625, True, 'phone_port'), (1280, 800, 1.5, True, 'tab_land_touch')]
+VIEWS = [(1280, 800, 1, False, 'tab_land_pc'), (800, 1280, 2, True, 'tab_port'), (915, 412, 2.625, True, 'phone_land'), (412, 915, 2.625, True, 'phone_port'), (1280, 800, 2, True, 'tab_land_touch')]
 fails = []
 def check(ok, msg):
     if not ok: fails.append(msg); print('  FAIL', msg)
@@ -69,9 +71,9 @@ async def run(b, w, h, dpr, touch, name):
         await touchpts('touchEnd', [])
         await page.wait_for_timeout(200)
         fl3 = await page.evaluate("G.scene.g.w.flippers.map(f=>[f.pressed, +f.a.toFixed(2)])")
-        check(fl[0][0] and fl[1][0] and fl[0][1] < 0 and fl[1][1] < 0, f'{name} both flippers up {fl}')
-        check(fl2 == [True, False], f'{name} release one finger {fl2}')
-        check(not fl3[0][0] and not fl3[1][0] and fl3[0][1] > 0.4, f'{name} released {fl3}')
+        check(all(f[0] and f[1] < 0 for f in fl), f'{name} all four flippers up {fl}')
+        check(fl2 == [True, False, True, False], f'{name} release one finger: lower+upper on that side drop {fl2}')
+        check(all(not f[0] and f[1] > 0.4 for f in fl3), f'{name} released {fl3}')
         # swipe up = nudge
         n0 = await page.evaluate("G.scene.g.tiltMeter")
         await touchpts('touchStart', [(5, W * 0.5, H * 0.7)])
@@ -88,7 +90,7 @@ async def run(b, w, h, dpr, touch, name):
         await page.keyboard.down('KeyZ'); await page.keyboard.down('KeyM'); await page.wait_for_timeout(120)
         fl = await page.evaluate("G.scene.g.w.flippers.map(f=>f.pressed)")
         await page.keyboard.up('KeyZ'); await page.keyboard.up('KeyM')
-        check(fl == [True, True], f'{name} key flippers {fl}')
+        check(fl == [True, True, True, True], f'{name} key flippers {fl}')
     # let a bot play a bit and screenshot the action
     await page.evaluate("window.__bot = new G.Bot(G.scene.g, 0.95); window.__bi = setInterval(()=>{ if (G.sceneName==='game' && !G.scene.paused) window.__bot.update(1/60); }, 16)")
     for i in range(3):
@@ -109,6 +111,20 @@ async def run(b, w, h, dpr, touch, name):
     await tap_button(lambda l: l == 'SETTINGS'); await page.wait_for_timeout(300)
     actx = await page.evaluate("G.audio.ctx ? G.audio.ctx.state : 'none'")
     check(await page.evaluate("G.sceneName") == 'settings' and actx in ('running', 'none'), f'{name} settings from pause, audio {actx}')
+    await page.screenshot(path=f'{OUT}/{name}_6a_settings.png')
+    # GRAPHICS: MODERN -> 1992 -> MODERN
+    await tap_button(lambda l: l.startswith('GRAPHICS')); await page.wait_for_timeout(400)
+    g1 = await page.evaluate("({g:G.settings.graphics, cw:G.canvas.width, W:G.W, k:G.k})")
+    check(g1['g'] == '1992' and g1['cw'] == g1['W'] and g1['k'] == 1, f'{name} graphics 1992 {g1}')
+    await page.keyboard.press('Escape'); await page.wait_for_timeout(300)
+    await page.evaluate("G.scene.resume()"); await page.wait_for_timeout(900)
+    await page.screenshot(path=f'{OUT}/{name}_6r_1992.png')
+    await page.evaluate("G.scene.pause()"); await page.wait_for_timeout(100)
+    await tap_button(lambda l: l == 'SETTINGS'); await page.wait_for_timeout(300)
+    await tap_button(lambda l: l.startswith('GRAPHICS')); await page.wait_for_timeout(400)
+    g2 = await page.evaluate("({g:G.settings.graphics, cw:G.canvas.width, W:G.W, k:G.k})")
+    check(g2['g'] == 'modern' and g2['cw'] == g2['W'] * g2['k'] and g2['k'] >= 1, f'{name} graphics modern {g2}')
+    k = await page.evaluate("innerWidth / G.W")
     await page.keyboard.press('Escape'); await page.wait_for_timeout(300)
     check(await page.evaluate("G.sceneName") == 'game' and await page.evaluate("G.scene.paused"), f'{name} back to paused game')
     await tap_button(lambda l: l == 'RESUME'); await page.wait_for_timeout(200)
@@ -117,8 +133,8 @@ async def run(b, w, h, dpr, touch, name):
     check(await page.evaluate("G.scene.paused") == True, name + ' back button pauses')
     await page.evaluate("G.scene.resume()")
     # ---- interrupted: reload the page, CONTINUE with one tap ----
-    before = await page.evaluate("(()=>{const g=G.scene.g; g.score+=4321; G.scene.save(); return {score:g.score, ball:g.ball, letters:g.letters}})()")
     await page.evaluate("clearInterval(window.__bi)")
+    before = await page.evaluate("(()=>{const g=G.scene.g; g.score+=4321; G.scene.pause(); return {score:g.score, ball:g.ball, letters:g.letters}})()")
     await page.reload(); await page.wait_for_timeout(800)
     k = await page.evaluate("innerWidth / G.W")
     lab = await page.evaluate("G.scene.buttons[0] && (typeof G.scene.buttons[0].label==='function'?G.scene.buttons[0].label():G.scene.buttons[0].label)")
@@ -130,15 +146,29 @@ async def run(b, w, h, dpr, touch, name):
     await page.screenshot(path=f'{OUT}/{name}_6c_continued.png')
     await page.evaluate("window.__bot = new G.Bot(G.scene.g, 0.95); window.__bi = setInterval(()=>{ if (G.sceneName==='game' && !G.scene.paused) window.__bot.update(1/60); }, 16)")
     await page.wait_for_timeout(1500)
-    # force a multiball for a screenshot
-    await page.evaluate("(()=>{const g=G.scene.g; g.letters=7; const b=g.w.balls.find(b=>b.mode==='play'); if(b){b.x=196;b.y=240;b.vx=0;b.vy=-30;}})()")
-    await page.wait_for_timeout(2600)
+    # force a mode start at the chimney
+    await page.evaluate("(()=>{const g=G.scene.g; g.modeLit=true; const b=g.w.balls.find(b=>b.mode==='play'); if(b){b.x=200;b.y=476;b.vx=0;b.vy=0;}})()")
+    await page.wait_for_timeout(1200)
+    md = await page.evaluate("({cur:G.scene.g.cur&&G.scene.g.cur.def.id})")
+    check(md['cur'] is not None, f'{name} mode started {md}')
+    await page.screenshot(path=f'{OUT}/{name}_7a_mode.png')
+    await page.wait_for_timeout(2500)
+    # force the lock multiball: lock lit with one ball already locked, ball into the cathedral
+    await page.evaluate("(()=>{const g=G.scene.g; g.cur=null; g.lockLit=true; g.locked=1; const b=g.w.balls.find(b=>b.mode==='play'); if(b){b.x=76;b.y=207;b.vx=0;b.vy=0;}})()")
+    await page.wait_for_timeout(4200)
     await page.screenshot(path=f'{OUT}/{name}_7_multiball.png')
-    mb = await page.evaluate("({mb:G.scene.g.multiball, balls:G.scene.g.w.balls.length})")
-    print('  multiball', mb)
+    mb = await page.evaluate("({mb:G.scene.g.mb, balls:G.scene.g.w.balls.length})")
+    check(mb['mb'] == 'midnight' and mb['balls'] >= 2, f'{name} lock multiball {mb}')
+    # wizard: all letters lit, ball into the chimney
+    await page.evaluate("(()=>{const g=G.scene.g; g.ballSave=30; for(const b of g.w.balls.slice(1)) g.w.removeBall(b); g.endMultiball(); g.letters=[1,1,1,1,1,1,1].map(Boolean); g.wizardLit=true; const b=g.w.balls.find(b=>b.mode==='play'); if(b){b.x=200;b.y=476;b.vx=0;b.vy=0;}})()")
+    await page.wait_for_timeout(5200)
+    wz = await page.evaluate("({mb:G.scene.g.mb, balls:G.scene.g.w.balls.length})")
+    check(wz['mb'] == 'wizard' and wz['balls'] >= 3, f'{name} NORDLYS wizard {wz}')
+    await page.screenshot(path=f'{OUT}/{name}_7w_wizard.png')
+    print('  multiball', mb, 'wizard', wz)
     # ---- full flow: last ball, high score -> drain -> bonus -> game over -> initials -> scores ----
     await page.evaluate("clearInterval(window.__bi)")
-    await page.evaluate("(()=>{const g=G.scene.g; g.ball=3; g.extraBalls=0; g.score=2500000; g.ballSave=0; g.bonus=12345; g.bonusX=3; g.multiball=false; g.timers.length=0; g.pending=0; for(const b of g.w.balls){ if(b.mode!=='play'){b.mode='play'; if(g.w.saucer.ball===b) g.w.saucer.ball=null;} b.x=120;b.y=630;b.vx=0;b.vy=200;} })()")
+    await page.evaluate("(()=>{const g=G.scene.g; g.ball=3; g.extraBalls=0; g.score=2500000; g.ballSave=0; g.bonus=12345; g.bonusX=3; g.mb=null; g.cur=null; g.timers.length=0; g.pending=0; for(const b of g.w.balls){ if(b.mode!=='play'){b.mode='play'; b.rail=null; b.z=0; if(g.w.saucer.ball===b) g.w.saucer.ball=null; if(g.w.lock.ball===b) g.w.lock.ball=null;} b.x=120;b.y=870;b.vx=0;b.vy=200;} })()")
     await page.wait_for_timeout(1500)
     await page.screenshot(path=f'{OUT}/{name}_8_bonus.png')
     await page.wait_for_timeout(3000)
@@ -163,19 +193,29 @@ async def run(b, w, h, dpr, touch, name):
     st = await page.evaluate("({scene:G.sceneName, score:G.scene.g&&G.scene.g.score, ball:G.scene.g&&G.scene.g.ball})")
     check(st['scene'] == 'game' and st['score'] == 0 and st['ball'] == 1, f'{name} play again {st}')
     # a low score skips the initials and goes straight to the table with PLAY AGAIN
-    await page.evaluate("(()=>{const g=G.scene.g; g.ball=3; g.extraBalls=0; g.score=1000; g.ballSave=0; g.bonus=0; g.timers.length=0; g.pending=0; for(const b of g.w.balls){ b.mode='play'; b.x=120;b.y=630;b.vx=0;b.vy=200;} })()")
+    await page.evaluate("(()=>{const g=G.scene.g; g.ball=3; g.extraBalls=0; g.score=1000; g.ballSave=0; g.bonus=0; g.timers.length=0; g.pending=0; for(const b of g.w.balls){ b.mode='play'; b.rail=null; b.x=120;b.y=870;b.vx=0;b.vy=200;} })()")
     await page.wait_for_timeout(3600)
     await page.wait_for_timeout(3000)
     sc2 = await page.evaluate("G.sceneName")
     check(sc2 == 'scores', f'{name} low score skips initials ({sc2})')
     check(await page.evaluate("G.savedGame()") is None, f'{name} save cleared after game over')
     await tap_button(lambda l: l == 'MENU'); await page.wait_for_timeout(300)
+    # an in-progress save from the previous version is ignored without trouble
+    await page.evaluate("localStorage.setItem('pb92_save', JSON.stringify({v:1, mode:'normal', score:4242, ball:2, letters:5, lanes:[true,false,true], drops:[true,false,true]}))")
+    await page.reload(); await page.wait_for_timeout(800)
+    k = await page.evaluate("innerWidth / G.W")
+    lab = await page.evaluate("G.scene.buttons[0] && (typeof G.scene.buttons[0].label==='function'?G.scene.buttons[0].label():G.scene.buttons[0].label)")
+    check(lab == 'START GAME', f'{name} old v1 save ignored ({lab})')
+    await tap(spot['x'], spot['y']); await page.wait_for_timeout(700)
+    st = await page.evaluate("({scene:G.sceneName, score:G.scene.g&&G.scene.g.score, ball:G.scene.g&&G.scene.g.ball})")
+    check(st['scene'] == 'game' and st['score'] == 0 and st['ball'] == 1, f'{name} fresh game after old save {st}')
+    await page.evaluate("G.setScene('title')"); await page.wait_for_timeout(300)
     for scn, lab in [('settings', 'SETTINGS'), ('howto', 'HOW TO PLAY'), ('credits', 'CREDITS')]:
         await tap_button(lambda l, lab=lab: l == lab); await page.wait_for_timeout(1500 if scn == 'credits' else 400)
         check(await page.evaluate("G.sceneName") == scn, f'{name} {scn} opens')
         await page.screenshot(path=f'{OUT}/{name}_12_{scn}.png')
         await page.evaluate("G.setScene('title')"); await page.wait_for_timeout(200)
-    perf = await page.evaluate("(()=>{const a=G.frameMs.slice(); a.sort((x,y)=>x-y); return {avg:+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2), p95:+a[Math.floor(a.length*0.95)].toFixed(2), max:+a[a.length-1].toFixed(2)}})()")
+    perf = await page.evaluate("(()=>{const st=(a)=>{a=a.slice().sort((x,y)=>x-y); return {avg:+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2), p95:+a[Math.floor(a.length*0.95)].toFixed(2)}}; return {js:st(G.frameMs), interval:st(G.frameDt), k:G.k, quality:G.quality}})()")
     print('  frame ms', perf, 'errors', errs)
     check(not errs, f'{name} console errors {errs}')
     await ctx.close()

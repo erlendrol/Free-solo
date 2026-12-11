@@ -39,7 +39,7 @@ function freeSpot(r) {
     if (Math.abs(y - T.sleighToy.y) < 16 && x > T.sleighToy.x0 - 20 && x < T.sleighToy.x1 + 20) ok = false;
     if (x > 230 && y > 170) ok = false; // not inside the shooter lane walls region
     // inside solid blocks?
-    if (inBlock(x, y)) ok = false;
+    if (inBlock(x, y) || pip(CAPV, x, y)) ok = false;
     if (ok) return [x, y];
   }
   return [120, 400];
@@ -62,8 +62,13 @@ const rampBase = T.walls.find((w) => w.id === 'rampBase').pts;
 function inBlock(x, y) {
   for (const b of BLOCKS) if (pip(b, x, y)) return true;
   if (pip(rampBase, x, y)) return true;
-  if (pip(CAPV, x, y)) return true;
   return false;
+}
+// a play ball may follow the snowball into its channel, but never get past it
+function pastCaptive(w, b) {
+  const K = T.captive, dx = b.x - K.m[0], dy = b.y - K.m[1];
+  const sAlong = dx * K.u[0] + dy * K.u[1], lat = -dx * K.u[1] + dy * K.u[0];
+  return Math.abs(lat) < K.half - 1.5 && sAlong > w.cap.s + 1 && sAlong < K.L + 8;
 }
 
 function watch(w) {
@@ -75,6 +80,7 @@ function watch(w) {
     if (!insideAllowed(b.x, b.y, b.r) && b.y < T.drainY) viol.push('outside ' + b.x.toFixed(1) + ',' + b.y.toFixed(1));
     if (inBlock(b.x, b.y)) viol.push('inblock ' + b.x.toFixed(1) + ',' + b.y.toFixed(1));
     if (Math.hypot(b.x - w.cap.x, b.y - w.cap.y) < b.r + T.captive.r - 1) viol.push('incaptive ' + b.x.toFixed(1) + ',' + b.y.toFixed(1));
+    if (pastCaptive(w, b)) viol.push('pastcaptive ' + b.x.toFixed(1) + ',' + b.y.toFixed(1));
     { const S = T.sleighToy, o = w.toy, cx = Math.max(o.x - S.len / 2, Math.min(o.x + S.len / 2, b.x)); if (Math.hypot(b.x - cx, b.y - o.y) < b.r + S.rad - 1) viol.push('intoy ' + b.x.toFixed(1) + ',' + b.y.toFixed(1)); }
     if (b._px !== undefined && Math.hypot(b.x - b._px, b.y - b._py) < 10) {
       for (const s of solid) if (G.segCross(b._px, b._py, b.x, b.y, s.ax, s.ay, s.bx, s.by)) { viol.push('cross ' + s.id); break; }
@@ -132,7 +138,7 @@ if (!process.env.ONLY2)
       const w = new G.World(T);
       const a = rand() * Math.PI * 2;
       let sx = tg[0] - Math.cos(a) * 40, sy = tg[1] - Math.sin(a) * 40;
-      if (!insideAllowed(sx, sy, 6) || inBlock(sx, sy)) continue;
+      if (!insideAllowed(sx, sy, 6) || inBlock(sx, sy) || pip(CAPV, sx, sy)) continue;
       // start must be free
       let free = true;
       for (const s of proto.segs) { let t = ((sx - s.ax) * s.dx + (sy - s.ay) * s.dy) / s.len2; t = Math.max(0, Math.min(1, t)); if (Math.hypot(sx - (s.ax + s.dx * t), sy - (s.ay + s.dy * t)) < 7) free = false; }
