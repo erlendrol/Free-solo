@@ -472,3 +472,35 @@ og et nytt **øvre spillefelt — byen** er satt inn mellom himmelen og hovedsku
     full flyt til initialer → PLAY AGAIN, lav score hopper over initialer, lagring slettes ved game over.
     Ingen konsollfeil, ~1,1–1,4 ms per frame.
   - Merget til `main` (fotballspillet i roten er uendret); spillet ligger på `<netlify>/nordlys/`.
+
+- 2026-12-11 (økt 12): **Større bord, øvre flippere og moderne grafikk** — Erlend spilte første versjon og likte den
+  («flashbacks to Pinball Dreams») og ønsket «more modern graphics and resolution, … more elements and flippers further up».
+  - **Bordet** 256×880 (1,375× høyere): nytt øvre spillefelt «byen» med **øvre venstre og øvre høyre flipper** (følger
+    flipperen nede på samme side), Nidarosdomen med **lås**, **snøballen** (captive ball), **sleden** (bevegelig leke),
+    **Bybrua** (andre rampe, med avleder inn i katedralen), **sledesløyfa** rundt toppen (spinner + reinsdyrboost) og
+    **pipa** som VUK opp til øvre høyre flipper. Full utskyting faller nå ned i øvre venstre bane (før: ingenting),
+    myk utskyting gir øvre høyre flipper (super skill shot).
+  - **Regler**: 4 moduser (gaver → pipa), MIDNIGHT MULTIBALL (klokker → 2 låser) med jackpot + super jackpot,
+    N-O-R-D-L-Y-S = moduser + multiball-bragder → **NORDLYS-finalen**, kombo, to skill shots, ekstrakule via gaver
+    eller snøball, alltid synlig neste mål. Lagring v2; gammel lagring ignoreres.
+  - **Grafikk**: alt males prosedyrisk i vektor ved enhetsoppløsning (striper ≤ 1024 px, pikselnøyaktige blit-er),
+    myke skygger, kromskinner, gjennomskinnelig plast, glødende innsatser, flashere som lyser opp brettet, glanset kule
+    med kontaktskygge og bevegelsesspor, nordlys som bølger, gnister/konfetti/fyrverkeri, rund glødende DMD.
+    **GRAPHICS: 1992** (innstillinger) tegner samme scene i 1:1 og reduserer til fast palett med Bayer-dithering.
+    Kamera: stående viser hele bredden (nettbrett ~360 enheter høyde, mobil ~510), liggende ~470 (mobil ~355);
+    hele byen med de øvre flipperne holdes i bildet når kula er der oppe.
+  - **Skuddvinduer** (ms, vugge / levende): HOPP 78 (R) 38 (L) / 20 (R); BRO 98 (R) 58 (L) / 10 (L); SLØYFE 38 (R) / 50 (R);
+    PIPE 23 (L) 20 (R) / 20 (L); LÅS fra øvre høyre 45 / 53; SNØBALL fra øvre venstre 15 / 33; sleden 253 / 28.
+    Sløyfa ga 5 ms før reinsdyrboosten (lengre bane), øvre flippere fikk lav gummirestitusjon (0,1) så kula ruller på
+    dem i stedet for å sprette av (levende LÅS 3 → 53 ms).
+  - **Tester**: phystest 3000 kuler (244 sim-min) 0 rømninger/brudd, 1570 maks-fart-skudd 0 tunnelering, stuck-redning OK;
+    soak 30 spill NORMAL: 79 s kulelevetid, 0 rømninger, 0 stuck-flytt, 0 anti-tunnel, 0 NaN, 0,5 multiball og ~1 jackpot
+    per spill; EASY 20 spill: 103 s, 1,1 multiball. `rulestest.js`: alle regelveier grønne. Nettleser (5 oppsett):
+    alt grønt (4 flippere multitouch, GRAPHICS-bryter, reload → CONTINUE, gammel lagring, tvungen modus/multiball/finale,
+    full flyt), ingen konsollfeil. Frametid (headless Chrome rastrer lerretet på CPU, så intervallene er pessimistiske):
+    JS ~0,5–1 ms per frame uten struping, p50 1–1,8 ms / p95 ~13 ms med 4× CPU-struping; 1992-modus 60 fps også med 4×
+    struping (6–9 ms JS inkl. palettreduksjon). Adaptiv kvalitet senker oppløsningen etter ~4 s med trege frames.
+  - Versjon 0.4.0, `?v=4`, SW-cache `nordlys-v4`.
+  - Kjent/videre: magnet er ikke laget (sleden er leken); boten sikter ikke, så modusfullføring i soak er lav (0,2/spill) —
+    se om modusmålene føles riktige når Erlend spiller; snøball fra vugge (øvre venstre) bare 15 ms; ytelse på ekte
+    nettbrett er ikke målt (bare headless); bakglasset i liggende modus kunne fått mer animasjon.
