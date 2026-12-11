@@ -10,6 +10,7 @@
     inRect: (r, x, y) => !!r && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h,
     button(ctx, b, focused, pressed) {
       const x = Math.round(b.x), y = Math.round(b.y);
+      if (!G.retro()) { UI.buttonModern(ctx, b, x, y, focused, pressed); return; }
       ctx.fillStyle = '#05060c'; ctx.fillRect(x - 1, y - 1, b.w + 2, b.h + 2);
       ctx.fillStyle = pressed ? '#3a2a0a' : b.primary ? '#4a0e18' : '#121a3a'; ctx.fillRect(x, y, b.w, b.h);
       ctx.fillStyle = pressed ? '#2a1a04' : b.primary ? '#2a0610' : '#0a1028'; ctx.fillRect(x, y + b.h - 2, b.w, 2);
@@ -19,6 +20,24 @@
       const label = typeof b.label === 'function' ? b.label() : b.label;
       F().draw(ctx, label, x + b.w / 2, y + Math.round((b.h - 7 * sc) / 2) + (pressed ? 1 : 0), focused ? '#ffffff' : '#d8dcf0', { align: 'center', scale: sc, shadow: '#000000' });
     },
+    rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); },
+    buttonModern(ctx, b, x, y, focused, pressed) {
+      const g = ctx.createLinearGradient(0, y, 0, y + b.h);
+      if (b.primary) { g.addColorStop(0, pressed ? '#6a1020' : '#e0344a'); g.addColorStop(1, pressed ? '#3a0610' : '#7a0e1e'); }
+      else { g.addColorStop(0, pressed ? '#1a2250' : '#2a3a7a'); g.addColorStop(1, pressed ? '#0a1028' : '#141c44'); }
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 4 * G.k; ctx.shadowOffsetY = 1 * G.k;
+      UI.rr(ctx, x, y, b.w, b.h, Math.min(5, b.h / 2.6)); ctx.fillStyle = g; ctx.fill();
+      ctx.restore();
+      UI.rr(ctx, x + 0.5, y + 0.5, b.w - 1, b.h - 1, Math.min(5, b.h / 2.6));
+      ctx.lineWidth = focused ? 1.4 : 0.7; ctx.strokeStyle = focused ? '#ffd36a' : b.primary ? 'rgba(255,190,200,0.6)' : 'rgba(150,170,255,0.45)'; ctx.stroke();
+      const sh = ctx.createLinearGradient(0, y, 0, y + b.h * 0.5);
+      sh.addColorStop(0, 'rgba(255,255,255,0.22)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+      UI.rr(ctx, x + 1, y + 1, b.w - 2, b.h * 0.5, Math.min(4, b.h / 3)); ctx.fillStyle = sh; ctx.fill();
+      const sc = b.big ? 2 : 1;
+      const label = typeof b.label === 'function' ? b.label() : b.label;
+      F().draw(ctx, label, x + b.w / 2, y + Math.round((b.h - 7 * sc) / 2) + (pressed ? 1 : 0), focused ? '#ffffff' : '#eef0ff', { align: 'center', scale: sc, shadow: '#000000' });
+    },
     logo(ctx, cx, y, scale) {
       const rows = ['#c890ff', '#a070ff', '#60e0ff', '#40ffb0', '#3cff9a', '#b8ffd8', '#ffffff'];
       const txt = 'NORDLYS';
@@ -27,6 +46,12 @@
     },
     panelBg(ctx, r) {
       if (!r || r.w <= 0) return;
+      if (!G.retro()) {
+        const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+        g.addColorStop(0, '#0a0d24'); g.addColorStop(1, '#04050e');
+        ctx.fillStyle = g; ctx.fillRect(r.x, r.y, r.w, r.h);
+        return;
+      }
       ctx.fillStyle = '#070815'; ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.fillStyle = '#0c1026';
       for (let y = r.y; y < r.y + r.h; y += 4) ctx.fillRect(r.x, y, r.w, 1);
@@ -77,7 +102,7 @@
       this.bot.update(dt);
       this.game.update(dt);
       G.render.update(dt, this.game);
-      G.render.updateCamera(this.game, dt, G.L.view.h);
+      G.render.updateCamera(this.game, dt);
     },
   };
   G.attract = Attract;
@@ -86,16 +111,22 @@
     const L = G.L;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, G.W, G.H);
     if (!G.portrait) { UI.panelBg(ctx, L.panelL); UI.panelBg(ctx, L.panelR); }
-    else { ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, G.W, L.top.h); }
+    else if (G.retro()) { ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, G.W, L.top.h); }
+    else { const g = ctx.createLinearGradient(0, 0, 0, L.top.h); g.addColorStop(0, '#0a0d24'); g.addColorStop(1, '#04050e'); ctx.fillStyle = g; ctx.fillRect(0, 0, G.W, L.top.h); }
     G.render.drawTable(ctx, game, L.view, t);
     // table edge shading
-    ctx.fillStyle = '#000000';
-    if (L.view.x > 0) { ctx.fillRect(L.view.x - 1, L.view.y, 1, L.view.h); ctx.fillRect(L.view.x + L.view.w, L.view.y, 1, L.view.h); }
+    if (L.view.x > 0) {
+      if (G.retro()) { ctx.fillStyle = '#000000'; ctx.fillRect(L.view.x - 1, L.view.y, 1, L.view.h); ctx.fillRect(L.view.x + L.view.w, L.view.y, 1, L.view.h); }
+      else for (const [x0, dir] of [[L.view.x, -1], [L.view.x + L.view.w, 1]]) { const g = ctx.createLinearGradient(x0, 0, x0 + dir * 8, 0); g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x0 + dir * 8), L.view.y, 8, L.view.h); }
+    }
+    if (G.portrait && !G.retro()) { const g = ctx.createLinearGradient(0, L.view.y, 0, L.view.y + 6); g.addColorStop(0, 'rgba(0,0,0,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, L.view.y, G.W, 6); }
   }
   function drawDmd(ctx) {
     const d = G.L.dmd;
-    ctx.fillStyle = '#05060c'; ctx.fillRect(d.x - 2, d.y - 2, 96 * d.pitch + 4, 24 * d.pitch + 4);
-    ctx.fillStyle = '#2a2e3c'; ctx.fillRect(d.x - 1, d.y - 1, 96 * d.pitch + 2, 1); ctx.fillRect(d.x - 1, d.y + 24 * d.pitch, 96 * d.pitch + 2, 1);
+    if (G.retro()) {
+      ctx.fillStyle = '#05060c'; ctx.fillRect(d.x - 2, d.y - 2, 96 * d.pitch + 4, 24 * d.pitch + 4);
+      ctx.fillStyle = '#2a2e3c'; ctx.fillRect(d.x - 1, d.y - 1, 96 * d.pitch + 2, 1); ctx.fillRect(d.x - 1, d.y + 24 * d.pitch, 96 * d.pitch + 2, 1);
+    }
     D.draw(ctx, d.x, d.y, d.pitch);
   }
   G.drawFrame = drawFrame; G.drawDmd = drawDmd;
@@ -105,14 +136,21 @@
     if (!r || r.w < 60) return 0;
     const w = Math.min(r.w - 12, 220), h = Math.min(Math.round(w * 1.25), r.h - y0 - 30);
     if (h < 60) return 0;
-    const key = w + 'x' + h;
-    if (key !== backglassKey) { backglass = G.render.makeBackglass(w, h); backglassKey = key; }
+    const key = w + 'x' + h + 'k' + G.k + (G.retro() ? 'r' : '');
+    if (key !== backglassKey) { backglass = G.render.makeBackglass(w, h, G.k, G.retro()); backglassKey = key; }
     const x = r.x + Math.round((r.w - w) / 2), y = r.y + y0;
-    ctx.fillStyle = '#c8a050'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-    ctx.fillStyle = '#05060c'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-    ctx.drawImage(backglass, x, y);
+    if (G.retro()) { ctx.fillStyle = '#c8a050'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4); ctx.fillStyle = '#05060c'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); }
+    else {
+      ctx.save(); ctx.shadowColor = 'rgba(120,200,255,0.25)'; ctx.shadowBlur = 10 * G.k;
+      UI.rr(ctx, x - 3, y - 3, w + 6, h + 6, 4); ctx.fillStyle = '#c8a050'; ctx.fill(); ctx.restore();
+      UI.rr(ctx, x - 1.5, y - 1.5, w + 3, h + 3, 3); ctx.fillStyle = '#05060c'; ctx.fill();
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(backglass, x, y, w, h);
+    ctx.imageSmoothingEnabled = false;
     UI.logo(ctx, x + w / 2, y + 8, w >= 170 ? 3 : 2);
-    UI.small(ctx, 'CHRISTMAS PINBALL 1992', x + w / 2, y + (w >= 170 ? 34 : 26), '#ffe8a0', 'center');
+    UI.small(ctx, 'A CHRISTMAS PINBALL', x + w / 2, y + (w >= 170 ? 34 : 26), '#ffe8a0', 'center');
+    if (h > 150) UI.text(ctx, 'GOD JUL', x + w / 2, y + h - 22, Math.floor(G.sceneTime * 1.5) % 4 ? '#ff6070' : '#ffd36a', 'center', w >= 170 ? 2 : 1);
     return h + 8;
   }
 
@@ -172,10 +210,11 @@
       drawFrame(ctx, Attract.game, t);
       const L = G.L;
       if (G.portrait) {
-        UI.dim(ctx, 0.45);
+        UI.dim(ctx, G.retro() ? 0.45 : 0.55);
         drawDmd(ctx);
+        if (!G.retro()) { const g = ctx.createRadialGradient(G.W / 2, this.logoY + 14, 4, G.W / 2, this.logoY + 14, 120); g.addColorStop(0, 'rgba(40,255,160,0.22)'); g.addColorStop(0.5, 'rgba(120,80,255,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, this.logoY - 60, G.W, 150); }
         UI.logo(ctx, G.W / 2, this.logoY, 4);
-        UI.small(ctx, 'CHRISTMAS PINBALL 1992', G.W / 2, this.logoY + 34, '#ffe8a0', 'center');
+        UI.small(ctx, 'A CHRISTMAS PINBALL', G.W / 2, this.logoY + 34, '#ffe8a0', 'center');
       } else {
         drawDmd(ctx);
         const by = L.dmd.y + 24 * L.dmd.pitch + 12;
@@ -199,7 +238,7 @@
 
   G.savedGame = function () {
     const s = G.store.get('save', null);
-    return s && s.v === 1 && s.ball >= 1 ? s : null;
+    return s && s.v === G.SAVE_V && s.ball >= 1 ? s : null;
   };
   G.continueGame = function () {
     const s = G.savedGame();
@@ -222,57 +261,96 @@
   };
 
   // ================= GAME =================
+  const SHOT_POS = { ski: [63, 452], bridge: [167, 410], loop: [21, 260], chimney: [200, 476], lock: [76, 207], snowball: [178, 296], drops: [210, 540], bells: [120, 462], sleigh: [146, 204] };
+  const SHOT_COL = { ski: 'blue', bridge: 'red', loop: 'green', chimney: 'gold', lock: 'purple', snowball: 'cyan', drops: 'gold', bells: 'gold', sleigh: 'gold' };
+  const flashShot = (R, shot, size, dur) => { const p = SHOT_POS[shot]; if (p) R.flash(p[0], p[1], SHOT_COL[shot], dur || 0.6, size || 2); };
   const fxMap = (scene) => (type, d) => {
     const g = scene.g, A = G.audio, R = G.render;
     switch (type) {
       case 'flip': A.sfx('flip', d.side ? 200 : 56); G.vibrate(8); break;
       case 'flipUp': A.sfx('flipUp', d.side ? 200 : 56); break;
-      case 'bumper': A.sfx('bumper', d.x, ['b1', 'b2', 'b3'].indexOf(d.id)); R.kick(1.2); break;
-      case 'sling': A.sfx('sling', d.x); break;
+      case 'bumper': { const i = ['b1', 'b2', 'b3'].indexOf(d.id); A.sfx('bumper', d.x, i); R.kick(1.2); R.sparks(d.x, d.y, 9, ['#ff8090', '#ffe080', '#9cc4ff'][i] || '#ffffff', 110); break; }
+      case 'sling': A.sfx('sling', d.x); R.sparks(d.x, d.y, 5, '#ffffff', 70); break;
       case 'hit': A.sfx(d.what === 'rubber' || d.what === 'post' ? 'rubber' : 'hit', d.x, d.v); break;
       case 'lane': A.sfx(d.lit ? 'laneLit' : 'lane', 120); break;
-      case 'lanesDone': A.sfx('bells', 120); G.shows.star('BONUS ' + d.x + 'X'); R.flash(120, 70, 'gold', 0.5, 2); break;
-      case 'skill': A.sfx('skill', 120); D.flash('SKILL SHOT', '75,000', 2, 4); R.flash(120, 66, 'gold', 0.6, 2); break;
+      case 'lanesDone': A.sfx('bells', 120); G.shows.star('BONUS ' + d.x + 'X'); R.flash(120, 62, 'gold', 0.5, 2); break;
+      case 'skill': A.sfx('skill', 120); D.flash('SKILL SHOT', '75,000', 2, 4); R.flash(96 + d.lane * 24, 66, 'gold', 0.6, 2); R.sparks(96 + d.lane * 24, 66, 16, '#ffe080', 120); break;
+      case 'superSkill': A.sfx('skill', 76); D.flash('SUPER SKILL SHOT', '250,000', 2.4, 5); flashShot(R, 'lock', 3, 0.9); R.confetti(76, 207, 30); break;
       case 'inlane': A.sfx('inlane', d.id === 'inL' ? 30 : 210); break;
+      case 'upperLane': A.sfx('inlane', d.id === 'ulLane' ? 47 : 218); scene.tip('upper', 'UPPER FLIPPERS', 'MOVE WITH THE LOWER ONES', 0.2); break;
       case 'outlane': A.sfx('outlane', d.id === 'outL' ? 16 : 224); break;
-      case 'drop': A.sfx('drop', 210); scene.tip('drop', 'PRESENTS!', 'HIT ALL 3, THEN THE CHIMNEY'); break;
-      case 'bank': A.sfx('present', 210); D.flash('PRESENTS', 'SHOOT THE CHIMNEY', 2, 3); break;
+      case 'drop': A.sfx('drop', 210); scene.tip('drop', 'PRESENTS!', 'ALL 3 LIGHT A MODE'); break;
+      case 'bank': A.sfx('present', 210); D.flash('PRESENTS', d.already ? 'DELIVER AT THE CHIMNEY' : d.mode + ' IS LIT', 2, 3); R.flasher('flCabin', 0.5); break;
       case 'dropReset': A.sfx('drop', 210); break;
       case 'standup':
-        A.sfx('standup', d.id === 'K' ? 20 : 120);
-        if (d.id === 'K' && d.relit) D.flash('KICKBACK', 'IS LIT', 1.4, 2);
+        if (d.id === 'K') { A.sfx('standup', 20); if (d.relit) D.flash('KICKBACK', 'IS LIT', 1.4, 2); }
+        else { A.sfx('bell', 120, d.i); scene.tip('bells', 'RING THE BELLS', 'ALL 3 LIGHT THE LOCK'); }
         break;
-      case 'lysDone': A.sfx('bells', 120); D.flash('L Y S', '+25,000', 1.4, 2); break;
+      case 'bellsDone': A.sfx('bells', 120); D.flash('BELLS', '+25,000', 1.2, 2); break;
+      case 'lockLit': A.sfx('bells', 76); D.flash('LOCK IS LIT', 'BRIDGE OR CATHEDRAL', 2.2, 3); flashShot(R, 'lock', 2); scene.tip('lockLit', 'TIP: UPPER RIGHT FLIPPER', 'AIMS AT THE CATHEDRAL'); break;
       case 'spin': A.sfx('spin', 18); break;
+      case 'boost': A.sfx('boost', 20); R.sparks(21, 528, 8, '#60ff9a', 70); break;
       case 'orbitIn': break;
-      case 'orbit': A.sfx('bells', 60); R.startSleigh(); G.shows.sleigh(d.n, d.val); break;
+      case 'orbit': A.sfx('bells', 60); R.startSleigh(); G.shows.sleigh(d.n, d.val); R.flasher('flLeft', 0.45); break;
       case 'rampEnter': A.sfx('rampUp', 63); break;
-      case 'rampFail': scene.tip('rampFail', 'ALMOST!', 'SHOOT THE SKI JUMP HARDER'); break;
-      case 'jump': A.sfx('jump', 140); G.shows.jump(d.m, d.record); R.flash(212, 112, 'blue', 0.5, 1.5); break;
-      case 'rampLand': A.sfx('wire', 225); break;
+      case 'rampFail': if (d.bridge) scene.tip('bridgeFail', 'ALMOST!', 'HIT THE BRIDGE HARDER'); else scene.tip('rampFail', 'ALMOST!', 'HIT THE SKI JUMP HARDER'); break;
+      case 'jump': A.sfx('jump', 140); G.shows.jump(d.m, d.record); R.flasher('flSki', 0.5); break;
+      case 'rampLand': A.sfx('wire', 225); R.puff(212, 112, 12); break;
+      case 'rampExit': break;
+      case 'bridgeEnter': A.sfx('rampUp', 170); break;
+      case 'bridge': A.sfx('bridge', 120); G.shows.bridge(d.n, d.val); break;
+      case 'bridgeExit': A.sfx('wire', 44); break;
       case 'saucer': A.sfx('saucer', 200); break;
-      case 'saucerEject': A.sfx('eject', 200); break;
-      case 'present': A.sfx('present', 200); G.shows.present(d.n, d.val); R.flash(200, 236, 'gold', 0.7, 2); break;
-      case 'chimney': D.flash('CHIMNEY', d.mb ? 'JACKPOT RELIT' : '5,000', 1.2, 1); break;
-      case 'letter': A.sfx('letter', 120); G.shows.letters(d.n); R.flash(120, 390, 'green', 0.5, 2.5); scene.tip('letter', 'LIGHT ALL 7', 'FOR NORDLYS MULTIBALL'); break;
-      case 'mbReady': D.flash('NORDLYS', 'SHOOT THE CHIMNEY!', 2.4, 3); break;
+      case 'saucerEject': A.sfx('vuk', 200); break;
+      case 'vukExit': break;
+      case 'chimney': D.flash('CHIMNEY', d.waiting ? 'PRESENT +25,000' : '5,000', 1.2, 1); break;
+      case 'lock': A.sfx('lock', 76); G.shows.lock(d.n, d.of); flashShot(R, 'lock', 2.5, 0.8); R.kick(2); G.vibrate(30); break;
+      case 'lockHold': A.sfx('saucer', 76); break;
+      case 'lockEject': A.sfx('eject', 76); break;
+      case 'captiveHit': A.sfx('captive', 156); break;
+      case 'snowball': A.sfx('snowball', 178); D.flash('SNOWBALL' + (d.n > 1 ? ' X' + d.n : ''), G.fmt(d.val), 1.2, 2); R.puff(178, 296, 10); if (d.n === 1) scene.tip('snow', 'SNOWBALL', '5 HITS LIGHT EXTRA BALL'); break;
+      case 'toy': A.sfx('toy', 146); R.sparks(g.w.toy.x, g.w.toy.y, 10, '#ffd040', 90); break;
+      case 'combo': A.sfx('combo', 120, d.n); D.flash(d.n + '-WAY COMBO', G.fmt(d.val), 1.3, 3); break;
+      case 'modeStart': A.sfx('modeStart', 200); G.shows.modeStart(d.mode, g); R.flasher('flCabin', 0.8); R.flash(200, 476, 'gold', 0.8, 2.5); break;
+      case 'modeProgress': A.sfx('present', 120); G.shows.modeProgress(d, g); if (d.target === undefined) break; break;
+      case 'modeTick': A.sfx('tick', 120, d.s); break;
+      case 'modeComplete': A.jingle(G.music.jackpot, g.mb ? G.music.multi : G.music.main); G.shows.modeComplete(d); R.confetti(120, 560, 40); R.fireworks(3); R.kick(3); break;
+      case 'modeEnd': A.sfx('warn', 120); D.flash(d.mode.name, 'TIME UP  ' + G.fmt(d.total), 2, 3); break;
+      case 'letter': A.sfx('letter', 120); G.shows.letters(d.n); R.flash(120, 630, 'green', 0.6, 3); R.sparks(120, 620, 18, '#80ffb0', 140); break;
+      case 'wizardLit': A.sfx('bells', 200); D.flash('NORDLYS IS LIT', 'SHOOT THE CHIMNEY!', 2.8, 5); break;
+      case 'wizardStart':
+        A.sfx('mb', 120); G.shows.wizard(); A.playSong(G.music.multi);
+        for (const F of G.art.FLASHERS) R.flasher(F.id, 1.4);
+        R.flash(120, 80, 'green', 1.6, 5); R.flash(120, 300, 'purple', 1.2, 4); R.kick(5); R.confetti(120, 300, 60); R.fireworks(7); G.vibrate([40, 40, 40]);
+        break;
+      case 'aurora': A.jingle(G.music.jackpot, G.music.multi); G.shows.aurora(d); flashShot(R, d.shot, 3, 0.9); R.confetti(SHOT_POS[d.shot][0], SHOT_POS[d.shot][1], 24); break;
+      case 'superAurora': G.shows.superAurora(d.value); R.confetti(120, 400, 80); R.fireworks(8); R.kick(6); for (const F of G.art.FLASHERS) R.flasher(F.id, 1.2); break;
+      case 'auroraRelit': D.flash('AURORA SHOTS', 'RELIT!', 1.4, 3); break;
+      case 'wizardEnd': A.playSong(G.music.main); D.flash('NORDLYS', 'TOTAL ' + G.fmt(d.total), 3.2, 6); break;
       case 'mbStart':
         A.sfx('mb', 120); G.shows.multiball(); A.playSong(G.music.multi);
-        R.flash(120, 70, 'green', 1.2, 4); R.flash(200, 236, 'white', 0.6, 2); R.kick(4);
+        R.flash(120, 80, 'green', 1.2, 4); flashShot(R, 'lock', 3, 0.8); R.kick(4); for (const F of G.art.FLASHERS) R.flasher(F.id, 0.8);
         break;
       case 'jackpot':
         A.jingle(G.music.jackpot, G.music.multi); G.shows.jackpot(d.value);
-        R.flash(63, 250, 'red', 0.8, 3); R.flash(120, 300, 'gold', 0.8, 4); R.kick(5); G.vibrate([30, 40, 30]);
+        flashShot(R, d.where, 3, 0.9); R.flash(120, 300, 'gold', 0.8, 4); R.kick(5); R.confetti(SHOT_POS[d.where][0], SHOT_POS[d.where][1], 30); R.fireworks(3); G.vibrate([30, 40, 30]);
+        R.flasher(d.where === 'ski' ? 'flSki' : 'flCabin', 0.7);
         break;
-      case 'jackpotLit': D.flash('JACKPOT', 'IS LIT AT THE SKI JUMP', 1.6, 2); break;
+      case 'superLit': D.flash('SUPER JACKPOT', 'IS LIT AT THE CATHEDRAL', 2.2, 4); break;
+      case 'superJackpot':
+        A.jingle(G.music.jackpot, G.music.multi); G.shows.jackpot(d.value, true);
+        flashShot(R, 'lock', 4, 1.2); R.confetti(76, 207, 70); R.fireworks(6); R.kick(6); G.vibrate([50, 40, 50]);
+        for (const F of G.art.FLASHERS) R.flasher(F.id, 1);
+        break;
+      case 'jackpotLit': D.flash('JACKPOTS', 'RELIT', 1.4, 3); break;
       case 'mbEnd': A.playSong(G.music.main); break;
-      case 'extraBallLit': D.flash('EXTRA BALL', 'SHOOT THE SLEIGH ORBIT', 2.2, 3); break;
-      case 'extraBall': A.jingle(G.music.extra, g.multiball ? G.music.multi : G.music.main); G.shows.star('EXTRA BALL'); R.flash(18, 340, 'red', 0.8, 2); break;
+      case 'extraBallLit': D.flash('EXTRA BALL', 'SHOOT THE SLEIGH LOOP', 2.2, 3); break;
+      case 'extraBall': A.jingle(G.music.extra, g.mb ? G.music.multi : G.music.main); G.shows.star('EXTRA BALL'); R.flash(21, 300, 'red', 0.8, 2); break;
       case 'shootAgain': D.flash('SHOOT AGAIN', '', 1.6, 3); break;
       case 'ballSaved': A.sfx('save', 120); D.flash('BALL SAVED', '', 1.4, 3); break;
-      case 'kickback': A.sfx('kickback', 16); R.flash(16, 580, 'green', 0.4, 1.5); R.kick(2); break;
+      case 'kickback': A.sfx('kickback', 16); R.flash(16, 820, 'green', 0.4, 1.5); R.kick(2); break;
       case 'launch':
-        A.sfx('launch', 240); if (!g.multiball) A.ensureSong(G.music.main);
+        A.sfx('launch', 240); if (!g.mb) A.ensureSong(G.music.main);
         if (!d.auto && scene.tut.launch < 9) { scene.tut.launch++; G.store.set('tut', scene.tut); }
         break;
       case 'nudge': A.sfx('nudge', 120); R.kick(4); break;
@@ -282,7 +360,7 @@
       case 'bonus': G.shows.bonus(d.bonus, d.x, d.total, d.tilted); break;
       case 'ballStart':
         D.flash('BALL ' + d.ball, '', 1.2, 2); A.jingle(G.music.ball, G.music.main); scene.save();
-        if (d.ball === 2 && scene.tut.games <= 2) scene.tip('catch', 'TIP: HOLD A FLIPPER', 'TO CATCH THE BALL, THEN AIM');
+        if (d.ball === 2 && scene.tut.games <= 2) scene.tip('catch', 'TIP: HOLD A FLIPPER', 'TO CATCH, THEN AIM');
         break;
       case 'gameOver':
         D.cancelAll();
@@ -316,6 +394,7 @@
       else { G.store.set('save', null); D.flash('BALL 1', G.settings.mode === 'easy' ? 'EASY MODE' : 'GOOD LUCK!', 1.6, 2); }
       G.audio.jingle(G.music.ball, G.music.main);
       G.render.cam = G.TABLE.H;
+      G.perf.slow = 0;
       G.wakeLock.acquire();
       this.buttons = [];
     },
@@ -325,11 +404,11 @@
       if (!g || g.over) return;
       try { G.store.set('save', g.serialize()); } catch (e) { /* ignore */ }
     },
-    tip(key, l1, l2) {
+    tip(key, l1, l2, delay) {
       if (this.tips[key]) return;
       this.tips[key] = 1;
       G.store.set('tips', this.tips);
-      setTimeout(() => { if (G.scene === this && !this.g.over) D.flash(l1, l2 || '', 2.4, 2); }, 1800);
+      setTimeout(() => { if (G.scene === this && !this.g.over) D.flash(l1, l2 || '', 2.4, 2); }, (delay == null ? 1.8 : delay) * 1000);
     },
     noteFlip(side) {
       const k = side ? 'r' : 'l';
@@ -344,7 +423,7 @@
       if (!this.paused) {
         g.update(dt);
         G.render.update(dt, g);
-        G.render.updateCamera(g, dt, G.L.view.h);
+        G.render.updateCamera(g, dt);
         if (g.w.plungerPull > 0 && this.g.pulling) G.audio.sfx('pull', 240, g.w.plungerPull);
         this.saveT += dt;
         if (this.saveT > 3 && !g.over) { this.saveT = 0; this.save(); }
@@ -373,6 +452,7 @@
       if (G.portrait) {
         UI.small(ctx, 'BALL', 4 + G.safe.l, L.dmd.y + 4, '#6a7298');
         UI.text(ctx, String(g.ball), 6 + G.safe.l, L.dmd.y + 12, '#ffd36a', 'left', 2);
+        if (g.cur) { UI.small(ctx, g.cur.def.short, 4 + G.safe.l, L.dmd.y + 32, '#ff9aa8'); UI.text(ctx, String(Math.max(0, Math.ceil(g.cur.t))), 4 + G.safe.l, L.dmd.y + 39, '#ffffff'); }
       } else {
         this.drawInfo(ctx, g);
       }
@@ -390,6 +470,16 @@
       const top = G.scores.list()[0];
       UI.small(ctx, 'BEST', x, y, col); UI.text(ctx, top.name + ' ' + G.fmt(top.score), x + 40, y - 1, '#b8c4ff'); y += 13;
       if (g.bestJump) { UI.small(ctx, 'JUMP', x, y, col); UI.text(ctx, g.bestJump.toFixed(1) + ' M', x + 40, y - 1, '#9cc4ff'); y += 13; }
+      // NORDLYS letters and the four modes
+      y += 3;
+      UI.small(ctx, 'LIGHTS', x, y, col);
+      for (let i = 0; i < 7; i++) UI.text(ctx, G.LETTERS[i], x + 40 + i * 9, y - 1, g.letters[i] ? ['#ff6070', '#ffd36a', '#6aa8ff', '#7fe08a'][i % 4] : '#2a3058');
+      y += 13;
+      UI.small(ctx, 'MODES', x, y, col);
+      G.MODES.forEach((m, i) => { const st = g.modes[i], run = g.cur && g.cur.i === i; UI.small(ctx, m.short, x + 40 + i * 22, y, run ? (Math.floor(G.sceneTime * 4) % 2 ? '#ffffff' : '#ff9aa8') : st === 2 ? '#7fe08a' : st === 1 ? '#8a7060' : '#3a4270'); });
+      y += 11;
+      if (g.cur) { UI.small(ctx, 'TIME', x, y + 1, col); UI.text(ctx, g.cur.def.name + ' ' + Math.max(0, Math.ceil(g.cur.t)), x + 40, y, '#ffffff'); y += 13; }
+      if (g.locked || g.lockLit) { UI.small(ctx, 'LOCK', x, y + 1, col); UI.text(ctx, g.locked + ' / ' + G.LOCKS + (g.lockLit ? '  LIT' : ''), x + 40, y, '#d8a0ff'); y += 13; }
       // backglass in the right panel
       drawBackglass(ctx, L.panelR, Math.max(30, Math.round((L.panelR.h - L.panelR.w * 1.25) / 2)));
       // control help at the bottom of the left panel
@@ -408,13 +498,13 @@
     drawOnboarding(ctx, g, t) {
       const L = G.L, v = L.view, touch = G.input.lastDevice === 'touch' || G.input.touchSeen;
       const tut = this.tut;
-      const tx = (x) => v.x + x, ty = (y) => v.y + y - Math.round(G.render.cam);
+      const z = G.zoom, tx = (x) => v.x + x * z, ty = (y) => v.y + (y - G.render.cam) * z;
       if (this.plungerMode()) {
         const fresh = tut.launch < 3;
         if (fresh || this.serveT > 4) {
           const pull = g.w.plungerPull;
           const msg = pull > 0.55 ? 'RELEASE!' : pull > 0 ? 'KEEP HOLDING...' : touch ? 'HOLD, THEN RELEASE' : 'HOLD SPACE, THEN RELEASE';
-          const px = tx(240), py = Math.min(ty(560), v.y + v.h - 70);
+          const px = tx(240), py = Math.min(ty(800), v.y + v.h - 70);
           if (fresh) {
             // a pulsing "finger" over the plunger
             const r = 6 + Math.round((Math.sin(t * 5) * 0.5 + 0.5) * 4) + (pull > 0 ? 3 : 0);
@@ -653,6 +743,7 @@
         { label: vol('music'), action: () => { S.music = (S.music + 1) % 11; G.saveSettings(); G.audio.applyVolumes(); } , adj: 'music' },
         { label: vol('sfx'), action: () => { S.sfx = (S.sfx + 1) % 11; G.saveSettings(); G.audio.applyVolumes(); G.audio.sfx('bumper', 128); }, adj: 'sfx' },
         { label: () => 'VIBRATION: ' + (S.haptics ? 'ON' : 'OFF'), action: () => { S.haptics = !S.haptics; G.saveSettings(); G.vibrate(30); } },
+        { label: () => 'GRAPHICS: ' + (S.graphics === '1992' ? '1992' : 'MODERN'), action: () => { S.graphics = S.graphics === '1992' ? 'modern' : '1992'; G.saveSettings(); G.quality = 0; G.resize(true); G.log('graphics ' + S.graphics); } },
         { label: () => 'SHAKE TO NUDGE: ' + (S.shake ? 'ON' : 'OFF'), action: () => { S.shake = !S.shake; G.saveSettings(); } },
         { label: () => 'FULLSCREEN: ' + (G.isFullscreen() ? 'ON' : 'OFF'), action: () => { if (G.isFullscreen()) G.exitFullscreen(); else G.goFullscreen(); } },
         { label: () => (this.confirm > 0 ? 'SURE? TAP AGAIN' : 'RESET HIGH SCORES'), action: () => { if (this.confirm > 0) { G.scores.reset(); this.confirm = 0; G.dmd.flash('SCORES', 'RESET', 1); } else this.confirm = 3; } },
@@ -710,35 +801,34 @@
     render(ctx) {
       drawFrame(ctx, Attract.game, G.sceneTime);
       UI.dim(ctx, 0.82);
-      const W = G.W, x = Math.round(W / 2 - Math.min(W - 16, 250) / 2), w = Math.min(W - 16, 250);
-      const lh = G.clamp(Math.floor((G.H - 110) / 19), 7, 12);
+      const W = G.W, x = Math.round(W / 2 - Math.min(W - 10, 250) / 2), w = Math.min(W - 10, 250);
+      const lh = G.clamp(Math.floor((G.H - 110) / 19), 7, 11);
       let y = Math.max(8, Math.round((G.H - 40 - (lh * 16 + 70)) / 2));
       const H1 = (s) => { UI.text(ctx, s, W / 2, y, '#ffd36a', 'center'); y += 12; };
       const P = (s, c) => { UI.small(ctx, s, x, y, c || '#c8d0f0'); y += lh; };
       H1('HOW TO PLAY');
       // touch zone diagram
-      const zh = 30;
+      const zh = 28;
       ctx.fillStyle = '#16224e'; ctx.fillRect(x, y, w / 2 - 2, zh); ctx.fillStyle = '#22336e'; ctx.fillRect(x + w / 2 + 2, y, w / 2 - 2, zh);
-      UI.small(ctx, 'TAP / HOLD', x + w / 4, y + 6, '#ffffff', 'center'); UI.small(ctx, 'LEFT FLIPPER', x + w / 4, y + 16, '#ffd36a', 'center');
-      UI.small(ctx, 'TAP / HOLD', x + (3 * w) / 4, y + 6, '#ffffff', 'center'); UI.small(ctx, 'RIGHT FLIPPER', x + (3 * w) / 4, y + 16, '#ffd36a', 'center');
-      y += zh + 5;
+      UI.small(ctx, 'TAP / HOLD', x + w / 4, y + 5, '#ffffff', 'center'); UI.small(ctx, 'LEFT FLIPPERS', x + w / 4, y + 15, '#ffd36a', 'center');
+      UI.small(ctx, 'TAP / HOLD', x + (3 * w) / 4, y + 5, '#ffffff', 'center'); UI.small(ctx, 'RIGHT FLIPPERS', x + (3 * w) / 4, y + 15, '#ffd36a', 'center');
+      y += zh + 4;
+      P('EACH SIDE MOVES ITS LOWER AND UPPER FLIPPER TOGETHER.');
       P('BALL IN THE LANE: HOLD ANYWHERE, RELEASE TO LAUNCH.');
-      P('QUICK SWIPE UP OR SHAKE = NUDGE. NOT TOO MUCH...');
-      P('KEYS: Z/M OR SHIFTS, SPACE LAUNCH, X NUDGE, P PAUSE.');
-      y += 4;
+      P('SWIPE UP OR SHAKE = NUDGE.  KEYS: Z/M, SPACE, X, P.');
+      y += 3;
       H1('THE TABLE');
-      P('SKI JUMP RAMP: JUMP FOR METRES AND POINTS.', '#9cc4ff');
-      P('J-U-L LANES: RAISE THE BONUS MULTIPLIER.', '#ffe8a0');
-      P('FLIPPERS MOVE THE LIT LANES.', '#ffe8a0');
-      P('3 PRESENTS (TARGETS), THEN THE CHIMNEY', '#ff8a96');
-      P('  = PRESENT DELIVERED. 3 PRESENTS LIGHT EXTRA BALL.', '#ff8a96');
-      P('SLEIGH ORBIT (LEFT LANE), L-Y-S TARGETS.', '#b0ffb8');
-      P('K TARGET RELIGHTS THE KICKBACK.', '#b0ffb8');
+      P('3 PRESENTS LIGHT A MODE - SHOOT THE CHIMNEY TO START:', '#ff8a96');
+      P('  PRESENT HUNT, SLEIGH RIDE, GRANASEN, CHIMNEY RUSH.', '#ff8a96');
+      P('3 BELLS LIGHT THE LOCK: BRIDGE OR CATHEDRAL (UPPER', '#d8a0ff');
+      P('  RIGHT FLIPPER). 2 LOCKS = MIDNIGHT MULTIBALL.', '#d8a0ff');
+      P('  JACKPOTS: SKI JUMP + BRIDGE, SUPER: CATHEDRAL.', '#d8a0ff');
+      P('UPPER LEFT FLIPPER: SNOWBALL (5 = EXTRA BALL).', '#9cf0ff');
+      P('SLEIGH LOOP, J-U-L LANES (BONUS X), COMBOS, K = KICKBACK.', '#b0ffb8');
       y += 2;
-      P('EVERY JUMP, ORBIT AND COMPLETED SET LIGHTS', '#ffffff');
-      P('A LETTER OF N-O-R-D-L-Y-S ON THE TREE.', '#ffffff');
-      P('ALL 7: SHOOT THE CHIMNEY FOR MULTIBALL.', '#7fe08a');
-      P('MULTIBALL: THE SKI JUMP SCORES THE JACKPOT.', '#7fe08a');
+      P('EVERY MODE COMPLETED AND EVERY MULTIBALL FEAT', '#ffffff');
+      P('LIGHTS A LETTER OF N-O-R-D-L-Y-S ON THE TREE.', '#ffffff');
+      P('ALL 7: SHOOT THE CHIMNEY FOR THE NORDLYS FINALE.', '#7fe08a');
       this.drawButtons(ctx);
     },
     onPointerDown(p) { if (!this.menuDown(p)) G.setScene('title'); },
@@ -753,7 +843,7 @@
     ['TABLE, CODE, PIXELS AND SOUND', '#8a92b8'], ['CLAUDE', '#ffffff'], ['', ''],
     ['MADE IN DECEMBER 2026', '#8a92b8'], ['AS A CHRISTMAS PRESENT FOR', '#8a92b8'], ['ERLEND', '#ffd36a', 2], ['', ''],
     ['MUSIC', '#8a92b8'], ['MORKETID THEME - ORIGINAL', '#ffffff'], ['DECK THE HALLS - TRADITIONAL', '#ffffff'], ['GOOD KING WENCESLAS - TRADITIONAL', '#ffffff'], ['', ''],
-    ['WITH A NOD TO', '#8a92b8'], ['THE AMIGA PINBALL TABLES OF 1992', '#ffffff'], ['A CERTAIN SKI JUMP IN TRONDHEIM', '#ffffff'], ['A CABIN, A STOUT AND A FOOTBALLER', '#ffffff'], ['', ''],
+    ['WITH A NOD TO', '#8a92b8'], ['THE AMIGA PINBALL TABLES OF 1992', '#ffffff'], ['A SKI JUMP, A BRIDGE AND A CATHEDRAL', '#ffffff'], ['IN A CERTAIN CITY BY THE NIDELVA', '#ffffff'], ['A CABIN, A STOUT AND A FOOTBALLER', '#ffffff'], ['', ''],
     ['THANKS FOR PLAYING', '#7fe08a'], ['GOD JUL!', '#ff6070', 2],
   ];
   G.scenes.credits = menuScene({

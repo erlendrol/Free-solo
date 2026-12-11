@@ -102,6 +102,7 @@
     // ---------- rendering into the main canvas ----------
     _cv: null, _px: null, _pitch: 0,
     draw(ctx, x, y, pitch) {
+      if (!G.retro()) { this.drawModern(ctx, x, y, pitch); return; }
       if (this._pitch !== pitch || !this._cv) {
         const [cv] = G.makeCanvas(W * pitch, H * pitch);
         this._cv = cv; this._img = new ImageData(W * pitch, H * pitch); this._u = new Uint32Array(this._img.data.buffer); this._pitch = pitch;
@@ -118,6 +119,75 @@
       }
       this._cv.getContext('2d').putImageData(this._img, 0, 0);
       ctx.drawImage(this._cv, x, y);
+    },
+    // round, softly glowing dots at device resolution; only re-rasterised when the picture changes
+    drawModern(ctx, x, y, pitch) {
+      const k = G.k, pk = Math.max(2, Math.min(8, Math.round(pitch * k))), dk = pitch * k / pk;
+      const M = this._m;
+      if (!M || M.pk !== pk) {
+        const [cv, c2] = G.makeCanvas(W * pk, H * pk);
+        const img = c2.createImageData(W * pk, H * pk);
+        const [small, sx] = G.makeCanvas(W, H);
+        const simg = sx.createImageData(W, H);
+        // one tile per brightness level
+        const lv = [[24, 12, 8], [110, 44, 10], [200, 92, 16], [255, 150, 40], [255, 226, 150]];
+        const bg = [12, 6, 4];
+        const tiles = lv.map((c, li) => {
+          const t = new Uint32Array(pk * pk);
+          const r0 = pk * 0.43;
+          for (let j = 0; j < pk; j++) for (let i = 0; i < pk; i++) {
+            const d = Math.hypot(i + 0.5 - pk / 2, j + 0.5 - pk / 2);
+            let m = G.clamp((r0 - d) / Math.max(0.8, pk * 0.12) + 0.5, 0, 1);
+            if (li === 0) m *= 0.8;
+            const hl = li >= 3 ? Math.max(0, 1 - Math.hypot(i + 0.5 - pk * 0.38, j + 0.5 - pk * 0.36) / (pk * 0.22)) * 0.35 : 0;
+            const r = Math.min(255, bg[0] + (c[0] - bg[0]) * m + 255 * hl), g = Math.min(255, bg[1] + (c[1] - bg[1]) * m + 230 * hl), b = Math.min(255, bg[2] + (c[2] - bg[2]) * m + 160 * hl);
+            t[j * pk + i] = (255 << 24) | (b << 16) | (g << 8) | r;
+          }
+          return t;
+        });
+        const glowCol = lv.map((c, li) => (li < 2 ? 0 : (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]));
+        this._m = { pk, cv, c2, img, u: new Uint32Array(img.data.buffer), tiles, small, sx, simg, su: new Uint32Array(simg.data.buffer), glowCol, prev: new Uint8Array(W * H).fill(255) };
+      }
+      const m = this._m;
+      // re-raster only the dots that changed, then upload just that rectangle
+      const PW = W * pk, u = m.u, buf = this.buf, prev = m.prev;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const idx = j * W + i, v = buf[idx];
+        if (prev[idx] === v) continue;
+        prev[idx] = v;
+        if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
+        const t = m.tiles[v];
+        let o = j * pk * PW + i * pk, q = 0;
+        for (let r = 0; r < pk; r++, o += PW) for (let c = 0; c < pk; c++) u[o + c] = t[q++];
+        m.su[idx] = m.glowCol[v];
+      }
+      if (x1 >= 0) {
+        m.c2.putImageData(m.img, 0, 0, x0 * pk, y0 * pk, (x1 - x0 + 1) * pk, (y1 - y0 + 1) * pk);
+        m.sx.putImageData(m.simg, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+      }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const X = Math.round(x * k), Y = Math.round(y * k), Wd = Math.round(W * pk * dk), Hd = Math.round(H * pk * dk);
+      // bezel
+      ctx.fillStyle = '#05050a';
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(X - 3 * k, Y - 3 * k, Wd + 6 * k, Hd + 6 * k, 3 * k); else ctx.rect(X - 3 * k, Y - 3 * k, Wd + 6 * k, Hd + 6 * k); ctx.fill();
+      ctx.strokeStyle = '#3a3040'; ctx.lineWidth = Math.max(1, k * 0.6); ctx.stroke();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(m.cv, X, Y, Wd, Hd);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.45;
+      const pd = pk * dk;
+      ctx.drawImage(m.small, X - pd * 0.5, Y - pd * 0.5, Wd + pd, Hd + pd);
+      ctx.globalAlpha = 0.2;
+      ctx.drawImage(m.small, X - pd * 2, Y - pd * 2, Wd + pd * 4, Hd + pd * 4);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      // glass sheen
+      const g = ctx.createLinearGradient(0, Y, 0, Y + Hd);
+      g.addColorStop(0, 'rgba(255,255,255,0.06)'); g.addColorStop(0.45, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = g; ctx.fillRect(X, Y, Wd, Hd);
+      ctx.restore();
     },
   });
 

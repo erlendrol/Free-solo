@@ -32,10 +32,20 @@
   const S = (G.shows = {
     score(d, game) {
       const s = G.fmt(game.score);
+      const gl = game.goals();
+      if (game.cur) {
+        // a mode is running: score smaller, countdown on the right
+        d.text(s, 2, 2, 4, 'b');
+        const sec = Math.max(0, Math.ceil(game.cur.t));
+        d.text(String(sec), W - 2, 1, sec <= 5 && Math.floor(D.t * 4) % 2 ? 2 : 4, 'h', 'r');
+        d.text(game.cur.def.name, 2, 11, 3, 's');
+        d.text(gl.text, 2, 18, 4, 's');
+        return;
+      }
       if (d.textW(s, 'h') <= W - 2) d.text(s, W / 2, 1, 4, 'h', 'c');
       else d.text(s, W / 2, 4, 4, 'b', 'c');
       // bottom line: the next goal, alternating with ball / NORDLYS progress / multiplier
-      const goal = game.goals().text;
+      const goal = gl.text;
       if (goal !== S._goal) { S._goal = goal; S._goalT = D.t; }
       const since = D.t - S._goalT;
       if (since < 3.5 || Math.floor(since / 3) % 2 === 0) {
@@ -43,7 +53,7 @@
       } else {
         d.text(game.over ? 'GAME OVER' : 'BALL ' + game.ball, 1, 18, 3, 's');
         const L = 'NORDLYS';
-        for (let i = 0; i < 7; i++) d.text(L[i], 34 + i * 4, 18, i < game.letters || game.multiball ? 4 : 2, 's');
+        for (let i = 0; i < 7; i++) d.text(L[i], 34 + i * 4, 18, game.letters[i] || game.mb === 'wizard' ? 4 : 1, 's');
         d.text(game.multiball ? 'MB' : game.bonusX + 'X', W - 1, 18, 3, 's', 'r');
       }
     },
@@ -54,7 +64,7 @@
           const lit = i < n - 1 || (i === n - 1 && blink(t, 8));
           d.text(L[i], 6 + i * 12, 2, lit ? 4 : 1, 'b');
         }
-        d.text(n >= 7 ? 'MULTIBALL IS LIT!' : (7 - n) + ' MORE TO LIGHT', W / 2, 15, 3, 's', 'c');
+        d.text(n >= 7 ? 'NORDLYS IS LIT!' : (7 - n) + ' MORE TO LIGHT', W / 2, 15, 3, 's', 'c');
       }, prio || 2);
     },
     jump(m, record) {
@@ -100,20 +110,92 @@
             d.dot(x, y + 1, 1);
           }
         }
-        if (t > 0.5) { d.rect(8, 3, W - 16, 18, 0); d.text('NORDLYS', W / 2, 4, blink(t, 8) ? 4 : 3, 'b', 'c'); d.text('MULTIBALL', W / 2, 13, 4, 'b', 'c'); }
+        if (t > 0.5) { d.rect(8, 3, W - 16, 18, 0); d.text('MIDNIGHT', W / 2, 4, blink(t, 8) ? 4 : 3, 'b', 'c'); d.text('MULTIBALL', W / 2, 13, 4, 'b', 'c'); }
       }, 5);
     },
-    jackpot(value) {
-      D.show('jackpot', 2.6, (d, t) => {
+    jackpot(value, sup) {
+      const word = sup ? 'SUPER JACKPOT' : 'JACKPOT';
+      D.show('jackpot', sup ? 3.2 : 2.6, (d, t) => {
         if (t < 0.9) {
           const r = t * 70;
           for (let a = 0; a < 64; a++) { const ang = (a / 64) * Math.PI * 2; d.dot(W / 2 + Math.cos(ang) * r, 12 + Math.sin(ang) * r * 0.4, 2); }
-          d.fitText('JACKPOT', 5, blink(t, 10) ? 4 : 2);
+          d.fitText(word, 5, blink(t, 10) ? 4 : 2);
         } else {
-          d.text('JACKPOT', W / 2, 1, 3, 'b', 'c');
+          d.text(word, W / 2, 1, 3, 'b', 'c');
           d.fitText(G.fmt(value), 9, blink(t, 5) ? 4 : 3);
         }
       }, 6);
+    },
+    bridge(n, val) {
+      D.show('bridge', 1.8, (d, t) => {
+        // the portal and a ball crossing the bridge
+        for (let x = 6; x < 40; x++) d.dot(x, 18 - Math.round(Math.sin(((x - 6) / 34) * Math.PI) * 6), 2);
+        d.rect(5, 10, 2, 9, 3); d.rect(39, 10, 2, 9, 3); for (let x = 4; x < 43; x++) d.dot(x, 9, 3);
+        const u = Math.min(1, t / 1.1), bx = Math.round(6 + u * 34), by = 16 - Math.round(Math.sin(u * Math.PI) * 6);
+        d.rect(bx - 1, by - 2, 3, 3, 4);
+        d.text('BRIDGE', 69, 2, 4, 'b', 'c');
+        d.text(n > 1 ? 'X' + n : 'CROSSED', 69, 11, 3, 's', 'c');
+        d.text(G.fmt(val), 69, 18, 3, 's', 'c');
+      }, 2);
+    },
+    lock(n, of) {
+      D.show('lock', 2.2, (d, t) => {
+        // cathedral front
+        d.rect(6, 8, 24, 15, 1); d.rect(6, 4, 5, 19, 2); d.rect(25, 4, 5, 19, 2);
+        for (let i = 0; i < 4; i++) { d.dot(8 - i + 1, 4 - i, 3); d.dot(27 + i - 1, 4 - i, 3); }
+        d.rect(15, 14, 6, 9, 0);
+        for (let i = 0; i < of; i++) d.rect(13 + i * 6, 17, 3, 3, i < n ? (blink(t, 6) ? 4 : 3) : 1);
+        d.text(n >= of ? 'MULTIBALL!' : 'BALL ' + n + ' LOCKED', 64, 4, blink(t, 5) ? 4 : 3, 's', 'c');
+        d.text(n >= of ? 'MIDNIGHT' : (of - n) + ' MORE', 64, 13, 4, 'b', 'c');
+      }, 4);
+    },
+    modeStart(mode, game) {
+      D.show('modeStart', 2.4, (d, t) => {
+        const k = Math.min(1, t * 3);
+        d.frame(blink(t, 4) ? 3 : 2);
+        d.fitText(mode.name, Math.round(-12 + 14 * k), 4);
+        const g = game && game.cur;
+        const what = mode.id === 'hunt' ? 'FIND ' + (g ? g.goal : 3) + ' PRESENTS' : mode.id === 'ride' ? (g ? g.goal : 4) + ' LOOPS / RAMPS' : mode.id === 'jump' ? (g ? g.goal : 3) + ' SKI JUMPS' : (g ? g.goal : 3) + ' CHIMNEYS';
+        if (t > 0.5) d.text(what, W / 2, 17, 3, 's', 'c');
+      }, 5);
+    },
+    modeProgress(o) {
+      D.show('modeProg', 1.5, (d, t) => {
+        d.text(o.mode.id === 'jump' && o.dist ? o.dist.toFixed(1) + ' M' : o.mode.id === 'ride' && o.chain > 1 ? 'SLEIGH X' + o.chain : o.mode.id === 'hunt' ? 'FOUND ONE!' : 'DELIVERED!', W / 2, 1, blink(t, 7) ? 4 : 3, 'b', 'c');
+        d.text(G.fmt(o.val), W / 2, 10, 4, 'b', 'c');
+        for (let i = 0; i < o.goal; i++) d.rect(W / 2 - o.goal * 4 + i * 8 + 1, 19, 6, 3, i < o.n ? 4 : 1);
+      }, 3);
+    },
+    modeComplete(o) {
+      D.show('modeDone', 3.0, (d, t) => {
+        for (let i = 0; i < 5; i++) blit(d, STAR, (i * 23 + Math.floor(t * 30)) % 100 - 4, i % 2 ? 1 : 18);
+        d.text(o.mode.name, W / 2, 1, 3, 's', 'c');
+        d.fitText(t < 1.3 ? 'COMPLETE!' : G.fmt(o.total), 8, blink(t, 6) ? 4 : 3);
+      }, 6);
+    },
+    wizard() {
+      D.show('wizard', 4.2, (d, t) => {
+        for (let x = 0; x < W; x++) for (let k = 0; k < 4; k++) {
+          const y = Math.round(12 + Math.sin(x * 0.1 + t * (2.5 + k) + k * 1.7) * (5 + k * 2.2));
+          d.dot(x, y, 1 + (k % 3)); d.dot(x, y + 1, 1);
+        }
+        if (t > 0.8) { d.rect(10, 3, W - 20, 18, 0); d.text('NORDLYS', W / 2, 4, blink(t, 8) ? 4 : 3, 'b', 'c'); d.text('THE NORTHERN LIGHTS', W / 2, 14, 4, 's', 'c'); }
+      }, 7);
+    },
+    aurora(o) {
+      D.show('aurora', 2.2, (d, t) => {
+        for (let x = 0; x < W; x++) { const y = Math.round(20 + Math.sin(x * 0.15 + t * 6) * 3); d.dot(x, y, 1); }
+        d.text('AURORA JACKPOT', W / 2, 1, 3, 's', 'c');
+        d.fitText(G.fmt(o.value), 7, blink(t, 6) ? 4 : 3);
+        d.text(o.left ? o.left + ' MORE' : 'ALL LIT!', W / 2, 18, 2, 's', 'c');
+      }, 6);
+    },
+    superAurora(v) {
+      D.show('superAurora', 3.6, (d, t) => {
+        for (let i = 0; i < 40; i++) d.dot((i * 37 + Math.floor(t * 40)) % W, (i * 11 + Math.floor(t * 23)) % H, blink(t + i, 5) ? 4 : 2);
+        d.text('SUPER AURORA', W / 2, 1, 4, 'b', 'c');
+        d.fitText(G.fmt(v), 10, 4);
+      }, 8);
     },
     bonus(bonus, x, total, tilted) {
       D.show('bonus', 2.7, (d, t) => {

@@ -14,7 +14,7 @@ function classify(ev) {
 function shot(side, d, opts = {}) {
   const w = new G.World(T);
   const fl = w.flippers[side === 'L' ? 0 : 1];
-  const start = side === 'L' ? [32, 470] : [208, 470];
+  const start = side === 'L' ? [32, 710] : [208, 710];
   const b = w.addBall(start[0], start[1], 0, 60);
   const ev = [];
   let maxUp = 0, exitV = 0, exitDir = 0, released = false;
@@ -36,7 +36,7 @@ function shot(side, d, opts = {}) {
     if (state === 'flip' && t > tFlip + 0.25) { fl.pressed = false; state = 'done'; }
     w.step(DT); t += DT;
     if (state === 'flip' || state === 'done') {
-      if (!released && b.y < 560 && t > tFlip) { released = true; exitV = Math.hypot(b.vx, b.vy); exitDir = Math.atan2(b.vx, -b.vy) * 180 / Math.PI; }
+      if (!released && b.y < 800 && t > tFlip) { released = true; exitV = Math.hypot(b.vx, b.vy); exitDir = Math.atan2(b.vx, -b.vy) * 180 / Math.PI; }
     }
     
   }

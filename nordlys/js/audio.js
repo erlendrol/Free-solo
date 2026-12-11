@@ -263,6 +263,50 @@
         case 'blip':
           this._tone(t, 'p25', 880, 880, 0.04, 0.06, d);
           break;
+        case 'bell': {
+          const f = [1318, 1568, 1760][v || 0] || 1318;
+          this._bell(t, f, 0.5, 0.07, d);
+          break;
+        }
+        case 'boost': {
+          const n = this._noise(t, 0.35, 'bandpass', 900, 2, 0.16, d, 0.02);
+          n.f.frequency.exponentialRampToValueAtTime(4200, t + 0.3);
+          this._sleigh(t + 0.05, 4, 0.08, d);
+          break;
+        }
+        case 'bridge':
+          [659, 880, 1046].forEach((f, i) => this._tone(t + i * 0.07, 'p25', f, f, 0.12, 0.07, d));
+          this._noise(t, 0.3, 'lowpass', 700, 0.7, 0.12, d);
+          break;
+        case 'vuk':
+          this._tone(t, 'sine', 70, 140, 0.12, 0.5, d);
+          this._noise(t, 0.08, 'lowpass', 1600, 0.7, 0.35, d);
+          break;
+        case 'lock':
+          this._tone(t, 'sine', 80, 40, 0.25, 0.5, d);
+          [392, 523, 659, 784].forEach((f, i) => this._bell(t + 0.1 + i * 0.09, f * 2, 0.6, 0.05, d));
+          break;
+        case 'captive':
+          this._tone(t, 'sine', 520, 300, 0.05, 0.12, d);
+          this._noise(t, 0.03, 'bandpass', 2500, 2, 0.15, d);
+          break;
+        case 'snowball':
+          this._noise(t, 0.25, 'lowpass', 600, 0.8, 0.3, d, 0.01);
+          this._bell(t + 0.05, 2093, 0.35, 0.05, d);
+          break;
+        case 'toy':
+          this._sleigh(t, 5, 0.12, d);
+          this._tone(t, 'triangle', 600, 400, 0.06, 0.1, d);
+          break;
+        case 'combo': {
+          const n = Math.min(6, v || 2);
+          for (let i = 0; i < n; i++) this._tone(t + i * 0.045, 'p25', 784 * Math.pow(1.122, i), 784 * Math.pow(1.122, i), 0.07, 0.06, d);
+          break;
+        }
+        case 'modeStart':
+          [523, 659, 784, 1046].forEach((f, i) => this._tone(t + i * 0.1, 'p50', f, f, 0.14, 0.06, d));
+          this._sleigh(t, 10, 0.1, d);
+          break;
         case 'mb': {
           for (let i = 0; i < 6; i++) this._tone(t + i * 0.12, 'square', 440 + (i % 2) * 220, 440 + (i % 2) * 220, 0.11, 0.07, this.pans[i % 2 ? 4 : 1]);
           this._sleigh(t, 14, 0.12, d);
