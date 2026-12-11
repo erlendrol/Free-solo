@@ -513,7 +513,7 @@
       if (g.locked || g.lockLit) { UI.small(ctx, 'LOCK', x, y + 1, col); UI.text(ctx, g.locked + ' / ' + G.LOCKS + (g.lockLit ? '  LIT' : ''), x + 40, y, '#d8a0ff'); y += 13; }
       UI.small(ctx, 'TRAM', x, y + 1, col);
       if (g.sleighLit) UI.text(ctx, 'SLEIGH WAITS', x + 40, y, Math.floor(G.sceneTime * 3) % 2 ? '#ff8090' : '#ffd36a');
-      else UI.text(ctx, G.STATIONS.map((n, i) => (i < g.stations ? '#' : '-')).join(' ') + '  ' + G.STATIONS[g.stations], x + 40, y, '#ffc890');
+      else UI.text(ctx, g.stations + '/3  NEXT ' + G.STATIONS[g.stations], x + 40, y, '#ffc890');
       y += 13;
       // backglass in the right panel
       drawBackglass(ctx, L.panelR, Math.max(30, Math.round((L.panelR.h - L.panelR.w * 1.25) / 2)));

@@ -26,12 +26,14 @@
   G.FAM = FAM;
 
   // ---------- a full-table layer split into strips (keeps every canvas well inside GPU texture limits) ----------
+  // 512 px strips: a frame only references the strips it needs (with 1024 px, Chrome flushed the canvas mid-frame
+  // once the viaduct sprites were added, see the økt 13 log)
   class Layer {
     constructor(s, paint) {
       this.s = s;
       const T = G.TABLE, W = T.W, H = T.H + 20;
       // strips are whole device pixels tall, so every strip edge and every blit is pixel-exact (no seams, no resampling)
-      const stripPx = 1024, totalPx = Math.ceil(H * s), wPx = Math.ceil(W * s);
+      const stripPx = 512, totalPx = Math.ceil(H * s), wPx = Math.ceil(W * s);
       this.strips = [];
       for (let p0 = 0; p0 < totalPx; p0 += stripPx) {
         const hp = Math.min(stripPx, totalPx - p0);
@@ -172,7 +174,7 @@
     { id: 'stop1', x: 91, y: 520, kind: 'round', r: 2.3, col: 'gold' },
     { id: 'stop2', x: 96, y: 517, kind: 'round', r: 2.3, col: 'orange' },
     { id: 'sleighLamp', x: 91, y: 529, kind: 'star', r: 4.2, col: 'red' },
-    { id: 'renArrow', x: 179, y: 364, kind: 'arrow', r: 5, col: 'red', ang: -25, label: 'R-E-N', lx: 182, ly: 374 },
+    { id: 'renArrow', x: 179, y: 364, kind: 'arrow', r: 5, col: 'red', ang: -25, label: 'R-E-N', retroLabel: 'REN', lx: 182, ly: 374 },
     { id: 'ren0', x: 183, y: 338, kind: 'round', r: 2.2, col: 'red' },
     { id: 'ren1', x: 187, y: 350, kind: 'round', r: 2.2, col: 'red' },
     { id: 'ren2', x: 191, y: 362, kind: 'round', r: 2.2, col: 'red' },
@@ -915,9 +917,9 @@
     chrome(ctx, L, w); chrome(ctx, R, w);
   }
   // split a long diagonal piece into horizontal bands with tight x-ranges (far less transparent overdraw per frame)
-  function chunked(pts, pad, s, draw, extra) {
+  function chunked(pts, pad, s, draw, extra, bandU) {
     const [, by0, , h] = bbox(pts.concat(extra || []), pad);
-    const out = [], band = Math.round(48 * s) / s, y0 = Math.floor(by0 * s) / s;
+    const out = [], band = Math.round((bandU || 48) * s) / s, y0 = Math.floor(by0 * s) / s;
     for (let y = y0; y < by0 + h; y = Math.round((y + band) * s) / s) {
       const inBand = pts.concat(extra || []).filter((p) => p[1] >= y - pad && p[1] <= y + band + pad);
       // include the segments crossing the band
@@ -1048,7 +1050,7 @@
     const sp = P[st];
     const gate = { x0: 80.5, x1: 101.5, y: 470 };
     extra.push([gate.x0 - 3, gate.y - 18], [gate.x1 + 3, gate.y + 2], [sp[0] - 16, sp[1] - 12], [sp[0] + 4, sp[1] + 8]);
-    return chunked(P, 14, s, (ctx) => {
+    return chunked(P, 10, s, (ctx) => {
       // shadows: track, pillars
       for (const off of [-3.6, 3.6]) stroke(ctx, railOffsets(Sh, off), 1.6, 'rgba(0,0,14,0.24)');
       for (const i of pillars) { const g = [all[i][0] + 1.2, all[i][1] + 2]; stroke(ctx, [g, Sh[i]], 1.8, 'rgba(0,0,14,0.22)'); }

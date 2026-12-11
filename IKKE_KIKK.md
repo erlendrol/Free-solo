@@ -425,7 +425,10 @@ høyre halvdel = høyre flipper. Fra økt 12: høyere bord med øvre flippere og
 - Ligger i `nordlys/` (het `pakke2/` fram til økt 11; selvstendig: egen `index.html`, css, js, manifest, `sw.js` med scope `./`, ikoner).
 - Utvikles **kun på branch `verksted`** (Netlify deployer bare `main`, så ingenting vises før avsløring).
 - Vanilla HTML/CSS/JS, klassiske script-tags, ingen build. Lagring med prefiks `pb92_` (+ minne-fallback).
-- Kjør lokalt: `python3 -m http.server 8092` i repo-roten → `http://localhost:8092/nordlys/`.
+- Kjør lokalt: `python3 -m http.server 8092` i repo-roten → `http://localhost:8092/nordlys/`
+  (testverktøyene leser `NORDLYS_PORT`, standard 8092).
+- Fra økt 13: tittelmenyen har **CALENDAR** (→ `../`, adventskalenderen i roten), og Android-tilbake på tittelskjermen
+  går dit i stedet for å forlate siden (`location.replace('../')`).
 
 ## Arkitektur (`nordlys/js/`)
 - `core.js` — namespace `G`, utils, store, innstillinger (`graphics: 'modern'|'1992'`), skjermlayout, scener, løkke.
@@ -437,24 +440,37 @@ høyre halvdel = høyre flipper. Fra økt 12: høyere bord med øvre flippere og
 - `font.js` — 5x7- og 3x5-pikselfont (glyf-cache).
 - `pix.js` — liten rasterizer (brukes nå bare av DMD-en i 1992-modus og fonten).
 - `table.js` — borddata 256×880 (se «Bordet»). Vegger, stolper, bumpere, slynger, droppmål, stand-ups, rollovers,
-  enveisporter, triggere (inkl. `boost`), spinner, kickback, pipe (saucer/VUK), lås, 4 flippere (`group` 0/1,
-  egne `rest`/`up`/`e`), plunger, snøball (captive), sledeleke, ramper: hopp (`ramp`), bro (`bridge`), VUK (`vuk`).
-- `physics.js` — fast 480 Hz-steg + adaptive mikrosteg, kapsel/sirkel-kollisjon, Coulomb-friksjon, flippere med
+  enveisporter, triggere (inkl. `boost`), spinnere (`spinners`), kickback, pipe (saucer/VUK), lås, 4 flippere (`group` 0/1,
+  egne `rest`/`up`/`e`), plunger, snøball (captive), sledeleke, ramper: hopp (`ramp`), bro (`bridge`), VUK (`vuk`),
+  **trikk** (`tram`: tilløp, løp, helix, kobling inn på hoppbakkens wire), **reinsdyrsleden** (`sleigh`: hjem, stasjon,
+  leveringsrute, returrute). `proj` = dybdeprojeksjon (høyde z tegnes `z·0,5` høyere og litt større, skyggen faller
+  ned til høyre), `rz` = høydeprofil langs hver skinne (felles for fysikk og grafikk).
+- `physics.js` — **tidsskala `PHYS.timeScale` = 0,9** (fra økt 13: hele bordet går 10 % saktere; `Game.stepPhysics` mater
+  `dt·0,9` inn i verdenen, så kule, flippere, kickere, ramper og leker beholder geometri og tuning, mens spilltimere —
+  ball save, modustid, DMD, kombo — går i sanntid). Fast 480 Hz-steg + adaptive mikrosteg, kapsel/sirkel-kollisjon, Coulomb-friksjon, flippere med
   kontaktpunkthastighet (per flipper: vinkler og gummidemping `e`; øvre flippere `e` 0,1 så kula ruller på dem),
   aktive bumpere/slynger, anti-tunnel, sensorer, **generiske skinner** (hopp: tilløp → svev → wire; bro: tilløp → løp,
   kan rulle tilbake; VUK: konstant fart), **lås** (fanger, `keepLock` = virtuell lås, `ejectLock`), **broens avleder**
   (`divert` → rett inn i katedralen), **snøball** (kule på skinne, impuls med effektiv masse langs aksen),
-  **sledeleke** (kinematisk kapsel som glir fram og tilbake, kollisjon med flatehastighet), **reinsdyrboost** i sløyfa.
+  **sledeleke** (kinematisk kapsel som glir fram og tilbake, kollisjon med flatehastighet), **reinsdyrboost** i sløyfa,
+  **trikk** (`stepTram`: tilløp med retardasjon/rull tilbake, løp mot `vRun`, `tramTop` på stasjonen, `helix` per runde,
+  over på hoppbakkens wire), **reinsdyrsleden** (`sl`: home → toStation → ready → carry → back, `boardSleigh`,
+  `dropFromSleigh` ned i pipa), `b.lvl` = hvilket lag over bordet kula tegnes i (1 wire/bro, 2 trikk, 3 svev/slede).
 - `rules.js` — regler (headless): moduser, lås-multiball, NORDLYS-finale, kombo, skill shots, ekstrakule, ball save,
-  tilt, bonus, stuck-redning, lagring v2 (`SAVE_V`), `Bot` (styrer begge flippergrupper).
+  tilt, bonus, stuck-redning, R-E-N/trikk/slede/levering, lagring v3 (`SAVE_V`), `Bot` (styrer begge flippergrupper).
 - `art.js` — **prosedyrisk vektormaling** i bordenheter med Canvas 2D, bygget for gjeldende skala (bygges på nytt ved
   endring): `Layer` = hele spillebrettet i horisontale striper (≤ 1024 px høye, trygt under GPU-teksturgrenser) med
   himmel, fjell, Granåsen, Tyholt-tårnet, katedralen, Nidelva med bryggerekke, hoppbakken med tilløp, klokkestativ,
   hytta med pipe, juletre, MØRKETID-plakat, fotballspiller, slynger (gjennomskinnelig plast), kromskinner, gummistolper,
-  innsatser (av) og myke skygger. «Over kula»-sprites (bro, wireformer, forkle) og sprites for alt som beveger seg eller
-  lyser (kule med refleks + kontaktskygge, flippere, bumpere, gaver, klokker, slede, flasher-kupler, glød-sprites).
+  innsatser (av) og myke skygger. «Over kula»-sprites i to høyder: `over` (bro, wireformer, forkle) og `over2`
+  (trikkeviadukten med svillene, sidebjelker, søyler ned til brettet, kontaktledningsmaster, portal «GRÅKALLBANEN»,
+  stasjon og helixen rundt Tyholt-tårnet, tegnet nedenfra og opp så øvre ring går over nedre). Alle ramper tegnes nå
+  løftet etter høydeprofilen med skygge som faller etter høyden. Sprites for alt som beveger seg eller lyser (kule med
+  refleks + kontaktskygge, flippere, bumpere, gaver, klokker, R-E-N-mål, sledeleke, reinsdyrspann i to løpebilder med
+  Rudolf, nisse og slede-front, flasher-kupler, glød-sprites).
   Etiketter med systemfont (Roboto Condensed på Android), eller pikselfont i 1992-modus.
-- `render.js` — kamera (zoom, følger laveste kule, holder hele «byen» med de øvre flipperne i bildet når kula er der,
+- `render.js` — dybde i lag: kuler på brettet → `over` → kuler på lag 1 → `over2` → kuler på trikken → reinsdyrsleden
+  (skygge langt nede, glitterspor, kula i sleden, Rudolfs nese) → kuler i svev. Kamera (zoom, følger laveste kule, holder hele «byen» med de øvre flipperne i bildet når kula er der,
   flipperne nede ellers), tegning av scenen, lamper (+ additiv glød), flashere som lyser opp brettet, partikler
   (gnister, konfetti, fyrverkeri, snøsprut), nordlys (rendres i et lite lerret per frame og strekkes over himmelen),
   snøfall, bakglass-maleri. **1992:** scenen tegnes i ett-til-ett-oppløsning i et lite lerret, reduseres til en fast
@@ -499,12 +515,35 @@ og et nytt **øvre spillefelt — byen** er satt inn mellom himmelen og hovedsku
 - **Lagring v2** (`pb92_save` med `v: 2`): gamle lagringer (v1) ignoreres (START GAME), ødelagte felter klemmes til
   gyldige verdier. En pågående modus/multiball lagres ikke; tent modus, låste kuler, bokstaver og moduser huskes.
 
+### Nytt i økt 13 — ting som går over bordet
+- **GRÅKALLBANEN** (trikken): ny hovedskudd i midtfila mellom hoppbakken og klokkene (x 80–102, spinner + portal).
+  Kula klatrer på en viadukt med skinner, sviller og kontaktledningsmaster **over byen og over Bybrua** (X-kryss),
+  til stasjonen ved **Tyholt-tårnet**, spiraler ned en **helix** rundt tårnet og fortsetter på hoppbakkens wire ned til
+  høyre innlane. Mest venstre flippers skudd (vugge 36 ms). Svakt skudd ruller tilbake.
+- **Holdeplasser**: hver tur = neste stopp (ST.OLAV → MUNKVOLL → LIAN, innsatser i fila); LIAN = «END OF THE LINE»
+  (+100k) og **tenner sleden**. Tre trikketurer i modus TRAM RUN.
+- **R-E-N** (reinsdyr): tre stand-ups på et rødt reinsdyrfjøs på høyre side av byen — øvre venstre flippers lange skudd
+  (vugge 108 ms / levende 36 ms). R-E-N tenner også **sleden**.
+- **Reinsdyrsleden**: står parkert foran den store månen; når den er tent flyr den til trikkestasjonen og venter. Neste
+  trikketur stiger på: sleden (Rudolf foran, nissen bak, kula i sleden) letter, svinger foran månen, flyr over himmelen,
+  katedralen og byen og slipper kula **ned i pipa** = **SANTA'S DELIVERY** (150k + 50k per levering), første levering
+  per runde tenner en NORDLYS-bokstav, og presangen tenner neste modus så pipa starter den med en gang. Tom slede flyr
+  hjem til månen. Opptatt pipe → kula slippes på hyttetaket.
+- **Femte modus TRAM RUN** (3 trikketurer, EASY 2). Trikken er med i SLEIGH RIDE og PRESENT HUNT (også R-E-N).
+- **Midnight multiball**: tre jackpoter (hopp, bro, **trikk**); to av dem tenner super jackpot i katedralen, super tenner alle tre igjen.
+- **NORDLYS-finalen**: sju aurora-skudd (ett per bokstav) — trikken er det sjuende.
+- Kombo-vindu 5 s (før 4,5) siden bordet går 10 % saktere. Neste-mål på DMD-en: «SLEIGH WAITS: RIDE THE TRAM»,
+  «R-E-N: N MORE REINDEER», «TRAM TO LIAN LIGHTS SLEIGH» m.fl.; piler blinker (oransje trikk, rød R-E-N).
+- **Lagring v3** (`v: 3`): fem moduser, R-E-N, holdeplass, slede, leveringer. Lagringer fra v0.4 (v2) og eldre forkastes
+  (tittelen viser START GAME).
+- Månen er større, Tyholt-tårnet står nå inne i helixen.
+
 ## Påskeegg / nikk (diskré)
 - MØRKETID IMPERIAL STOUT-plakat (11 %, JUL) på murveggen, med et glass.
 - Tømmerhytta med pipe, krans og skiltet JULELANDSBY (Julelandsby-nikk) — pipa er VUK-hullet.
 - Liten fotballspiller i rød drakt med et snømål (BOXING DAY '91-nikk).
 - Trondheim: Granåsen (HS140), Nidarosdomen (låsen), Gamle Bybro med Lykkens portal, Bakklandet-bryggene langs Nidelva,
-  Tyholt-tårnet på åsen.
+  Tyholt-tårnet på åsen, Gråkallbanen med holdeplassene St. Olav, Munkvoll og Lian.
 - Standard-highscore har ERL på 5. plass.
 
 ## Verktøy (`nordlys/tools/`)
@@ -513,14 +552,16 @@ og et nytt **øvre spillefelt — byen** er satt inn mellom himmelen og hovedsku
   kryssing av vegger, inne i snøballen/sleden, forbi snøballen i kanalen, NaN), stuck-redning, skuddkart.
 - `node nordlys/tools/soak.js [spill] [ferdighet] [normal|easy]` — bot spiller hele spill: kulelevetid, alle skudd,
   moduser, multiball, bokstaver per spill.
-- `node nordlys/tools/windows.js [L,R,UL,UR]` — skuddvinduer i ms (vugge og levende) for alle fire flippere.
+- `node nordlys/tools/windows.js [L,R,UL,UR]` — skuddvinduer i **ekte** ms (bordtid / 0,9) for alle fire flippere.
 - `node nordlys/tools/rulestest.js` — tvinger alle regelveier (moduser → bokstaver, klokker → lås → multiball →
   jackpot → super → finale, kombo, skill shots, ekstrakule, EASY, lagring v2, gammel v1-lagring, ødelagt lagring).
-- `python3 nordlys/tools/browser_test.py [mappe]` — Playwright: 1280×800 (PC + touch DPR 2), 800×1280, 915×412,
+- `python3 nordlys/tools/browser_test.py [mappe] [oppsett,...]` — Playwright (fra økt 13 også: bordklokke 0,9, R-E-N →
+  slede venter → trikketur → levering i pipa → modus, v2-lagring forkastes, CALENDAR og tilbake på tittel → `../`): 1280×800 (PC + touch DPR 2), 800×1280, 915×412,
   412×915: start, stempel, alle fire flippere (CDP-multitouch, slipp én finger → begge på den siden faller), sveip,
   pause/tilbake, innstillinger med GRAPHICS-bryter (lerretsstørrelse sjekkes), reload → CONTINUE, gammel lagring
   ignoreres, tvungen modus / lås-multiball / finale, full flyt til initialer → PLAY AGAIN, konsollfeil, frametid.
-- `python3 nordlys/tools/perf.py [struping] [modern|1992] [adaptiv 0/1]` — frametid med CPU-struping via CDP.
+- `python3 nordlys/tools/perf.py [struping] [modern|1992] [adaptiv 0/1]` — frametid med CPU-struping via CDP
+  (`NORDLYS_PATH` velger side, f.eks. en gammel kopi for sammenligning).
 - `tools/shots.js`, `tools/trace.js` + `tools/plot.py` (flere spor i samme bilde) — skuddkart og baner til PNG.
 
 ## Logg
@@ -595,3 +636,33 @@ og et nytt **øvre spillefelt — byen** er satt inn mellom himmelen og hovedsku
   - Kjent/videre: magnet er ikke laget (sleden er leken); boten sikter ikke, så modusfullføring i soak er lav (0,2/spill) —
     se om modusmålene føles riktige når Erlend spiller; snøball fra vugge (øvre venstre) bare 15 ms; ytelse på ekte
     nettbrett er ikke målt (bare headless); bakglasset i liggende modus kunne fått mer animasjon.
+
+- 2026-12-11 (økt 13): **Ting som går over bordet, og 10 % saktere kule** — Erlend spilte v0.4 («this was fun!») og ba om
+  «even more elements and things that go over the table, and slow the ball down by 10%».
+  - **Saktere**: `PHYS.timeScale = 0,9` — hele bordet (kule, flippere, slynger, bumpere, ramper, leker, sleden) går i
+    90 % tempo, så alle skudd har samme geometri og tuning; spilltimere går i sanntid. Skuddvinduene ble ~11 % større
+    (ekte ms): HOPP R 78→86, L 38→42, levende 20→22; BRO R 98→108, L 58→64, levende 10→11; SLØYFE 38→42 / 50→56;
+    PIPE 23→25 (L), 20→22 (R) / 20→22; LÅS (øvre høyre) 45→50 / 53→58; SNØBALL (øvre venstre) 15→17 / 33→36.
+  - **Nytt** (se «Nytt i økt 13» over): GRÅKALLBANEN (trikkeviadukt over byen og over Bybrua, helix rundt Tyholt-tårnet,
+    inn på hoppbakkens wire), holdeplasser ST.OLAV/MUNKVOLL/LIAN, R-E-N-mål på et reinsdyrfjøs (øvre venstre flipper),
+    reinsdyrsleden som venter på stasjonen og flyr kula over byen ned i pipa (SANTA'S DELIVERY), femte modus TRAM RUN,
+    trikkejackpot, sju aurora-skudd, spinner i trikkefila, kombo-vindu 5 s. Bordet er ikke gjort høyere.
+  - **Dybde**: alle ramper tegnes nå løftet etter høydeprofilen (`TABLE.proj`, `TABLE.rz`), skygger faller etter høyden,
+    og over-bordet-ting tegnes i lag (wire/bro → trikk → slede → svev), så kuler på brettet går under viadukten og
+    skyggen av en kule på trikken faller på broa under.
+  - **Skuddvinduer, nye skudd**: TRAM fra venstre vugge 36 ms (levende 11 ms); fra høyre bare 8 / 6 ms (høyre flipper
+    sveiper fort over fila — trikken er venstre flippers skudd, slik hoppbakken er høyres). R-E-N fra øvre venstre
+    vugge 108 ms / levende 36 ms. Fila ble 3 enheter bredere ved å korte inn klokkeblokka (klokkene 100/86 → 97/81 ms).
+  - **Tester**: phystest 3000 kuler (263 sim-min) 0 rømninger/brudd, 1731 maks-fart-skudd 0 tunnelering, stuck-redning OK;
+    soak 40 spill NORMAL: 85,7 s kulelevetid, 0 rømninger/stuck-flytt/NaN/anti-tunnel, per spill 3,5 trikketurer,
+    0,65 leveringer, 0,42 multiball, 1,1 jackpot; EASY 20 spill: 122 s, 1,35 multiball, 1,25 leveringer, 0,15 finaler.
+    `rulestest.js` 68 sjekker grønne (fem moduser, tre jackpoter, sju aurora-skudd, R-E-N/LIAN → slede → levering
+    gjennom fysikken, lagring v3, v2 og v1 forkastes). Nettleser (5 oppsett): alt grønt, ingen konsollfeil.
+  - **Ytelse-funn**: med viadukten la Chrome inn en synkron canvas-flush midt i hver frame (én tegning per frame tok
+    45–63 ms med 4× struping) — budsjettet for bildebytes per frame ble sprengt av 1024 px høye bakgrunnsstriper.
+    Stripene er nå 512 px: frame-JS med 4× struping p50 1,5–4,8 ms, p95 19–25 ms (v0.4 i samme miljø: p95 15–37 ms);
+    frame-intervallene er uendret mot v0.4 (headless rastrer på CPU). Ekte nettbrett er fortsatt ikke målt.
+  - Versjon 0.5.0, `?v=5`, SW-cache `nordlys-v5`. Verktøy: `NORDLYS_PORT`/`NORDLYS_PATH`, `browser_test.py` kan velge
+    oppsett, `windows.js` viser ekte ms.
+  - Kjent/videre: magnet og vari-target er ikke laget; trikken er vanskelig fra høyre flipper; sledeturen tar ~2,5 s der
+    kula er ute av spill (bevisst show); kalenderens bilde for luke 2 viser fortsatt v0.4-bordet.

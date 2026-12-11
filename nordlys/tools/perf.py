@@ -5,11 +5,12 @@
 # so the intervals are pessimistic compared with a phone/tablet GPU.
 import asyncio, sys, json, os
 from playwright.async_api import async_playwright
-URL = 'http://localhost:' + os.environ.get('NORDLYS_PORT', '8092') + '/nordlys/index.html'
+URL = 'http://localhost:' + os.environ.get('NORDLYS_PORT', '8092') + os.environ.get('NORDLYS_PATH', '/nordlys/index.html')
 THR = float(sys.argv[1]) if len(sys.argv) > 1 else 4
 GFX = sys.argv[2] if len(sys.argv) > 2 else 'modern'
 ADAPT = (sys.argv[3] if len(sys.argv) > 3 else '1') == '1'
 VIEWS = [(1280, 800, 2, 'tablet_land'), (800, 1280, 2, 'tablet_port'), (412, 915, 2.625, 'phone_port')]
+if len(sys.argv) > 4: VIEWS = [v for v in VIEWS if v[3] in sys.argv[4].split(',')]
 
 async def run(b, w, h, dpr, name):
     ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=True, is_mobile=True)
