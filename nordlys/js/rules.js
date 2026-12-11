@@ -161,16 +161,17 @@
       if (this.over) return { text: 'GAME OVER', shots: [] };
       if (this.tilted) return { text: 'TILT', shots: [] };
       if (this.state === 'serve' && this.ballInLane() && !this.laneBallAuto()) {
-        return { text: Math.floor(this.time / 2.5) % 2 ? 'SKILL: LIT LANE OR SOFT PLUNGE' : 'HOLD, THEN RELEASE', shots: ['plunger'] };
+        const ph = Math.floor(this.time / 2.5) % 3;
+        return { text: ph === 0 ? 'HOLD, THEN RELEASE' : ph === 1 ? 'SKILL: LIT J-U-L LANE' : 'SUPER SKILL: SOFT PLUNGE', shots: ['plunger'] };
       }
       if (this.mb === 'wizard') {
         const left = SHOTS.filter((s) => !this.wiz.got[s]);
-        return { text: 'NORDLYS: ' + left.length + ' AURORA SHOTS LEFT', shots: left };
+        return { text: 'AURORA: ' + left.length + ' SHOTS LEFT', shots: left };
       }
       if (this.mb === 'midnight') {
         if (this.superLit) return { text: 'SUPER JACKPOT: CATHEDRAL', shots: ['lock'] };
         const js = ['ski', 'bridge'].filter((s) => this.jackpotLit[s]);
-        return { text: 'JACKPOT: ' + js.map((s) => SHOT_NAME[s]).join(' OR '), shots: js };
+        return { text: js.length === 2 ? 'JACKPOT: SKI JUMP+BRIDGE' : 'JACKPOT: ' + js.map((s) => SHOT_NAME[s]).join(''), shots: js };
       }
       if (this.cur) {
         const m = this.cur;
@@ -180,18 +181,18 @@
         return { text: what, shots: lit, timer: m.t, mode: m.def };
       }
       if (this.wizardLit) return { text: 'NORDLYS IS LIT: CHIMNEY!', shots: ['chimney'] };
-      if (this.lockLit) return { text: 'LOCK IS LIT: BRIDGE OR CATHEDRAL', shots: ['lock', 'bridge'] };
-      if (this.modeLit) return { text: this.nextMode().name + ': SHOOT CHIMNEY', shots: ['chimney'] };
+      if (this.lockLit) return { text: 'LOCK: BRIDGE/CATHEDRAL', shots: ['lock', 'bridge'] };
+      if (this.modeLit) return { text: 'CHIMNEY: START ' + this.nextMode().short, shots: ['chimney'] };
       if (this.extraBallLit) return { text: 'EXTRA BALL: SLEIGH LOOP', shots: ['loop'] };
       const down = this.w.drops.filter((d) => !d.active).length;
       if (down > 0) return { text: down === 2 ? 'HIT THE LAST PRESENT' : 'HIT ' + (3 - down) + ' MORE PRESENTS', shots: ['drops'] };
       const bells = this.bells.filter(Boolean).length;
-      if (bells > 0) return { text: 'RING ' + (3 - bells) + ' MORE BELL' + (bells === 2 ? '' : 'S') + ' FOR LOCK', shots: ['bells'] };
+      if (bells > 0) return { text: 'RING ' + (3 - bells) + ' MORE BELL' + (bells === 2 ? '' : 'S'), shots: ['bells'] };
       if (this.lanes.filter(Boolean).length === 2) return { text: '1 MORE J-U-L LANE', shots: ['lanes'] };
       const rot = Math.floor(this.time / 4) % 5;
       return [
-        { text: 'PRESENTS START ' + this.nextMode().name, shots: ['drops'] },
-        { text: 'RING THE BELLS TO LIGHT LOCK', shots: ['bells'] },
+        { text: 'PRESENTS LIGHT A MODE', shots: ['drops'] },
+        { text: 'BELLS LIGHT THE LOCK', shots: ['bells'] },
         { text: 'SHOOT THE SKI JUMP', shots: ['ski'] },
         { text: 'RIDE THE SLEIGH LOOP', shots: ['loop'] },
         { text: 'CROSS THE BRIDGE', shots: ['bridge'] },
