@@ -1189,8 +1189,12 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
   svingdrag og styring, for fort i krapp sving = skrens, påkjørsel = spinn, slipstrøm, manuell boks (sperre, opp,
   nektet ned), veivalg begge veier, snapshot; så «good»-boten hele turen med alle biler på begge ruter (marginer per
   etappe) og «lazy»-boten på etappe 1.
-- `python3 luke4/tools/browser_test.py [mappe] [visninger]` — Playwright med WebGL (SwiftShader), fem oppsett
-  (PC 1280×800 mus/tastatur, nettbrett liggende/stående, mobil liggende/stående med CDP-touch); se loggen.
+- `python3 luke4/tools/browser_test.py [mappe] [visninger]` — Playwright med WebGL (SwiftShader), ti oppsett
+  (PC 1280×800 mus/tastatur, nettbrett liggende/stående, mobil liggende/stående med CDP-touch, og fra økt 18 fem
+  Firefox-lignende høyder: 1280×690, 1280×640, 800×1180, 412×780, 915×360); knapper skal ligge på skjermen og ikke
+  overlappe, resultatkortet mellom toppen og knappene; se loggen.
+- `[L4_VIEWS=915x300,...] python3 luke4/tools/results_shots.py [mappe]` — resultatkortene (hjemme med 5 og 2
+  etapper, tiden ute, fri kjøring) i ni størrelser: kortet over knappene, minste skrift ≥ 9 px, kontaktark per variant.
 - `python3 luke4/tools/audio_test.py` — offline-rendring (ekte worklet + sequencer): nivåer og klipping.
 - `python3 luke4/tools/perf.py [struping] [fixed|auto|cpu] [visninger]` — frametid med CPU-struping (`L4_Q`, `L4_LEG`).
 - `python3 luke4/tools/shots.py` (kontaktark av alle etappene), `thumb.py` (lukebildet), `icons.py` (ikonene malt
@@ -1237,3 +1241,28 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
     spinn vises som sleng); vinduer på bygninger er glødekvadrater; FRI KJØRING henger neste etappe på for veien bak
     målet. Mulig videre: flere landemerker (Holmenkollen nær), toget på Dovrebanen, kolonnekjøring bak brøytebilen,
     egne bilfarger i garasjen for trafikken, ghost-bil av rekordtur.
+- 2026-12-12 (økt 18, luke 4 retting): Erlend kjørte hele turen hjem på første forsøk («føltes veldig som
+  Lotus-spillene»). **Feil:** på Tab S6 i Firefox (synlig flate ~1280×690, verktøylinja tar høyde) lå etapperadene på
+  «HJEMME TIL JUL!» oppå hverandre. **Årsak:** radhøyden ble regnet ut fra plassen som var igjen under en fast
+  panelhøyde (`(ph - brukt - 70u) / (etapper + 1)`), og med lav skjerm ble den nesten null; skriften krympet ikke.
+  **Retting** (versjon 1.0.1, `?v=3`, SW-cache `luke4-v3`):
+  - Resultatkortet er nå en liste linjer som måles først (`resultItems`/`measureResults`/`layoutResults` i
+    `drive.js`) og legges mellom toppen og knappene; alt skaleres sammen (k), kortet sentreres i ledig plass, og med
+    mange etapper og lite høyde (eller småskrift under 9,5 px) går etappetidene i to kolonner. Knappene er lavere på
+    lave skjermer. Gjelder hjemme, tiden ute og fri kjøring.
+  - Samme mønster rettet andre steder: pausemenyen sentreres i høyden og PAUSE havner under tida øverst; rekorder
+    regner radhøyde og skrift fra plassen; garasjekortet skaleres som helhet (og GIR-knappen flyttes) i lave/smale
+    oppsett; innstillingene regner knapphøyde fra plassen ned til hjelpelinja; knapper med ikon tilpasser ikon og tekst
+    sammen (HØR MOTOREN stakk ut i 412 px bredde).
+  - **Firefox for Android-gjennomgang:** `roundRect` og `letterSpacing` hadde allerede reserve/vakt, ingen
+    OffscreenCanvas/createImageBitmap/filter/`actualBoundingBox`, ingen WebGL-utvidelser, wake lock/vibrering/
+    fullskjerm med vakt, `deviceorientation` uten tillatelse på Android, `beforeinstallprompt` finnes ikke i Firefox
+    (da vises bare ingen INSTALLER-knapp). Lagt til: lyd låses opp også på `pointerup`/`touchend` (berøring på
+    `pointerdown` teller ikke som brukerhandling i Firefox/spec), størrelsen tar `visualViewport` når den er mindre
+    enn `innerHeight` (+ lytter på den), fullskjerm når man starter/fortsetter en kjøring på berøringsskjerm i
+    nettleserfane (ny innstilling FULLSKJERM, standard PÅ, gjør ingenting i installert app), teksturer større enn
+    `MAX_TEXTURE_SIZE` skaleres ned før opplasting. Ingen Firefox i sandkassa — testet i Chrome med Firefox-høyder.
+  - **Tester:** track_test ALL OK, sim_test 6 ALL OK (samme tall som økt 17), audio_test ALL OK, browser_test
+    569/569 sjekker i 10 oppsett uten konsollfeil, results_shots ALL OK i 9 størrelser + ekstreme (915×300,
+    640×320, 1280×520, 360×560: to kolonner der det trengs). Skjermbilder sett på (resultatkort 2/5 etapper og
+    tiden ute i alle størrelser, menyer, pause, garasje i Firefox-høyder).
