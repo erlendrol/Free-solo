@@ -1376,7 +1376,7 @@ medaljer, pall, rekorder, innstillinger, `view` for verktøy), `main.js`.
     100 % treff, raske trykk 12 %; ingen input fullfører (155 s). Slalåm: VANSKELIG 40,7 / MIDDELS 41,8 / LETT 46,0 s,
     bommede porter 0,24 / 0,30 / 1,18; ingen input = rett ned 90 s inkl. straff.
   - **champ_test** ALL OK (inkl. 18 CPU-mesterskap: 3,03 medaljer per øvelse — delte plasser gir ekstra).
-  - **browser_test**: se tallet i neste punkt; seks oppsett (1280×800, 1280×690 Firefox-aktig, 800×1180, 915×412,
+  - **browser_test** 215/215 sjekker, ingen konsollfeil, i seks oppsett (1280×800, 1280×690 Firefox-aktig, 800×1180, 915×412,
     412×780 med CDP-touch, 1440×900 mus/tastatur): knapper innenfor skjermen og uten overlapp i alle menyer, kort
     av/på, SPOL CPU-hopp, sats på kanten/hold/slipp/telemark med ekte trykk, pause/Android-tilbake/skjult app, FORTSETT
     etter omlasting, skøyter med to spillere samtidig (to fingre / to tastsett, fire fingre = to per halvdel), slalåm
