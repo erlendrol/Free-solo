@@ -41,4 +41,5 @@ window.KALENDER_DOORS = [
     color: '#1f6e4b',
     thumb: 'kalender/img/luke3.webp',
   },
+  { n: 4, status: 'closed', color: '#7a2a1c' },
 ];

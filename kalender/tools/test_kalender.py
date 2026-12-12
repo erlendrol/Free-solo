@@ -367,7 +367,7 @@ async def sw(b):
     await page.wait_for_selector('.door', timeout=6000)
     st = await sw_state(page)
     n = await page.evaluate("document.querySelectorAll('.door').length")
-    check(n == 3 and st['ctrl'] == '/sw.js', f'calendar after reload ({n} doors, controller {st["ctrl"]})')
+    check(n == len(DOOR_STATUS) and st['ctrl'] == '/sw.js', f'calendar after reload ({n} doors, controller {st["ctrl"]})')
     await page.goto(ORIGIN + '/fotball/')
     await page.wait_for_function("window.G && G.sceneName === 'boot'", timeout=6000)
     v = await page.evaluate('G.VERSION')
