@@ -541,7 +541,7 @@
     }
     {
       const list = [];
-      def('barn', 380, 280, 18, 13, (c, w, h) => {
+      def('laave', 380, 280, 18, 13, (c, w, h) => {
         const r = G.RNG(42);
         c.fillStyle = '#8e1f1b'; c.fillRect(20, 110, 340, h - 120);
         c.fillStyle = 'rgba(0,0,0,0.12)'; for (let x = 20; x < 360; x += 9) c.fillRect(x, 110, 2, h - 120);

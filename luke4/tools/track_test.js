@@ -7,7 +7,7 @@ const G = load();
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('  FAIL ' + m); } };
 const KNOWN = new Set(['gran', 'gran2', 'gran3', 'bjork', 'kratt', 'stein', 'varde', 'berg', 'moskus', 'tommer', 'stikk', 'stolpe', 'lamp', 'lamp2', 'tlamp', 'nisje',
-  'elgskilt', 'fartsskilt', 'tunnelskilt', 'stedskilt', 'avstand', 'gantry', 'pute', 'chevron', 'board', 'maal', 'farmhouse', 'barn', 'house', 'house2', 'cabin', 'shop',
+  'elgskilt', 'fartsskilt', 'tunnelskilt', 'stedskilt', 'avstand', 'gantry', 'pute', 'chevron', 'board', 'maal', 'farmhouse', 'laave', 'house', 'house2', 'cabin', 'shop',
   'block', 'block2', 'office', 'hangar', 'rekkehus', 'hjem', 'skyline', 'skyline2', 'tower', 'terminal', 'vikingskip', 'skijump', 'stavkirke', 'slalom', 'kongsvoll',
   'timberstack', 'kviknekirke', 'tyholt', 'nidaros', 'rwy', 'vilt', 'gjerde', 'rondane']);
 const stats = [];

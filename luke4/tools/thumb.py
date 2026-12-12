@@ -12,8 +12,10 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         pg = await b.new_page(viewport={'width': 800, 'height': 600}, device_scale_factor=2)
-        await pg.goto(f'http://127.0.0.1:{PORT}/luke4/index.html?scene=view&leg={LEG}&at={AT}&v=160&frozen=1&car={CAR}&logo=1&seed=4')
-        await pg.wait_for_timeout(1500)
+        await pg.goto(f'http://127.0.0.1:{PORT}/luke4/index.html?scene=view&leg={LEG}&at={AT}&v=160&frozen=1&car={CAR}&logo=0.8&seed=4')
+        await pg.wait_for_timeout(800)
+        await pg.evaluate("G.settings.quality='high'; G.applyQuality(true); G.watchPerf=()=>{}")
+        await pg.wait_for_timeout(1200)
         await pg.screenshot(path='/tmp/l4_thumb_full.png')
         await b.close()
     im = Image.open('/tmp/l4_thumb_full.png').convert('RGB').resize((560, 420), Image.LANCZOS)

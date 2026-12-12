@@ -3,7 +3,7 @@
 > Erlend: Hvis du vil bli overrasket, lukk denne fila nå. 🙂
 
 > **Fra økt 13 er siden en adventskalender** i roten: luke 1 = BOXING DAY '91 (`fotball/`), luke 2 = NORDLYS
-> (`nordlys/`), flere luker kommer. Se «🗓️ Kalenderen» lenger ned. Fotballdelen rett under beskriver spillet i
+> (`nordlys/`), luke 3 = KJELKENATT (`luke3/`), luke 4 = HEIMOVER (`luke4/`), flere luker kommer. Se «🗓️ Kalenderen» lenger ned. Fotballdelen rett under beskriver spillet i
 > `fotball/` — stier som `js/…` og `tools/…` der er relative til `fotball/`.
 
 ## Hva
@@ -406,6 +406,10 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
     (en utdatert versjonssjekk i testen gjort versjonsuavhengig).
   - Kjent/videre: ytelse på ekte nettbrett ikke målt; NORDLYS' egen tilbakelenke til kalenderen lages i `nordlys/` av
     NORDLYS-økta; når luke 3 åpnes: config + bilde + `ASSETS` + bump.
+- 2026-12-12 (økt 17, luke 4 åpnes): `luke4` flettet inn i `main`; luke 4 satt til `open` i `kalender/doors.js`
+  («HEIMOVER» – «Julaftenskjøring fra Oslo til Trondheim», bilde `kalender/img/luke4.webp` laget av `luke4/tools/thumb.py`
+  fra en ekte frame på Dovrefjell under nordlyset). Rot-SW `kalender-v4` (+ bildet i `ASSETS`), `?v=4`.
+  `test_kalender.py` åpner nå alle åpne luker (ikke bare 1–3) før omlastingssjekken: 75/75 grønt.
 
 ---
 
@@ -1076,14 +1080,14 @@ dashbordet teller ned ekte kilometer til Trondheim. Tidene er kalibrert med bote
 | OSLO – KOLOMOEN | Oslo → Kolomoen (E6, 112 km) | 95 s | byen med tårn og opplyste vinduer, to tunneler, natriumlys, våt asfalt med lysrefleksjoner, Gardermoen (tårn, terminal, rullebanelys), Minnesund bru, fire reklametavler, veivalg med skiltportaler og krasjpute |
 | MJØSA | Kolomoen → Lillehammer | 95 s | frossen Mjøsa til venstre, så til høyre etter Mjøsbrua (lys på brua), måne, Vikingskipet ved Hamar, hoppbakkene ved Lillehammer |
 | GUDBRANDSDALEN | Lillehammer → Dombås | 96 s | dalgårder (røde låver, hvite hus), bratte fjellsider, snøvær, Ringebu stavkirke i flomlys, opplyste nedfarter ved Kvitfjell, en tunnel |
-| DOVREFJELL | Dombås → Ulsberg | 90 s | snaufjell under nordlys, snøfokk, tette brøytestikker, moskus i det fjerne, brøytebil med oransje blinklys, Kongsvoll, Drivdalen ned, Oppdal |
+| DOVREFJELL | Dombås → Ulsberg | 92 s | snaufjell under nordlys, snøfokk, tette brøytestikker, moskus i det fjerne, brøytebil med oransje blinklys, Kongsvoll, Drivdalen ned, Oppdal |
 | GLOMDALEN | Kolomoen → Koppang (Rv3) | 81 s | Elverum og bru over Glomma, skog, tømmerbiler og tømmerstabler, elgfareskilt, tett snøvær |
 | ØSTERDALEN | Koppang → Tynset | 81 s | klar kuldenatt (−31 °C), mye stjerner og måne, frossen elv, Rondane-aktige topper, svakt nordlys |
 | KVIKNE | Tynset → Ulsberg | 83 s | høyfjellsskog og myr, nordlys, brøytebil, Kvikne kirke, moskus |
 | TRONDHEIM | Ulsberg → Trondheim | 96 s | Berkåk, Støren, motorvei med to tunneler, byen med Tyholttårnet (rødt lys) og Nidarosdomen (rosevindu), rekkehusgata VINTERVEGEN; mål = HJEMME-portalen |
 
 - Klokka (julaften) starter 17:05 og når midnatt akkurat når all mulig tid på turen er brukt — å komme hjem er altså
-  det samme som å komme hjem før midnatt. Botene kommer fram 22:41 i snitt (senest 23:01).
+  det samme som å komme hjem før midnatt. Botene kommer fram 22:40 i snitt (senest 23:01).
 - Tiden går ut → «KLOKKA BLE MIDNATT» → **FORTSETT ETAPPEN** (start på etappen med etappens tid; telles som
   fortsettelse) eller MENY.
 - **FRI KJØRING:** hver etappe som er nådd på en tur (Oslo alltid), egen etappetid og rekord, ingen nedtelling.
@@ -1094,7 +1098,7 @@ dashbordet teller ned ekte kilometer til Trondheim. Tidene er kalibrert med bote
 |---|---|---|---|---|---|---|
 | JERV | midtmotor flat-sekser, coupé | 295 hk / 1340 kg | bak (60 %) | 290 | 5,4 / 12,0 s | bokser-knurr: banker i ulik takt gir halv-ordens-komponent |
 | FALK | langt panser, rekkesekser, dobbel boble | 343 hk / 1420 kg | bak | 296 | 6,2 / 13,4 s | glatt og rå rekkesekser til 8000, lysest, mest knatter |
-| ØRN | fireseter-coupé, rekkesekser | 343 hk / 1570 kg | bak | 286 | 6,1 / 13,5 s | samme familie, mørkere og roligere |
+| ØRN | fireseter-coupé, rekkesekser | 343 hk / 1570 kg | bak | 286 | 6,1 / 13,5 s | samme motor, mørkere og roligere |
 | STILLE | stor elektrisk GT | 600 hk / 2250 kg | fire | 250 (sperret) | 3,0 / 7,0 s | motorhyl, tannhjulssang, svak vekselretter, regen |
 Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPPFART, GREP I SNØ) regnes fra modellen.
 
@@ -1159,7 +1163,7 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
 - Snøfall i kamerarommet som striper som suser forbi i lyskjeglen, lyskjegler i snøværet, snøfokk lavt over veien,
   snøsprut i brøytekanten, røyk fra pipene, snøsky bak brøytebilen.
 - **Kvalitetstrinn og AUTO som i KJELKENATT** (`G.QSTEPS`): HIGH DPR 2 / 3,4 Mpx / 250 segmenter, MEDIUM 1,5 / 2,4 /
-  230, LOW 1,2 / 1,5 / 200 (færre fnugg/partikler, nordlys sjeldnere, ingen vignett), LOWEST 1 / 1 / 170. AUTO
+  215, LOW 1,2 / 1,5 / 185 (færre fnugg/partikler, nordlys sjeldnere, ingen vignett), LOWEST 1 / 1 / 160. AUTO
   starter på MEDIUM med touch. FPS-måleren viser fps, p95, JS-tid, trinn, lerret, veilengde og antall firkanter.
 
 ## Arkitektur (`luke4/js/`)
@@ -1193,3 +1197,43 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
   med spillets egen bil). Port fra `L4_PORT` (standard 8107).
 
 ## Logg
+- 2026-12-12 (økt 17, luke 4): **HEIMOVER bygget fra bunnen** på branch `luke4` (fra main 32c959c), versjon 1.0.0,
+  `?v=2`, SW-cache `luke4-v2`. Alt over er på plass: veibyggeren med åtte etapper og to ruter, kjørefysikk med automat
+  og manuell boks, trafikk, slipstrøm, veivalg, nedtelling med sjekkpunkter og julaftensklokke, rekkehusgata hjemme,
+  fri kjøring, rekorder, innstillinger, slik kjører du, PWA, ikoner, lukebilde `kalender/img/luke4.webp`.
+  - **track_test** ALL OK: 8 etapper (4,6–5,2 km, minste radius 260–976 m, stigning ≤ 5,1 %), begge ruter (E6 25,2 km
+    vei / 534 ekte km / 474 s på klokka, Rv3 24,8 km / 517 km / 436 s), etappe 1 lik på begge ruter.
+  - **sim_test 6** ALL OK. 0–100 / 0–200 på snø: JERV 5,4 / 12,0 s, FALK 6,2 / 13,4, ØRN 6,1 / 13,5, STILLE 3,0 / 7,0;
+    toppfart 290 / 296 / 286 / 250 km/t. Bremsing 200–0 120–230 m, brøytekanten tar 250 km/t ned under 120 på 4 s,
+    svingdrag/styring, skrens og fartstap i for krapp sving, spinn ved påkjørsel, slipstrøm, manuell boks, veivalg,
+    snapshot. «Good»-boten (alle fire biler × begge ruter × 6 seeds = 48 turer) kommer alltid hjem, p50 22:40, senest
+    23:01; etappetider p50/p90 mot grensen: Oslo 73/83 av 95 s, Mjøsa 69/81 av 95, Gudbrandsdalen 79/84 av 96, Dovre
+    76/80 av 92, Glomdalen 69/71 av 81, Østerdalen 68/71 av 81, Kvikne 71/73 av 83, Trondheim 79/85 av 96 (minste
+    margin noensinne 5,5 %). Turtid p50 per bil 360–372 s (jevne). «Lazy»-boten fullfører etappe 1 24/24 (p50 74,5 s,
+    ~21 s til gode). Første kalibrering ga for tette roadblocks og en bot som bremset for mye: trafikken holder nå til
+    høyre på tofeltsveier (forbikjøring på midtlinja), biler side om side får ulik fart.
+  - **browser_test** 254/254 sjekker i 5 oppsett, ingen konsollfeil (tittel → garasje → radio → nedtelling, hold
+    venstre/høyre/begge, tastatur, mus, radiobytte, pause/Android-tilbake/skjult app, manuelle hendler og Q/E, nektet
+    nedgiring, etappe i mål i fri kjøring, fortsett etter omlasting, veivalg til høyre = Rv3, tiden ute → fortsett
+    etappen, hjemme → resultat og lagret tur slettet, menyer, innstillinger lagres, vipping av som standard,
+    KALENDER/Android-tilbake → `../`).
+  - **audio_test** ALL OK (ekte worklet offline): motor −19,2…−22,8 dBFS RMS, radio −23,0…−25,8, motor + radio
+    −18,4…−18,6, topp ≤ 0,61, 0 klipp. Første versjon var for susete (spekteret med tyngdepunkt 4–5 kHz): to-polet
+    lyddemper som åpner med last, mindre støy → 0,3–0,4 kHz på tomgang, 0,9–1,2 kHz ved 3000 o/min, 1,3–2,1 kHz ved
+    6500. Funnet underveis: konfig som melding kom for sent i offline-rendring (stille) → `processorOptions`.
+  - **Ytelse** (`perf.py`): JS + WebGL-kommandoer (lerret krympet, `cpu`) p50 0,8–1,0 ms per frame, p95 1,2–2,0 ms;
+    med 4× CPU-struping p50 3–6 ms, p95 6–13 ms, frameintervall p50 16,7 ms i alle fire oppsett. ~2900 firkanter i
+    3–7 tegnekall per frame. Full oppløsning på SwiftShader/llvmpipe (piksler på CPU, bare til sammenligning):
+    nettbrett 1280×800@2 HIGH 267 ms (300 før bakken ble klippet ved brøytekantene), MEDIUM 183 ms, LOW 100 ms;
+    mobil 412×915@2,6 HIGH ~100, MEDIUM 67, LOW 33 ms (KJELKENATT samme vei: 233 / 150 ms). AUTO starter på MEDIUM med
+    touch. Ikke målt på ekte Tab S6 — be Erlend om `?fps=1`.
+  - Skjermbilder sett på (`shots.py`-kontaktark av alle etappene, garasje/radio/pause/resultat i alle oppsett);
+    rettet underveis: landemerker som var bredere enn avstanden til veien (Vikingskipet over veien), fjellsider med
+    hard kant (myke kanter), tunnelmunning som ble lyst opp av tunnellysene (tunnellys lekker ikke ut), sky som
+    gjentok månen, ØRN-maling som krasjet (delte baklys), veivalgbannere oppå hverandre, overlappende knapper i
+    stående garasje, for små tekster i «slik kjører du» (bryting).
+  - Kjent/videre: ekte Tab S6 og ekte spillkontroll/vipping er ikke prøvd; motorlyden er laget for hodetelefoner men
+    bare analysert (spekter/nivå), ikke lyttet på; bilene er malt i 2D med fem poser (ingen full rotasjon i spinn —
+    spinn vises som sleng); vinduer på bygninger er glødekvadrater; FRI KJØRING henger neste etappe på for veien bak
+    målet. Mulig videre: flere landemerker (Holmenkollen nær), toget på Dovrebanen, kolonnekjøring bak brøytebilen,
+    egne bilfarger i garasjen for trafikken, ghost-bil av rekordtur.

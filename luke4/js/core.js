@@ -97,9 +97,9 @@
   // A Tab S6 (1280x800 CSS at DPR 2) gets 2332x1458 on HIGH (3.4 Mpx), 1920x1200 on MEDIUM.
   G.QSTEPS = [
     { id: 'HIGH', dpr: 2, px: 3.4e6, dist: 250, fx: 2 },
-    { id: 'MEDIUM', dpr: 1.5, px: 2.4e6, dist: 230, fx: 2 },
-    { id: 'LOW', dpr: 1.2, px: 1.5e6, dist: 200, fx: 1 },
-    { id: 'LOWEST', dpr: 1, px: 1.0e6, dist: 170, fx: 1 },
+    { id: 'MEDIUM', dpr: 1.5, px: 2.4e6, dist: 215, fx: 2 },
+    { id: 'LOW', dpr: 1.2, px: 1.5e6, dist: 185, fx: 1 },
+    { id: 'LOWEST', dpr: 1, px: 1.0e6, dist: 160, fx: 1 },
   ];
   const FIXED = { high: 0, medium: 1, low: 2 };
   G.autoStart = () => { try { return window.matchMedia('(pointer: coarse)').matches ? 1 : 0; } catch (e) { return 0; } };

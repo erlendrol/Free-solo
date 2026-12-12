@@ -477,7 +477,7 @@
       G.render.setLeg(this.d.track.legIds[this.d.track.legOf[this.d.track.seg(this.d.p.z)]]);
       G.render.reset();
       for (let k = 0; k < 40; k++) { if (this.bot) this.bot.update(1 / 60); this.d.step(1 / 60); G.render.update(1 / 60, this.d); }
-      this.hud = !!o.hud; this.logo = !!o.logo;
+      this.hud = !!o.hud; this.logo = o.logo ? (+o.logo || 1) : 0;
     },
     update(dt) {
       if (this.frozen) dt = 0;
@@ -491,7 +491,7 @@
       G.render.frame(this.d, { dt: 1 / 60 });
       if (this.hud) G.hud.draw(ctx, { d: this.d, banners: [], hintA: 0 });
       if (this.logo) {
-        const size = Math.min(G.W * 0.14, G.H * 0.17);
+        const size = Math.min(G.W * 0.14, G.H * 0.17) * this.logo;
         const g = ctx.createLinearGradient(0, 0, 0, size * 2.6);
         g.addColorStop(0, 'rgba(3,6,22,0.55)'); g.addColorStop(1, 'rgba(3,6,22,0)');
         ctx.fillStyle = g; ctx.fillRect(0, 0, G.W, size * 2.6);

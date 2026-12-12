@@ -208,8 +208,8 @@
           if (!k) continue;
           const x = side * (near + 6 + rnd() * 30);
           switch (k) {
-            case 'farm': add(s, 'farmhouse', side * (near + 18 + rnd() * 40), 1); if (rnd() < 0.7) add(s + 3, 'barn', side * (near + 30 + rnd() * 40), 1); break;
-            case 'barn': add(s, 'barn', side * (near + 16 + rnd() * 40), 1); break;
+            case 'farm': add(s, 'farmhouse', side * (near + 18 + rnd() * 40), 1); if (rnd() < 0.7) add(s + 3, 'laave', side * (near + 30 + rnd() * 40), 1); break;
+            case 'laave': add(s, 'laave', side * (near + 16 + rnd() * 40), 1); break;
             case 'house': add(s, rnd() < 0.5 ? 'house' : 'house2', side * (near + 6 + rnd() * 14), 1); break;
             case 'shop': add(s, 'shop', side * (near + 6 + rnd() * 6), 1); break;
             case 'block': add(s, rnd() < 0.6 ? 'block' : 'block2', side * (near + 14 + rnd() * 40), 1); break;
