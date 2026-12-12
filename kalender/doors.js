@@ -50,4 +50,13 @@ window.KALENDER_DOORS = [
     color: '#7a2a1c',
     thumb: 'kalender/img/luke4.webp',
   },
+  {
+    n: 5,
+    status: 'open',
+    href: 'luke5/',
+    title: 'FROSTLEKENE',
+    subtitle: 'Skihopp, skøyter, skiskyting og slalåm',
+    color: '#a8761a',
+    thumb: 'kalender/img/luke5.webp',
+  },
 ];

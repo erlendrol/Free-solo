@@ -3,7 +3,7 @@
 > Erlend: Hvis du vil bli overrasket, lukk denne fila nå. 🙂
 
 > **Fra økt 13 er siden en adventskalender** i roten: luke 1 = BOXING DAY '91 (`fotball/`), luke 2 = NORDLYS
-> (`nordlys/`), luke 3 = KJELKENATT (`luke3/`), luke 4 = HEIMOVER (`luke4/`), flere luker kommer. Se «🗓️ Kalenderen» lenger ned. Fotballdelen rett under beskriver spillet i
+> (`nordlys/`), luke 3 = KJELKENATT (`luke3/`), luke 4 = HEIMOVER (`luke4/`), luke 5 = FROSTLEKENE (`luke5/`), flere luker kommer. Se «🗓️ Kalenderen» lenger ned. Fotballdelen rett under beskriver spillet i
 > `fotball/` — stier som `js/…` og `tools/…` der er relative til `fotball/`.
 
 ## Hva
@@ -410,6 +410,10 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   («HEIMOVER» – «Julaftenskjøring fra Oslo til Trondheim», bilde `kalender/img/luke4.webp` laget av `luke4/tools/thumb.py`
   fra en ekte frame på Dovrefjell under nordlyset). Rot-SW `kalender-v4` (+ bildet i `ASSETS`), `?v=4`.
   `test_kalender.py` åpner nå alle åpne luker (ikke bare 1–3) før omlastingssjekken: 75/75 grønt.
+- 2026-12-12 (økt 18, luke 5 klargjort på branch `luke5`, ikke i `main`): luke 5 satt til `open` i `kalender/doors.js`
+  («FROSTLEKENE» – «Skihopp, skøyter, skiskyting og slalåm», farge `#a8761a`, bilde `kalender/img/luke5.webp` laget av
+  `luke5/tools/thumb.py` fra en ekte frame: hopperen i V-stil under nordlyset med logoen). Rot-SW `kalender-v5`
+  (+ bildet i `ASSETS`), `?v=5`. `test_kalender.py all`: 75/75 grønt (5 luker). Flettes inn i `main` av Erlend.
 
 ---
 
@@ -1266,3 +1270,172 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
     569/569 sjekker i 10 oppsett uten konsollfeil, results_shots ALL OK i 9 størrelser + ekstreme (915×300,
     640×320, 1280×520, 360×560: to kolonner der det trengs). Skjermbilder sett på (resultatkort 2/5 etapper og
     tiden ute i alle størrelser, menyer, pause, garasje i Firefox-høyder).
+
+---
+
+# 🎁 Luke 5 — FROSTLEKENE (vinterstevne for 1–4, branch `luke5`)
+
+> Bakgrunn: Erlend vokste opp med 80/90-tallets «vinterleker»-samlinger på hjemmedatamaskinene, og vintersporten på
+> hjemmebane i 1994 står sterkt i minnet. Han har likt flipperhalvdeler, én-knapps-kjelke, fire-spiller-rennet på ett nettbrett og
+> Lotus-følelsen i HEIMOVER, men ikke virtuell stikke. Luke 5 er derfor et originalt vinterstevne med fire øvelser som
+> hver styres med trykk/hold på skjermhalvdeler, varm tidlig-90-talls stemning (trehus, flagg, fakler, publikum i
+> lusekofter og kubjeller, nordlys) og et mesterskap med medaljetabell og pall. Ingen offisielle navn, ringer, maskoter,
+> ekte utøvere eller steder fra noe ekte mesterskap: stedet heter FROSTHEIM, rivalene er oppdiktede navn fra norske byer.
+
+## Hva
+**FROSTLEKENE** — fire øvelser (SKIHOPP, SKØYTER 500 M, SKISKYTING, SLALÅM), 1–4 spillere på ett nettbrett:
+- **Mesterskap** (alle fire, medaljestilling etter hver øvelse, premieutdeling med flagg som heises, fyrverkeri og
+  hymne) eller **Enkeltøvelse**. Fire seter i lagets farger (RØD, BLÅ, GRØNN, GULL); hvert sete er SPILLER eller CPU.
+  CPU-rivalene (`G.RIVALS`: SIGRUN · RØROS, KNUT · VOSS, ASLAK · ALTA … med vimpel og en liten egen ferdighet) trekkes
+  per mesterskap. CPU-NIVÅ LETT / MIDDELS / VANSKELIG.
+- **Hot-seat**: spillerne tar tur per øvelse («RØD – DIN TUR!»). **Samtidig** der det går: skøyteløpet kjøres to og
+  to, og to spillere i samme heat har hver sin skjermhalvdel.
+- Hver tur starter med et **introkort** med en levende demo av øvelsen bak (spilt av roboten) og en **hånd** som viser
+  nøyaktig når den trykker/holder/slipper (+ tre stikkord), deretter START. Ingen tekstvegger.
+- Resultattavle per øvelse (medaljer, poeng/tider, kolonner per øvelse), **rekorder** (topp 5 per øvelse, bare spillere,
+  «NY REKORD!»), totaler (mesterskap, seire, medaljer), **FORTSETT** etter omlasting (lagret etter hver tur).
+
+## Rammer
+- Ligger i `luke5/` (selvstendig: `index.html`, `css/`, `js/`, `icons/`, `manifest.webmanifest` med `scope`/`start_url`
+  `./`, `sw.js` med scope `./` og cache-prefiks `luke5-` som bare rydder egne cacher). Ingenting importeres utenfra.
+- Vanilla HTML/CSS/JS, klassiske script-tags, Canvas 2D i enhetsoppløsning (samme regler som KJELKENATT), WebAudio.
+- Lagring med prefiks `l5_` (+ minne-fallback): `settings`, `setup`, `champ` (mesterskap i gang), `records`, `totals`.
+- Kjør lokalt: `python3 -m http.server 8108` i repo-roten → `http://localhost:8108/luke5/`. `?fresh=1` nullstiller,
+  `?fps=1` FPS-måler (eller fem trykk på versjonsnummeret i INNSTILLINGER), `?scene=view&ev=hopp&t=3` (verktøy).
+- **Firefox for Android**: ingen Chrome-only-API-er uten reserve (installer-knappen vises bare når `beforeinstallprompt`
+  finnes, wake lock/vibrasjon i try/catch, `roundRect`/`letterSpacing` sjekkes), `visualViewport`-resize fanger
+  verktøylinja, alle oppsett testet på 1280×690.
+- KALENDER-knappen og Android-tilbake fra tittelskjermen går til `../`.
+
+## Kontroller (felles: trykk/hold på skjermhalvdeler; tastatur og spillkontroll også)
+- **SKIHOPP** (én knapp, hele skjermen; Space/↑/Enter): **trykk på kanten** (sats: 0,5 s-vindu før til 0,15 s etter
+  kanten, perfekt innen ±0,035 s), **hold = len deg fram / slipp = lufta skyver deg opp** (kroppsvinkelen må holdes i det
+  grønne feltet på måleren mens vindkast dytter), **trykk rett før landing = telemark** (0,07–0,55 s før nedslag).
+  Trykk tidlig i tilløpet hopper for tidlig (ikke gratis å hamre).
+- **SKØYTER 500 M**: én spiller = venstre/høyre halvdel er venstre/høyre fot; to spillere = hver sin halvdel (venstre
+  og høyre kvart). Tastatur: A/D (Z/X) og ←/→ (J/L), LB/RB. **V–H–V–H i takt** (ringen på neste fot lukker seg når
+  det er tid; for raskt = skli, samme fot = ingenting), **hold gjennom svingen** (trykk når svingen kommer), **slipp ut av
+  svingen** (sprettert-fart). Start: PÅ PLASS – KLAR – skudd; trykk etter KLAR = tjuvstart (to ganger, så ventes skuddet).
+- **SKISKYTING**: V–H i takt som på skøyter, **hold = hukestilling** i nedoverbakkene; på standplass **trykk og hold =
+  hold pusten** (siktet roer seg, men ikke for alltid), **slipp = skudd**. Puls stiger med innsats (mest i motbakker),
+  synker når du glir/huker — rolig inn på standplass gir roligere sikte.
+- **SLALÅM**: **hold venstre / høyre halvdel = carve**, **begge = plog (brems)**, **ingenting = hukende fart**
+  (beholder linja). ←/→, ↓/Space = plog.
+- Pause (knapp oppe til høyre, P/Esc, Android-tilbake), auto-pause når appen skjules, wake lock under en tur.
+
+## Øvelsene (ren logikk i `js/sim_*.js`, kjører i node; robotene bruker samme knapper som spillerne)
+- **SKIHOPP** (`sim_hopp.js`, 120 Hz): Storbakken K 110 / HS 125 (profil i 0,5 m-steg: tilløp 35° → 11° hoppkant,
+  kul 14→36°, overgang, flat sletteside). Tilløpsfart ~87 km/t. Fly: løft/drag etter kroppsvinkel (best 0,66 ± 0,17),
+  vind (OU-støy + kast som vises som vindlyd/strek), «landingsforberedelse» de siste 0,6 s (holdet lener ikke lenger).
+  Fall: dykk (vinkel > 0,93), for hard landing (normalfart > 9,2 m/s, 10,5 med telemark), langt forbi HS uten telemark.
+  Lengde i halve meter, **5 dommere** (beste og dårligste strykes), poeng 60 + (lengde − K)·1,8 + stil. To omganger;
+  andre omgang i omvendt rekkefølge, grønn **lederlinje** i bakken = lengden som trengs for å ta ledelsen.
+- **SKØYTER** (`sim_skoyter.js`): 100 m start, indre sving 80 m, bakrett med baneskifte, ytre sving, 130 m oppløp.
+  Rytme T(v) = 0,24 + 0,012·v s; skyv = 2,5·q²·(1 − v/19,5); sein = mildt (min q 0,5), for tidlig over 6 m/s = skli.
+  Sving: lene-kvalitet etter timing, kryssteg går av seg selv, ingen lening = vid sving (+1,25 m/s² brems).
+  Ingen soft-lock: står en skøyteløper uten et godt skyv i 2,5 s, tar en langsom autostake over (til spilleren treffer
+  igjen) — gjelder også hamring og én fot.
+- **SKISKYTING** (`sim_skiskyting.js`): 200 m ut (motbakke 16 %, utfor, kneik), skytebane, 200 m inn; 40 m
+  strafferunde per bom. Siktet = Lissajous-svai × puls × pust, hjerteslag-rykk; holdt pust demper til ¼ på ~0,35 s, rister
+  etter 3 s. Treff = innenfor skivas radius. Skudd går av seg selv etter 6 s (ingen soft-lock). Spøkelse = lederens tur.
+- **SLALÅM** (`sim_slalam.js`): 24 porter (bredde 5 m, 15–21 m mellom), seedet løype, brattest i midten, nett ved
+  ±15,5 m. Carve med radius ~7,5 m, hukende drag lavest, plog bremser (minst 4 m/s). Bommet port = +3 s.
+
+## Grafikk (`js/art.js`, `fig.js`, `views.js`, `ev_*.js`)
+- Alt males prosedyrisk til hurtigbilder: himmel (halv oppløsning), levende nordlys (180×56 ImageData, 30/15 Hz),
+  fasetterte måneskinnsfjell, ås, by med trehus/kirke/lykter, skog med hytter (lag i 320 px-biter, myke lag i 0,6–0,8
+  oppløsning), publikum i strikkeluer og lusekofter (to bilder: rolig/jubel), fakler (seks flammebilder), flagg (åtte
+  bølgebilder), reklametavler (nikk til de andre lukene), granbar, lysmaster.
+- **Utøverne** (`fig.js`): leddfigur i metre (side- og bakfra) i setets farger med startnummer; poser for skøyter
+  (skyvsyklus, gli), hopp (tilløp, sats, V-stil etter kroppsvinkel, telemark, to bein, fall), langrenn (skøyting, huk,
+  stående) og slalåm (lening, huk, plog). Hver pose males én gang per (kvantisert) pose og skala (LRU 220).
+- **SKIHOPP**: sidebilde med bakkens overflate vippet mot kamera (avstandslinjer, rød K-linje, grønn lederlinje,
+  granbar), tilløp på trebukker med lamper, starttårn, dommertårn, lysmaster, fakler, publikum og tavler i sletta,
+  gran i forgrunnen, fartsstreker. Kamera zoomer ut med høyden. Kroppsvinkelmåler + hint (HOLD/SLIPP/TELEMARK).
+- **SKØYTER**: «TV-kamera på skinne» langs den rullet-ut banen: tribune (repeterende biter), lysmaster, is med
+  lysrefleks og speilbilde, vant med reklame (SVING-tavler og gule klosser i svingene), bakgrunnen svinger rundt i
+  svingene, ovalkart, fotputer med rytmering per spiller.
+- **SKISKYTING**: sideløype med bølgende terreng, publikum med flagg/fakler på bakkene, stadion med tribune og
+  skytebane, spøkelse; standplass i førsteperson gjennom kikkertsiktet (maske = ett hurtigbilde + fire rektangler,
+  skivene vippes hvite ved treff, snøpuff ved bom).
+- **SLALÅM**: perspektiv bakfra (planet med striper à 3,5 m for fartsfølelse, nett, gran, lamper med lyskjegler,
+  porter med paneler, målportal med fakler og publikum), dalen med byen bak leppen, kameraet ruller litt med svingene.
+- **Kvalitet/AUTO og FPS-måler som i KJELKENATT** (`G.QSTEPS` HIGH/MEDIUM/LOW/LOWEST). Paneler i ni biter, ingen
+  shadowBlur/filter per ramme, bare små konvekse firkanter per ramme. Bilder per ramme (HIGH, 1280×800@2): hopp 18 MB,
+  skøyter 13, skiskyting 15, slalåm 9, tittel 21–27 MB (< 32 MB-grensen).
+
+## Lyd (`js/audio.js`, `js/music.js`)
+- Egen melodi «Frostlekene» (D-dur, messing over strykere, bass, klokkespill, pauker): tittel (86 bpm), rolig meny,
+  langsom hymne på pallen, fanfare før hver øvelse, medaljestikk. Ingen musikk under øvelsene — publikum og lydene bærer.
+- Publikum: to brummende bånd (venstre/høyre) som puster, jubelsvell, applaus (korn), **kubjeller**; reagerer på
+  lengder/tider/fullt hus. Vind i lufta + plystring etter kroppsvinkel, is-sus, snø-sus, skøyteskrap per fot panorert,
+  stavtak, startskudd og rifle med romklang, metallklikk ved treff, hjerteslag etter puls, portstang, nett.
+- Kompressor + limiter. Offline-målt (`audio_test.py`): tittel RMS −22,9 dBFS (topp 0,43), hymne −21,8, skihopp
+  −23,9, skøyter 2P −23,1, standplass −22,4, verste fall (musikk + alt samtidig) topp 0,90, 0 klippede samples.
+
+## Arkitektur (`luke5/js/`)
+`core.js` (G, lagring, skjerm/kvalitet/AUTO, scener, løkke), `data.js` (seter, rivaler, øvelser, tidsformat),
+`sim_hopp.js`, `sim_skoyter.js`, `sim_skiskyting.js`, `sim_slalam.js` (logikk + roboter), `champ.js` (mesterskap,
+startlister, heat, omganger, rangering med delte plasser, medaljetabell, rekorder, totaler, lagring), `audio.js`,
+`music.js`, `input.js` (pekere med sone, taster, spillkontroll), `ui.js` (fra KJELKENATT: tekst, ni-bit-paneler,
+knapper, ikoner, ny logo, FPS-måler), `art.js`, `fig.js`, `views.js` (partikler, snøfall, backdrop, demohånd),
+`ev_hopp.js`, `ev_skoyter.js`, `ev_skiskyting.js`, `ev_slalam.js` (visning + input per øvelse), `events.js` (hvem som
+står for tur, demo/runde-oppsett, registrering av resultater), `scenes.js` (tittel, oppsett, øvelsesflyt, resultater,
+medaljer, pall, rekorder, innstillinger, `view` for verktøy), `main.js`.
+
+## Verktøy (`luke5/tools/`, port fra `L5_PORT`, standard 8108)
+- `node luke5/tools/sim_test.js [n=200]` — alle fire øvelser: bakkeprofil, satsvindu (kant > tidlig/sen > ingen),
+  kroppsvinkel, telemark/to bein/fall, dommere/poeng, hamring i tilløpet; skøyter: perfekt rytme, hamring, én fot,
+  ingen input, tjuvstart, lening; skiskyting: svai/puls/pust, treffprosent ved god/rask/høy puls, ingen input, spøkelse;
+  slalåm: 300 løyper, ingen input, hold én side, plog; roboter per nivå (ingen NaN/DNF, rimelige spenn, nivåene ordnet).
+- `node luke5/tools/champ_test.js` — konkurrenter, delte plasser/medaljer, startlister, heat, omgang 2 i omvendt
+  rekkefølge, lagre/laste (ødelagt lagring avvises), rekorder/totaler, 18 hele CPU-mesterskap.
+- `python3 luke5/tools/browser_test.py [utmappe] [tab ff tabp phl php pc]` — Playwright i seks oppsett (se loggen).
+- `python3 luke5/tools/perf.py [struping] [1|0|cpu] [tab ff phone]` (env `L5_Q`, `L5_EV`, `L5_GPU=1`), frametid +
+  bilder per ramme; `framecost.py [gpu|cpu] [high,medium,low] [WxH@dpr]` (lerretet tvinges ferdig per ramme);
+  `audio_test.py`; `thumb.py` (lukebildet), `icons.py` (ikonene malt med spillets egen kode); `autoplay.js` (testhjelper).
+
+## Logg
+- 2026-12-12 (økt 18, luke 5): **FROSTLEKENE bygget fra bunnen** på branch `luke5` (fra main 248fe29), versjon 1.0.0,
+  `?v=3`, SW-cache `luke5-v3`. Alt over er på plass.
+  - **sim_test 200** ALL OK. Hopp (robot, 200 hopp per nivå): LETT p50 92,5 m (fall 5,5 %), MIDDELS 99,5 m (1,5 %),
+    VANSKELIG 108,5 m (0 %); perfekt kontroll + sats ≈ 130 m, ingen input 62,5 m. Skøyter: perfekt rytme 35,3 s,
+    VANSKELIG 35,7 / MIDDELS 37,2 / LETT 39,8 s, hamring 43,5 s, ingen input 97,7 s (autostake), uten lening i svingene
+    +5,5 s. Skiskyting: VANSKELIG 60,6 s (0,00 bom), MIDDELS 61,7 s (0,26), LETT 67,7 s (0,82); hold-og-slipp på 100 bpm
+    100 % treff, raske trykk 12 %; ingen input fullfører (155 s). Slalåm: VANSKELIG 40,7 / MIDDELS 41,8 / LETT 46,0 s,
+    bommede porter 0,24 / 0,30 / 1,18; ingen input = rett ned 90 s inkl. straff.
+  - **champ_test** ALL OK (inkl. 18 CPU-mesterskap: 3,03 medaljer per øvelse — delte plasser gir ekstra).
+  - **browser_test** 215/215 sjekker, ingen konsollfeil, i seks oppsett (1280×800, 1280×690 Firefox-aktig, 800×1180, 915×412,
+    412×780 med CDP-touch, 1440×900 mus/tastatur): knapper innenfor skjermen og uten overlapp i alle menyer, kort
+    av/på, SPOL CPU-hopp, sats på kanten/hold/slipp/telemark med ekte trykk, pause/Android-tilbake/skjult app, FORTSETT
+    etter omlasting, skøyter med to spillere samtidig (to fingre / to tastsett, fire fingre = to per halvdel), slalåm
+    venstre/begge/ingen, skiskyting skyv + fem skudd med hold-slipp, hele mesterskap med 1 og 4 spillere til pallen,
+    rekorder lagret, KALENDER → `../`, ingen konsollfeil.
+  - **Ytelse**: `perf.py 4 cpu` (4× CPU-struping, bare JS + tegnekall): p50 1,1–4,1 ms, p95 6–12 ms per ramme,
+    intervall p50 16,7 ms på nettbrett og mobil i alle øvelser. `framecost.py gpu` (SwiftShader/Ganesh, lerret tvunget
+    ferdig) 1280×800@2: HIGH 32–40 ms, MEDIUM 21–29 ms, LOW 14–18 ms; samme metode på KJELKENATT-turen gir 48 / 31 ms
+    (dvs. luke 5 er ~25 % billigere enn luke 3). Mobil 412×915@2,6 MEDIUM 8–11 ms. CPU-rastrering (Firefox kan
+    rastrere lerretet på CPU): nettbrett MEDIUM 19–26 ms, LOW 14–16 ms → AUTO går ned et trinn ved behov.
+    Funnet underveis: hurtigbilder nøklet på kameraets zoom ble malt på nytt hver ramme (nå kvantisert i 1/6 oktav),
+    trær i full skala ga 26 MB bilder per ramme i skiskytingen (nå 15 MB).
+  - Skjermbilder sett på i alle oppsett (tittel, oppsett, introkort med demohånd for hver øvelse, hopp i lufta,
+    skøyter 2P, standplass, slalåm, pause, resultatkort, resultater, medaljer, pall, rekorder, innstillinger); rettet
+    underveis: for flate fjell (nå fasetterte), hopper for liten i lufta (kamera og 1,3× figur), tom bakkant i
+    bakgrunnen, overskrifter som gikk utenfor på mobil, medaljetabell/pall på smal skjerm, fotputer med feil bokstav,
+    tjuvstart-/hamre-soft-locks, et hopp som kunne utløses perfekt fra toppen av tilløpet (v = 0).
+  - Etter gjennomsyn: tilbakemeldingstekstene i skøyteløpet med to spillere stablet seg oppå hverandre midt i
+    publikum (to «PERFEKT», navn og fart over hverandre). Nå har hver spiller sitt eget felt i sin halvdel mellom egne
+    fotputer (på smal mobil stablet over putene): nyeste ord nederst, forrige over (mindre, dempet), eldre forsvinner
+    straks — faste plasser, aldri oppå hverandre; navn + fart under. Over skøyteløperne bare en liten navnelapp (skyves
+    fra hverandre om de ville dekke hverandre). CPU-løperens mellomtid/sluttid over sin lapp. Ovalkartet viser begge
+    løperne i sine farger (forskjøvet etter bane). I hopp, skiskyting og slalåm erstatter et nytt ord det gamle på samme
+    plass (det gamle glir opp og tones ut på 0,18 s). Spillerlappen ved start flyttet til øverst til venstre (kolliderte
+    med KLAR-banneret). Kortere vindu (1280×690): litt mer is over putene. sim/champ ALL OK, browser_test ff/php/phl/tab
+    grønt (se rapport), nye bilder sett på (2P og 1P skøyter, skiskyting, slalåm på 1280×690, 412×780, 915×412).
+  - Kjent/videre: ikke prøvd på ekte Tab S6/Firefox (be om `?fps=1`); curling ble ikke laget (tiden gikk til fire
+    gjennomarbeidede øvelser); skøyteløpets svinger er stilisert (rullet-ut bane + ovalkart) og ikke ekte 3D; CPU-hopp
+    vises (kan spoles), CPU-resultatene i de andre øvelsene beregnes direkte og vises som tavle + spøkelse; utøverne er
+    stiliserte leddfigurer; lyd analysert offline (nivå/klipp), ikke lyttet på.
+- 2026-12-12 (økt 18, samlet deploy): `luke4` (retting av resultatskjermen + Firefox-tilpasninger) og `luke5`
+  (FROSTLEKENE, luke 5 åpnet i kalenderen) slått sammen til `main` og pushet i **én** push for å spare Netlify-bygg
+  (kvoten nullstilles 19.12). Arbeidsgrener pushes med `[skip netlify]` i første linje på siste commit.
