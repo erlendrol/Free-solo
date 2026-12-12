@@ -107,7 +107,7 @@
       places: [[0, 'OSLO'], [0.1, 'FURUSET'], [0.36, 'GARDERMOEN'], [0.52, 'EIDSVOLL'], [0.66, 'MINNESUND'], [0.9, 'KOLOMOEN']],
       feats: [
         { at: 0.035, t: 'tunnel', len: 420 }, { at: 0.13, t: 'tunnel', len: 260 },
-        { at: 0.004, t: 'mark', id: 'skyline', side: -1, off: 260 }, { at: 0.06, t: 'mark', id: 'skyline2', side: 1, off: 300 },
+        { at: 0.004, t: 'mark', id: 'skyline', side: -1, off: 290 }, { at: 0.06, t: 'mark', id: 'skyline2', side: 1, off: 320 },
         { at: 0.38, t: 'mark', id: 'tower', side: 1, off: 220 }, { at: 0.4, t: 'mark', id: 'terminal', side: 1, off: 300 },
         { at: 0.665, t: 'bridge', len: 360 },
       ],
@@ -118,7 +118,7 @@
       seq: [[0, 'lakeL'], [0.2, 'town2'], [0.3, 'lakeL'], [0.55, 'bridge'], [0.63, 'lakeR'], [0.88, 'town2']],
       places: [[0, 'STANGE'], [0.18, 'HAMAR'], [0.38, 'BRUMUNDDAL'], [0.5, 'MOELV'], [0.55, 'MJØSBRUA'], [0.66, 'BIRI'], [0.86, 'LILLEHAMMER']],
       feats: [
-        { at: 0.22, t: 'mark', id: 'vikingskip', side: -1, off: 120 }, { at: 0.555, t: 'bridge', len: 520 },
+        { at: 0.22, t: 'mark', id: 'vikingskip', side: -1, off: 150 }, { at: 0.555, t: 'bridge', len: 520 },
         { at: 0.9, t: 'mark', id: 'skijump', side: 1, off: 330 },
       ],
     },

@@ -32,13 +32,14 @@ varying vec3 v_uvq; varying vec3 v_w; varying vec4 v_col;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 float lamps(vec4 zone, vec4 pos, float z, float L) {
-  if (pos.w <= 0.0 || z < zone.x - 40.0 || z > zone.y + 40.0) return 0.0;
+  if (pos.w <= 0.0 || z < zone.x - 32.0 || z > zone.y + 32.0) return 0.0;
   float zz = z + u_cam.x - zone.w;
   float dz = (fract(zz / zone.z) - 0.5) * zone.z;
   float r2 = pos.z * pos.z;
   float d1 = L - pos.x, d2 = L - pos.y;
   float e = exp(-(dz * dz + d1 * d1) / r2) + exp(-(dz * dz + d2 * d2) / r2);
-  float m = smoothstep(zone.x - 30.0, zone.x, z) * (1.0 - smoothstep(zone.y, zone.y + 30.0, z));
+  float mg = min(30.0, zone.z * 0.6);
+  float m = smoothstep(zone.x - mg, zone.x, z) * (1.0 - smoothstep(zone.y, zone.y + mg, z));
   return e * m * pos.w;
 }
 // the image of a row of lamps in a wet road: between us and each lamp, stretched towards the camera

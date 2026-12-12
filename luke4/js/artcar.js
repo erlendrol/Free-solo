@@ -283,7 +283,8 @@
       };
       for (const L of M.lights) {
         lightPath(c, L, 0, 0.012); c.fillStyle = '#c7ccd4'; c.fill();
-        lightPath(c, L, 0, 0); c.fillStyle = lg(c, 0, Y(L.y + 0.08), 0, Y(L.y - 0.08), [[0, '#6a1410'], [1, '#2a0606']]); c.fill();
+        const ly = L.y != null ? L.y : (L.y0 + L.y1) / 2;
+        lightPath(c, L, 0, 0); c.fillStyle = lg(c, 0, Y(ly + 0.08), 0, Y(ly - 0.08), [[0, '#6a1410'], [1, '#2a0606']]); c.fill();
       }
       // lower bumper, diffuser, exhausts, plate
       c.fillStyle = '#16171b';

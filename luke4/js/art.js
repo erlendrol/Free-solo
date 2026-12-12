@@ -730,7 +730,7 @@
     // Hamar: the upside-down boat of a hall, lit from below
     {
       const list = [];
-      def('vikingskip', 900, 260, 260, 60, (c, w, h) => {
+      def('vikingskip', 900, 260, 170, 40, (c, w, h) => {
         c.fillStyle = '#4c5866';
         c.beginPath(); c.moveTo(30, h - 40); c.quadraticCurveTo(60, 60, 200, 40); c.lineTo(700, 40); c.quadraticCurveTo(840, 60, 870, h - 40); c.closePath(); c.fill();
         for (let i = 0; i < 24; i++) { const x = 90 + i * 30; c.fillStyle = 'rgba(20,26,34,0.5)'; c.fillRect(x, 46, 4, h - 90); }

@@ -69,17 +69,18 @@
       return Math.exp(-bx * bx / (w * w * 1.3)) / (1 + dd * dd * 0.0003) * G.smooth((d + 1) / 4.5) * U.head[3];
     },
     lampAt(zone, pos, z, L) {
-      if (pos[3] <= 0 || z < zone[0] - 40 || z > zone[1] + 40) return 0;
+      if (pos[3] <= 0 || z < zone[0] - 32 || z > zone[1] + 32) return 0;
       const zz = z + this.U.cam[0] - zone[3];
       const f = zz / zone[2];
       const dz = (f - Math.floor(f) - 0.5) * zone[2], r2 = pos[2] * pos[2], d1 = L - pos[0], d2 = L - pos[1];
       const e = Math.exp(-(dz * dz + d1 * d1) / r2) + Math.exp(-(dz * dz + d2 * d2) / r2);
-      const m = G.smooth((z - zone[0] + 30) / 30) * (1 - G.smooth((z - zone[1]) / 30));
+      const mg = Math.min(30, zone[2] * 0.6);
+      const m = G.smooth((z - zone[0] + mg) / mg) * (1 - G.smooth((z - zone[1]) / mg));
       return e * m * pos[3];
     },
-    light(x, L, z, tint, boost) {
+    light(x, L, z, tint, boost, noLamps) {
       const U = this.U, h = this.head(x, z) * (boost || 1);
-      const l0 = this.lampAt(U.lz0, U.lp0, z, L) * 0.8, l1 = this.lampAt(U.lz1, U.lp1, z, L) * 0.8;
+      const l0 = noLamps ? 0 : this.lampAt(U.lz0, U.lp0, z, L) * 0.8, l1 = noLamps ? 0 : this.lampAt(U.lz1, U.lp1, z, L) * 0.8;
       const t = tint || [1, 1, 1];
       return G.rgba(t[0] * (U.amb[0] + h + U.lc0[0] * l0 + U.lc1[0] * l1), t[1] * (U.amb[1] + h * 0.95 + U.lc0[1] * l0 + U.lc1[1] * l1), t[2] * (U.amb[2] + h * 0.86 + U.lc0[2] * l0 + U.lc1[2] * l1), 1);
     },
@@ -174,7 +175,7 @@
       // sky: 1024x512 texture over the top down to just below the horizon, repeating sideways
       const sh = hy + H * 0.04;
       gl.use(L.sky);
-      const su = this.bgSky, sw = W / (sh * 2);
+      const su = this.bgSky, sw = Math.min(0.92, W / (sh * 3.2));
       gl.sprite(0, 0, W, sh, { u0: su, v0: 0, u1: su + sw, v1: 1 }, 1, G.rgba(a, a, a, a), 2);
       // aurora (additive, live)
       if (L.aurora > 0 && !G.lowFx() || (L.aurora > 0 && G.frame % 2 === 0)) {
@@ -246,11 +247,16 @@
         // world x of the screen edges (camera space) at both depths, road-relative x too
         const xa0 = (0 - cx) / a.s, xa1 = (W - cx) / a.s, xb0 = (0 - cx) / b.s, xb1 = (W - cx) / b.s;
         const ra = a.xc - camX, rb = b.xc - camX;          // road centre, camera space
-        // ---- ground: left of the road, right of the road ----
+        // ---- ground: left of the road, right of the road (only out to where the road and its banks begin,
+        // so the road does not paint over ground near the camera) ----
         if (!tunnel && b.sy < a.sy) {
           const gl0 = GROUND_COL[T.gl[i]], gr0 = GROUND_COL[T.gr[i]];
-          gl.surf(0, a.sx, a.sy, a.z, 0, b.sx, b.sy, b.z, wf, G.rgba(gl0[0], gl0[1], gl0[2], gl0[3]), xa0, ra, xb0, rb, xa0 - ra, 0, xb0 - rb, 0);
-          gl.surf(a.sx, W, a.sy, a.z, b.sx, W, b.sy, b.z, wf, G.rgba(gr0[0], gr0[1], gr0[2], gr0[3]), ra, xa1, rb, xb1, 0, xa1 - ra, 0, xb1 - rb);
+          const ge = (fl & F.BRIDGE) || a.ghost ? 0 : hw + 3.5;
+          const la = Math.max(0, Math.min(W, a.sx - ge * a.s)), lb = Math.max(0, Math.min(W, b.sx - ge * b.s));
+          const rA = Math.max(0, Math.min(W, a.sx + ge * a.s)), rB = Math.max(0, Math.min(W, b.sx + ge * b.s));
+          const wl = (x, e) => (x - cx) / e.s;
+          if (la > 0 || lb > 0) gl.surf(0, la, a.sy, a.z, 0, lb, b.sy, b.z, wf, G.rgba(gl0[0], gl0[1], gl0[2], gl0[3]), xa0, wl(la, a), xb0, wl(lb, b), xa0 - ra, wl(la, a) - ra, xb0 - rb, wl(lb, b) - rb);
+          if (rA < W || rB < W) gl.surf(rA, W, a.sy, a.z, rB, W, b.sy, b.z, wf, G.rgba(gr0[0], gr0[1], gr0[2], gr0[3]), wl(rA, a), xa1, wl(rB, b), xb1, wl(rA, a) - ra, xa1 - ra, wl(rB, b) - rb, xb1 - rb);
         }
         const roadAt = (e, L) => e.sx + L * e.s;
         // ---- snow banks ----
@@ -326,7 +332,7 @@
       const gl = G.gl, FR = A.frames, { W } = res;
       const oL = a.sx + (-hw - 0.3) * a.s, oR = a.sx + (hw + 0.3) * a.s, yC = a.sy - 6.4 * a.s, yT = a.sy - 18 * a.s, yG = a.sy;
       // the hillside around the mouth: rock in tiles of 6 m (snow streaks in the texture), a forest edge on top
-      const rock = FR.rock, col = this.light(ra, 0, a.z, [0.55, 0.58, 0.66]), T = 6 * a.s;
+      const rock = FR.rock, col = this.light(ra, 0, a.z, [0.55, 0.58, 0.66], 0.15, true), T = 6 * a.s;
       const x0 = Math.max(-T, oL - 120 * a.s), x1 = Math.min(W + T, oR + 120 * a.s);
       let n = 0;
       for (let y = yT; y < yG - 0.5 && n < 400; y += T) {
@@ -347,9 +353,9 @@
       }
       // the side pieces next to the opening (partial tiles)
       const hl = FR.hill, hwid = 170 * a.s, hh = hwid * (hl.h / hl.w);
-      gl.sprite(a.sx - hwid / 2, yT - hh * 0.66, hwid, hh, hl, a.z, this.light(ra, 0, a.z, [0.85, 0.88, 0.95]), 0);
+      gl.sprite(a.sx - hwid / 2, yT - hh * 0.66, hwid, hh, hl, a.z, this.light(ra, 0, a.z, [0.85, 0.88, 0.95], 0.15, true), 0);
       // concrete frame
-      const wf = FR.white, cc = this.light(ra, 0, a.z, [0.85, 0.86, 0.88], 1.5);
+      const wf = FR.white, cc = this.light(ra, 0, a.z, [0.85, 0.86, 0.88], 0.5, true);
       gl.sprite(oL - 0.7 * a.s, yC - 0.8 * a.s, oR - oL + 1.4 * a.s, 0.8 * a.s, wf, a.z, cc, 0);
       gl.sprite(oL - 0.7 * a.s, yC, 0.7 * a.s, yG - yC, wf, a.z, cc, 0);
       gl.sprite(oR, yC, 0.7 * a.s, yG - yC, wf, a.z, cc, 0);
