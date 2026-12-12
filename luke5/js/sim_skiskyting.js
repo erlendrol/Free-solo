@@ -57,7 +57,6 @@
       this.lastInput = this.t;
       if (this.phase === 'range') { this.rangePress(); return; }
       if (this.phase !== 'ski' && this.phase !== 'loop') return;
-      this.auto = false;
       this.stride(foot, false);
     }
     setHeld(n) {
@@ -76,8 +75,9 @@
       else {
         if (foot === this.lastFoot && !auto) { this.v = Math.max(0, this.v - 0.1); this.events.push({ type: 'wrong' }); return; }
         const dt = t - this.lastPush;
-        if (dt < 0.5 * T && !auto) { this.v = Math.max(0, this.v - 0.25); this.slipT = 0.25; this.lastPush = t; this.lastFoot = foot; this.slips++; this.events.push({ type: 'slip' }); return; }
-        if (dt >= T) q = Math.max(0.35, 1 - Math.max(0, dt - T - 0.05) / (0.6 * T));
+        if (dt < 0.5 * T && !auto && this.v >= 4) { this.v = Math.max(0, this.v - 0.2); this.slipT = 0.25; this.lastPush = t; this.lastFoot = foot; this.slips++; this.events.push({ type: 'slip' }); return; }
+        if (dt < 0.5 * T) q = 0.25;
+        else if (dt >= T) q = Math.max(0.35, 1 - Math.max(0, dt - T - 0.05) / (0.6 * T));
         else q = G.clamp(1 - Math.max(0, T - dt - 0.05) / (0.4 * T), 0, 1);
         if (auto) q = 0.6;
       }
@@ -86,7 +86,8 @@
       const dv = BI.P0 * q * q * Math.max(0, 1 - this.v / BI.VMAX);
       this.v += dv;
       this.hr = Math.min(192, this.hr + (1.3 + Math.max(0, sl) * 16) * (0.5 + 0.5 * q));
-      this.lastPush = t; this.lastFoot = foot; this.q = q; this.pushes++; this.qSum += q;
+      this.lastPush = t; this.lastFoot = foot; this.q = q; this.pushes++; this.qSum += q; this.lastGood = t;
+      if (!auto) this.auto = false;
       this.events.push({ type: 'push', foot, q, perfect: q > 0.93 });
     }
     // ---------- range ----------
@@ -185,7 +186,7 @@
       // heart rate falls back towards rest, faster when tucking or gliding
       this.hr = Math.max(70, this.hr - (this.hr - 70) * (this.tuck ? 0.16 : 0.075) * dt);
       // a skier who stopped tapping shuffles on slowly (no soft-lock)
-      if (this.autoHelp && this.t - this.lastInput > 2.5) {
+      if (this.autoHelp && (this.auto || this.t - Math.max(this.lastGood || 0, this.tuck ? this.lastInput : 0, this.t0) > 2.5)) {
         this.auto = true;
         this.autoT -= dt;
         if (this.autoT <= 0) { this.autoT = 0.5; this.stride(this.lastFoot === 0 ? 1 : 0, true); }

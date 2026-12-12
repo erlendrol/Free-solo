@@ -78,7 +78,7 @@
       let a = GRAV * Math.sin(phi) * Math.cos(this.th) - SL.MU * GRAV * Math.cos(phi) - (this.tuck ? SL.CD_TUCK : SL.CD) * this.v * this.v - SL.KC * Math.abs(this.steer) * this.v;
       if (Math.abs(this.th) > 1.15) a -= (Math.abs(this.th) - 1.15) * 6;      // skidding across the slope
       if (this.plow) a -= fin ? 6 : 3.4;
-      this.v = Math.max(fin ? 0 : 1.5, this.v + a * dt);
+      this.v = Math.max(fin ? 0 : this.plow ? 4 : 1.5, this.v + a * dt);
       const z0 = this.z, x0 = this.x;
       this.x += this.v * Math.sin(this.th) * dt;
       this.z += this.v * Math.cos(this.th) * dt;

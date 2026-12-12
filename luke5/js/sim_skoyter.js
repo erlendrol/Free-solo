@@ -65,7 +65,6 @@
         return;
       }
       if (this.phase !== 'race') return;
-      k.auto = false;
       this.stride(k, foot, false);
     }
     setHeld(i, n) {
@@ -99,7 +98,8 @@
         const cs = S.t === 'c' ? seg : seg + 1;
         const d = S.t === 'c' ? (k.s - S.s0) / Math.max(1, k.v) : -tIn;    // seconds after the curve start
         const q = G.clamp(1 - (Math.abs(d) - 0.08) / 0.4, auto ? 0.2 : 0.1, 1);
-        k.lean = { seg: cs, q, d, cross: t };
+        k.lean = { seg: cs, q, d, cross: t }; k.lastGood = t;
+        if (!auto) k.auto = false;
         k.curveDone[cs] = true;
         this.events.push({ type: 'lean', i: k.i, q, d });
         return;
@@ -126,18 +126,20 @@
       } else {
         if (foot === k.lastFoot && !auto) { k.v = Math.max(0, k.v - 0.15); this.events.push({ type: 'wrong', i: k.i }); return; }
         const dt = t - k.lastPush;
-        if (dt < 0.5 * T && !auto) {
-          k.v = Math.max(0, k.v - 0.35); k.slipT = 0.28; k.lastPush = t; k.lastFoot = foot; k.slips++;
+        if (dt < 0.5 * T && !auto && k.v >= 6) {
+          k.v = Math.max(0, k.v - 0.25); k.slipT = 0.25; k.lastPush = t; k.lastFoot = foot; k.slips++;
           this.events.push({ type: 'slip', i: k.i });
           return;
         }
-        if (dt >= T) q = Math.max(0.35, 1 - Math.max(0, dt - T - 0.05) / (0.6 * T));
+        if (dt < 0.5 * T) q = 0.25;               // quick little running steps at low speed
+        else if (dt >= T) q = Math.max(0.35, 1 - Math.max(0, dt - T - 0.05) / (0.6 * T));
         else q = G.clamp(1 - Math.max(0, T - dt - 0.05) / (0.4 * T), 0, 1);
         if (auto) q = 0.3;
       }
       const dv = K.P0 * Math.pow(q, K.QX) * Math.max(0, 1 - k.v / K.VMAX);
       k.v += dv;
-      k.lastPush = t; k.lastFoot = foot; k.q = q; k.pushes++; k.qSum += q; k.stride++;
+      k.lastPush = t; k.lastFoot = foot; k.q = q; k.pushes++; k.qSum += q; k.stride++; k.lastGood = t;
+      if (!auto) k.auto = false;
       this.events.push({ type: 'push', i: k.i, foot, q, perfect: q > 0.93 });
     }
     releaseLean(k) {
@@ -179,7 +181,7 @@
             if (this.t - k.lean.cross >= T) {
               k.lean.cross = this.t;
               k.v += K.CROSS * K.P0 * k.lean.q * Math.max(0, 1 - k.v / K.VMAX) * 0.45;
-              k.stride++;
+              k.stride++; k.lastGood = this.t;
               this.events.push({ type: 'cross', i: k.i });
             }
           } else if (this.exitIn(k) > 0.3) {
@@ -192,7 +194,7 @@
         if (k.time != null) decel = 1.2 + 0.02 * k.v * k.v;
         k.v = Math.max(0, k.v - decel * dt);
         // help for a skater who stopped pressing (children, a phone ringing): a slow automatic shuffle
-        if (this.autoHelp && k.time == null && this.phase === 'race' && this.t - k.lastInput > 2.5) {
+        if (this.autoHelp && k.time == null && this.phase === 'race' && (k.auto || this.t - Math.max(k.lastGood || 0, this.tStart) > 2.5)) {
           k.auto = true;
           k.autoT -= dt;
           if (k.autoT <= 0) {

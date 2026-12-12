@@ -107,7 +107,7 @@
       }
     }
     release() { this.hold = false; }
-    timeToEdge() { return this.phase === 'inrun' && this.v > 0.1 ? this.s / this.v : 0; }
+    timeToEdge() { return this.phase === 'inrun' ? (this.v > 0.1 ? this.s / this.v : 99) : 0; }
     heightAboveGround() { return this.y - H.y(this.x); }
     // seconds until the skis meet the slope at the current closing speed (99 = not closing)
     timeToTouch() {
