@@ -161,7 +161,9 @@
       const sx = W / 2 - (n * (sw + 10 * u)) / 2;
       const sy = by - sw - 18 * u;
       spec.colors.forEach((c, k) => this.buttons.push({ x: sx + k * (sw + 10 * u), y: sy, w: sw, h: sw, label: '', swatch: c[1], cidx: k, action: () => { G.settings.colors[spec.id] = k; G.saveSettings(); this.apply(); } }));
-      if (!spec.ev) this.buttons.push({ x: W - s.r - 176 * u, y: s.t + 12 * u, w: 164 * u, h: 44 * u, label: () => 'GIR: ' + (G.settings.gearbox === 'manual' ? 'MANUELL' : 'AUTO'), action: () => { G.settings.gearbox = G.settings.gearbox === 'manual' ? 'auto' : 'manual'; G.saveSettings(); } });
+      const land = W > H * 1.1;
+      const gy = land ? s.t + 12 * u : Math.min(H * 0.5 - 30 * u, s.t + 64 * u + Math.min(220 * u, H * 0.42) + 12 * u);
+      if (!spec.ev) this.buttons.push({ x: land ? W - s.r - 176 * u : W / 2 - 82 * u, y: gy, w: 164 * u, h: 44 * u, label: () => 'GIR: ' + (G.settings.gearbox === 'manual' ? 'MANUELL' : 'AUTO'), action: () => { G.settings.gearbox = G.settings.gearbox === 'manual' ? 'auto' : 'manual'; G.saveSettings(); } });
       this.focus = this.buttons.length - 1 - (spec.ev ? 0 : 1) - n;
       this.focus = 4;
     },
@@ -229,10 +231,10 @@
       ui.text(ctx, cc[0], W / 2, this.buttons.find((b) => b.swatch).y - 10 * u, { size: 11 * u, weight: 800, align: 'center', spacing: 2, color: '#e8eeff' });
     },
     topSpeed(spec) {
-      const d = new G.Drive({ legs: ['oslo'], mode: 'free', car: spec.id, traffic: false, state: 'run', single: true });
       if (spec._top) return spec._top;
+      const d = new G.Drive({ legs: ['oslo'], mode: 'free', car: spec.id, traffic: false, state: 'run', single: true });
       d.track.curve.fill(0); d.track.y.fill(0);
-      for (let k = 0; k < 60 * 70; k++) d.sub(1 / 60);
+      for (let k = 0; k < 60 * 70; k++) { d.sub(1 / 60); if (d.p.z > 3000) { d.p.z -= 2000; d.lastSeg = d.track.seg(d.p.z); } }
       spec._top = d.p.v;
       return d.p.v;
     },
@@ -439,11 +441,18 @@
       const x = land ? W * 0.52 : G.safe.l + 20 * u, w = land ? W * 0.45 : W - 40 * u;
       let y = land ? G.safe.t + 84 * u : ty + th + 34 * u;
       const lh = Math.min(land ? 38 * u : 34 * u, (H - y - G.safe.b - 20 * u) / lines.length);
-      for (const [k, v] of lines) {
-        ui.text(ctx, k, x, y, { size: 12 * u, weight: 900, spacing: 1.5, color: '#ffcf5a' });
-        const fs = ui.fitSize(ctx, v, 12 * u, w - 86 * u, 600);
-        ui.text(ctx, v, x + 84 * u, y, { size: fs, weight: 600, color: '#e8eeff' });
-        y += lh;
+      // wrap each explanation to the width; shrink a little if it does not fit the height
+      let fs = 12.5 * u, wrapped;
+      for (let tries = 0; tries < 6; tries++) {
+        wrapped = lines.map(([k, v]) => [k, ui.wrap(ctx, v, w - 86 * u, fs, 600)]);
+        const need = wrapped.reduce((a, [, ls]) => a + ls.length * fs * 1.3 + fs * 0.7, 0);
+        if (need <= H - y - G.safe.b - 16 * u) break;
+        fs *= 0.9;
+      }
+      for (const [k, ls] of wrapped) {
+        ui.text(ctx, k, x, y, { size: Math.min(12 * u, fs), weight: 900, spacing: 1.5, color: '#ffcf5a' });
+        for (const l of ls) { ui.text(ctx, l, x + 84 * u, y, { size: fs, weight: 600, color: '#e8eeff' }); y += fs * 1.3; }
+        y += fs * 0.7;
       }
     },
   });
@@ -468,7 +477,7 @@
       G.render.setLeg(this.d.track.legIds[this.d.track.legOf[this.d.track.seg(this.d.p.z)]]);
       G.render.reset();
       for (let k = 0; k < 40; k++) { if (this.bot) this.bot.update(1 / 60); this.d.step(1 / 60); G.render.update(1 / 60, this.d); }
-      this.hud = !!o.hud;
+      this.hud = !!o.hud; this.logo = !!o.logo;
     },
     update(dt) {
       if (this.frozen) dt = 0;
@@ -478,6 +487,16 @@
       G.render.setLeg(this.d.track.legIds[this.d.track.legOf[this.d.track.seg(this.d.p.z)]]);
       G.render.update(dt, this.d);
     },
-    render(ctx) { G.render.frame(this.d, { dt: 1 / 60 }); if (this.hud) G.hud.draw(ctx, { d: this.d, banners: [], hintA: 0 }); },
+    render(ctx) {
+      G.render.frame(this.d, { dt: 1 / 60 });
+      if (this.hud) G.hud.draw(ctx, { d: this.d, banners: [], hintA: 0 });
+      if (this.logo) {
+        const size = Math.min(G.W * 0.14, G.H * 0.17);
+        const g = ctx.createLinearGradient(0, 0, 0, size * 2.6);
+        g.addColorStop(0, 'rgba(3,6,22,0.55)'); g.addColorStop(1, 'rgba(3,6,22,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, G.W, size * 2.6);
+        G.ui.logo(ctx, G.W / 2, size * 1.05, size, 0);
+      }
+    },
   };
 })();

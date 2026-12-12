@@ -31,6 +31,16 @@
       if (o.alpha != null) ctx.globalAlpha = 1;
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     },
+    wrap(ctx, s, maxW, size, weight) {
+      ctx.font = UI.font(size, weight);
+      const out = []; let line = '';
+      for (const w of s.split(' ')) {
+        const t = line ? line + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+      }
+      if (line) out.push(line);
+      return out;
+    },
     measure(ctx, s, size, weight) { ctx.font = UI.font(size, weight); return ctx.measureText(s).width; },
     // fit text into a width by shrinking the font
     fitSize(ctx, s, size, maxW, weight) { const w = UI.measure(ctx, s, size, weight); return w > maxW ? Math.max(8, size * (maxW / w)) : size; },
@@ -204,8 +214,8 @@
       const r = G.RNG(5);
       let acc = 0;
       for (let i = 0; i < txt.length; i++) {
-        const lw = x.measureText(txt[i]).width + size * 0.03;
-        const lx = -w / 2 + acc + lw * 0.5 + size * 0.1;
+        const lw = x.measureText(txt[i]).width;
+        const lx = -w / 2 + acc + lw * 0.5 + size * 0.06;
         acc += lw;
         if (txt[i] === 'V' || txt[i] === 'O') continue;
         const cw = lw * (0.3 + r() * 0.12);
@@ -320,7 +330,7 @@
       const st = G.stats(90), Q = G.q();
       ovTxt = st ? [
         `${st.fps.toFixed(0)} fps   p95 ${st.p95.toFixed(1)} ms   js ${st.js.toFixed(1)} ms`,
-        `${Q.id}${G.settings.quality === 'auto' ? ' (auto)' : ''}   ${G.canvas.width}x${G.canvas.height}  x${G.rs.toFixed(2)}  bg x${(G.rs * Q.bg).toFixed(2)}`,
+        `${Q.id}${G.settings.quality === 'auto' ? ' (auto)' : ''}   ${G.glCanvas.width}x${G.glCanvas.height}  x${G.rs.toFixed(2)}  road ${Q.dist}  quads ${G.gl.frameQuads}`,
       ] : [];
       const lg = G.perf.log[G.perf.log.length - 1];
       if (lg) ovTxt.push('last: ' + lg);
@@ -331,7 +341,7 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     let w = 0;
     for (const l of ovTxt) w = Math.max(w, ctx.measureText(l).width);
-    const x = G.safe.l + 8, y = G.H - G.safe.b - 8 - ovTxt.length * lh - 8;
+    const x = G.safe.l + 8, y = G.safe.t + 84 * G.u;
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, w + 14, ovTxt.length * lh + 8);
     ctx.fillStyle = '#b8ffb0';
     ovTxt.forEach((l, i) => ctx.fillText(l, x + 7, y + 5 + i * lh));

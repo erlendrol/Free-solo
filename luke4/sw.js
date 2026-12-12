@@ -1,5 +1,5 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'luke4-v1';
+const CACHE = 'luke4-v2';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/core.js', './js/data.js', './js/track.js', './js/sim.js', './js/progress.js', './js/gl.js', './js/art.js', './js/artcar.js', './js/artsky.js',

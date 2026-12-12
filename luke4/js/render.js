@@ -698,7 +698,7 @@
       // cold exhaust vapour when slow
       if (!d.spec.ev && p.v < 8 && Math.random() < 0.35 && P.length < 320 && this.exhaustPos) {
         const M = this.car && this.car.meta[2];
-        if (M) for (const e of M.exhaust) P.push({ k: 'vapour', z: p.z - 2.1, x: p.x + d.branchOffset(p.z) + (e[0] - 0.5) * 2.55, y: 0.3, vx: (Math.random() - 0.5) * 0.4, vy: 0.4 + Math.random() * 0.3, vz: p.v * 0.8 - 0.6, life: 1.8, t: 0, s: 0.35, a: 0.22, world: true });
+        if (M) for (const e of M.exhaust) P.push({ k: 'vapour', z: p.z - 1.9, x: p.x + d.branchOffset(p.z) + (e[0] - 0.5) * 2.55, y: 0.25, vx: (Math.random() - 0.5) * 0.3, vy: 0.35 + Math.random() * 0.25, vz: p.v * 0.8 + 0.2, life: 1.3, t: 0, s: 0.14, a: 0.13, world: true });
       }
     },
     drawParts(d, res) {
@@ -713,7 +713,7 @@
         const y = T.yAt(q.z) + q.y;
         const sx = res.cx + (xcRoad + q.x - res.camX) * s, sy = res.hy + (res.camY - y) * s;
         const life = q.t / q.life;
-        const sz = q.s * (1 + life * (q.k === 'smoke' || q.k === 'vapour' ? 2.5 : 0.8)) * s;
+        const sz = q.s * (1 + life * (q.k === 'smoke' ? 2.5 : q.k === 'vapour' ? 1.6 : 0.8)) * s;
         const a = q.a * (1 - life);
         const fr = q.k === 'drift' ? FR.drift : q.k === 'spray' ? FR.dot : FR.smoke;
         const l = this.head(sx > -1e6 ? xcRoad + q.x - res.camX : 0, z) * 0.8 + this.U.amb[0] * 1.4;

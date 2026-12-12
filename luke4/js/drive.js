@@ -170,7 +170,7 @@
         if (this.fadeT >= 1) { this.fadeT = -1; G.render.fade = 0; G.render.setLeg(this.legId()); }
       }
       // the fork ahead
-      if (T.forkS >= 0 && !d.chosen && d.p.z > T.forkS - 1000 && !this.forkWarn) { this.forkWarn = true; this.banner('VELG VEI', '←  E6 · HAMAR · LILLEHAMMER     RV3 · ELVERUM · TYNSET  →', { life: 5, y: 0.2, color: '#ffcf5a' }); }
+      if (T.forkS >= 0 && !d.chosen && d.p.z > T.forkS - 1000 && !this.forkWarn) { this.forkWarn = true; this.banner('VELG VEI', '←  E6 · HAMAR · LILLEHAMMER     RV3 · ELVERUM · TYNSET  →', { life: 5, y: 0.2, color: '#ffcf5a', key: 'fork' }); }
       // sound
       const tunnel = !!(T.flags[T.seg(d.p.z)] & G.SF.TUNNEL);
       G.audio.drive({ rpm: d.p.rpm, load: d.state === 'count' ? d.p.load : d.p.load, v: d.p.v, surf: T.surf[T.seg(d.p.z)], slide: d.p.slide, spin: d.p.spinT > 0 ? 1 : 0, offroad: d.p.offroad, slip: d.p.slip, tunnel });
@@ -194,6 +194,7 @@
         case 'place': A.sfx('place'); this.banner(e.name, null, { life: 2.2, y: 0.2, key: 'place' }); break;
         case 'fork': {
           A.sfx('fork');
+          this.banners = this.banners.filter((b) => b.key !== 'fork');
           const r = G.ROUTES.find((q) => q.id === d.route);
           this.banner(r.name, r.via, { big: true, life: 2.8, y: 0.24, color: '#ffcf5a' });
           break;
@@ -294,16 +295,18 @@
       if (r.kind === 'timeup') {
         ui.text(ctx, 'KLOKKA BLE MIDNATT', W / 2, y, { size: ui.fitSize(ctx, 'KLOKKA BLE MIDNATT', 30 * u, pw - 30 * u, 900), weight: 900, align: 'center', spacing: 2, color: '#ffb040' });
         y += 40 * u;
-        ui.text(ctx, 'Tiden rant ut på ' + d.track.legs[d.legIdx].def.name.toLowerCase().replace(/^./, (c) => c.toUpperCase()) + '.', W / 2, y, { size: 16 * u, weight: 700, align: 'center', color: '#e8eeff' });
+        const L = d.track.legs[d.legIdx].def, cap = (t) => t.toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, c) => a + c.toUpperCase());
+        ui.text(ctx, 'Tiden rant ut mellom ' + cap(L.from) + ' og ' + cap(L.to) + '.', W / 2, y, { size: 16 * u, weight: 700, align: 'center', color: '#e8eeff' });
         y += 26 * u;
         ui.text(ctx, 'Men det er jul: kjør etappen igjen med ny tid.', W / 2, y, { size: 14 * u, weight: 600, align: 'center', color: '#c9d6f5' });
         y += 36 * u;
         ui.text(ctx, 'TRONDHEIM ' + Math.round(d.kmLeft()) + ' km', W / 2, y, { size: 18 * u, weight: 900, align: 'center', color: '#ffffff' });
       } else if (r.kind === 'home') {
-        const clk = d.clock(), left = Math.max(0, 24 * 60 - clk);
+        const clk = d.clock(), left = Math.floor(24 * 60 - clk);
         ui.text(ctx, 'HJEMME TIL JUL!', W / 2, y, { size: ui.fitSize(ctx, 'HJEMME TIL JUL!', 34 * u, pw - 30 * u, 900), weight: 900, align: 'center', spacing: 2, color: '#ffcf5a' });
         y += 38 * u;
-        ui.text(ctx, 'Framme kl. ' + G.fmtClock(clk) + ' — ' + Math.floor(left) + ' minutter før midnatt', W / 2, y, { size: ui.fitSize(ctx, 'Framme kl. 00:00 — 000 minutter før midnatt', 16 * u, pw - 30 * u, 700), weight: 700, align: 'center', color: '#e8eeff' });
+        const line = left > 0 ? 'Framme kl. ' + G.fmtClock(clk) + ' — ' + left + (left === 1 ? ' minutt' : ' minutter') + ' før midnatt' : 'Framme kl. ' + G.fmtClock(clk) + ' — litt over midnatt, men hjemme';
+        ui.text(ctx, line, W / 2, y, { size: ui.fitSize(ctx, line, 16 * u, pw - 30 * u, 700), weight: 700, align: 'center', color: '#e8eeff' });
         y += 32 * u;
         const route = G.ROUTES.find((q) => q.id === d.route);
         ui.text(ctx, route.name + '  ·  ' + d.spec.name, W / 2, y, { size: 13 * u, weight: 800, align: 'center', spacing: 1, color: '#c9d6f5' });
