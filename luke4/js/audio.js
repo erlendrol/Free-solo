@@ -6,12 +6,12 @@
   const G = window.G;
   // engine voices per model: resonances [Hz, Q, gain], pulse decay (s), bank balance, intake, pops
   G.ENGINES = {
-    flat6: { res: [[92, 1.8, 1.0], [310, 3.2, 0.75], [690, 3.5, 0.35], [1180, 3.0, 0.45], [2700, 2.4, 0.16]], decay: 0.0019, bank: 0.78, cylVar: [1, 0.97, 1.03, 0.99, 1.02, 0.98], jitter: 0.012,
-      noise: 0.35, dry: 0.25, intake: 0.012, intakeLo: 0.05, mech: 0.018, pops: 0.7, drive: 1.6, width: 14, gain: 0.9 },
-    i6: { res: [[108, 1.6, 0.8], [390, 3.0, 0.65], [880, 3.2, 0.42], [1560, 3.4, 0.5], [3300, 2.6, 0.24]], decay: 0.0014, bank: 0.96, cylVar: [1, 1.01, 0.99, 1, 1.01, 0.99], jitter: 0.006,
-      noise: 0.3, dry: 0.3, intake: 0.022, intakeLo: 0.09, mech: 0.022, pops: 0.85, drive: 1.75, width: 10, gain: 0.85 },
-    i6b: { res: [[100, 1.6, 0.85], [360, 3.0, 0.6], [820, 3.0, 0.38], [1420, 3.0, 0.38], [2900, 2.4, 0.15]], decay: 0.0016, bank: 0.95, cylVar: [1, 1.01, 0.99, 1, 1.01, 0.99], jitter: 0.007,
-      noise: 0.26, dry: 0.26, intake: 0.016, intakeLo: 0.08, mech: 0.016, pops: 0.35, drive: 1.5, width: 12, gain: 0.82 },
+    flat6: { res: [[92, 1.6, 1.25], [310, 3.0, 0.8], [690, 3.5, 0.32], [1180, 3.2, 0.42], [2700, 2.6, 0.12]], decay: 0.0021, bank: 0.78, cylVar: [1, 0.97, 1.03, 0.99, 1.02, 0.98], jitter: 0.012,
+      noise: 0.12, dry: 0.12, intake: 0.01, intakeLo: 0.05, mech: 0.006, pops: 0.7, drive: 1.7, width: 14, gain: 0.95, bright: 1.0 },
+    i6: { res: [[108, 1.5, 1.0], [390, 3.0, 0.7], [880, 3.2, 0.42], [1560, 3.6, 0.55], [3300, 2.8, 0.2]], decay: 0.0016, bank: 0.96, cylVar: [1, 1.01, 0.99, 1, 1.01, 0.99], jitter: 0.006,
+      noise: 0.1, dry: 0.12, intake: 0.02, intakeLo: 0.09, mech: 0.007, pops: 0.85, drive: 1.8, width: 10, gain: 0.9, bright: 1.15 },
+    i6b: { res: [[100, 1.5, 1.05], [360, 3.0, 0.65], [820, 3.0, 0.36], [1420, 3.2, 0.4], [2900, 2.6, 0.12]], decay: 0.0018, bank: 0.95, cylVar: [1, 1.01, 0.99, 1, 1.01, 0.99], jitter: 0.007,
+      noise: 0.09, dry: 0.1, intake: 0.014, intakeLo: 0.08, mech: 0.005, pops: 0.35, drive: 1.55, width: 12, gain: 0.88, bright: 0.9 },
     ev: { ev: true, gain: 0.7 },
   };
 
@@ -91,7 +91,7 @@
     },
     loadWorklet(c) {
       if (c.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
-        return c.audioWorklet.addModule('js/engine-worklet.js?v=1').then(() => { this.worklet = true; this.engineReady = true; if (this.wantCar) this.setCar(this.wantCar); }).catch((e) => { G.log('worklet ' + (e && e.message)); this.worklet = false; this.engineReady = true; if (this.wantCar) this.setCar(this.wantCar); });
+        return c.audioWorklet.addModule('js/engine-worklet.js?v=3').then(() => { this.worklet = true; this.engineReady = true; if (this.wantCar) this.setCar(this.wantCar); }).catch((e) => { G.log('worklet ' + (e && e.message)); this.worklet = false; this.engineReady = true; if (this.wantCar) this.setCar(this.wantCar); });
       }
       this.worklet = false; this.engineReady = true;
       return Promise.resolve();
@@ -117,8 +117,7 @@
       const out = c.createGain(); out.gain.value = 0;
       out.connect(this.carBus); out.connect(this.verbSend);
       if (this.worklet) {
-        const n = new AudioWorkletNode(c, 'engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
-        n.port.postMessage({ cfg });
+        const n = new AudioWorkletNode(c, 'engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { cfg } });
         n.connect(out);
         this.engine = { node: n, out, rpm: n.parameters.get('rpm'), load: n.parameters.get('load'), gain: n.parameters.get('gain') };
       } else {
@@ -328,7 +327,12 @@
       const keep = { c: this.c, engine: this.engine, engineId: this.engineId, master: this.master, carBus: this.carBus, sfxBus: this.sfxBus, musicBus: this.musicBus, musicIn: this.musicIn, echo: this.echo, duck: this.duck, verbSend: this.verbSend, noiseBuf: this.noiseBuf, offline: this.offline, seq: this.seq, songNodes: this.songNodes, worklet: this.worklet, engineReady: this.engineReady, tyre: this.tyre, tyre2: this.tyre2, wind: this.wind, slide: this.slide, bank: this.bank, whoosh: this.whoosh, wantCar: this.wantCar };
       this.engine = null; this.engineId = null; this.songNodes = []; this.seq = null;
       return this.build(oc, true).then(() => {
-        if (opts.car) {
+        if (opts.car && opts.fixed) {
+          this.setCar(G.carById(opts.car));
+          const e = this.engine;
+          if (e && !e.fallback) { e.rpm.setValueAtTime(opts.fixed.rpm, 0); e.load.setValueAtTime(opts.fixed.load, 0); e.gain.setValueAtTime(0.7, 0); }
+          this.engine.out.gain.setValueAtTime(0.8, 0);
+        } else if (opts.car) {
           this.setCar(G.carById(opts.car));
           // a scripted drive: idle, full-throttle pulls through the gears, lift-off pops, downshifts with blips
           const S = G.carById(opts.car), steps = Math.floor(secs * 60);
@@ -352,12 +356,14 @@
         }
         return oc.startRendering();
       }).then((buf) => {
+        const usedWorklet = !!(this.engine ? !this.engine.fallback : this.worklet);
         Object.assign(this, keep);
+        this.lastRender = buf;
         const a = buf.getChannelData(0), b = buf.getChannelData(1);
         let peak = 0, sum = 0, n = 0, over = 0;
         for (let i = sr; i < a.length; i++) { const x = Math.max(Math.abs(a[i]), Math.abs(b[i])); peak = Math.max(peak, x); sum += a[i] * a[i] + b[i] * b[i]; n += 2; if (x >= 0.999) over++; }
         const rms = Math.sqrt(sum / n);
-        return { peak, rmsDb: 20 * Math.log10(rms + 1e-9), clipped: over, worklet: !!this.worklet };
+        return { peak, rmsDb: 20 * Math.log10(rms + 1e-9), clipped: over, worklet: usedWorklet };
       });
     },
   });

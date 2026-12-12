@@ -12,13 +12,13 @@ class EngineProcessor extends AudioWorkletProcessor {
       { name: 'gain', defaultValue: 0.5, minValue: 0, maxValue: 2, automationRate: 'k-rate' },
     ];
   }
-  constructor() {
+  constructor(options) {
     super();
     this.cfg = null;
     this.phase = 0; this.rpm = 900; this.load = 0; this.gain = 0;
     this.pulses = [];              // active pulses: [age (s), amplitude, noise amount, decay]
     this.res = [];
-    this.lp = 0; this.dc = 0; this.dcx = 0;
+    this.lp = 0; this.lz1 = 0; this.lz2 = 0; this.dc = 0; this.dcx = 0;
     this.seed = 12345;
     this.nextFire = 0; this.cyl = 0;
     this.lift = 0;                 // seconds since the throttle was lifted (for pops)
@@ -26,6 +26,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.intakeEnv = 0; this.iz1 = 0; this.iz2 = 0;
     this.ev = { p1: 0, p2: 0, p3: 0, p4: 0 };
     this.port.onmessage = (e) => { if (e.data && e.data.cfg) this.setCfg(e.data.cfg); };
+    // the config arrives with the node (a message could come too late for an offline render)
+    if (options && options.processorOptions && options.processorOptions.cfg) this.setCfg(options.processorOptions.cfg);
   }
   rand() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
   setCfg(c) {
@@ -48,7 +50,10 @@ class EngineProcessor extends AudioWorkletProcessor {
     const dt = 1 / sampleRate;
     if (c.ev) { this.processEV(L, R, n, rpmT, loadT, gainT, dt); return true; }
     const res = this.res, P = this.pulses;
-    const lpK = 1 - Math.exp(-2 * Math.PI * (1600 + 2600 * Math.max(0, this.load) + this.rpm * 0.25) * dt);
+    // the silencer: a two-pole low-pass that opens with load and revs (recomputed once per block)
+    const fc = Math.min(8000, 700 + 1700 * Math.max(0, this.load) + this.rpm * 0.2) * (c.bright || 1);
+    const w0 = 2 * Math.PI * fc / sampleRate, al = Math.sin(w0) / (2 * 0.75), cw = Math.cos(w0), a0 = 1 + al;
+    const lb0 = (1 - cw) / 2 / a0, lb1 = (1 - cw) / a0, la1 = -2 * cw / a0, la2 = (1 - al) / a0;
     for (let i = 0; i < n; i++) {
       // smooth the controls inside the block
       this.rpm += (rpmT - this.rpm) * 0.0025;
@@ -108,8 +113,10 @@ class EngineProcessor extends AudioWorkletProcessor {
       // a hint of valvetrain
       s += (this.rand() * 2 - 1) * c.mech * (rpm / 8000) * (0.5 + 0.5 * Math.sin(this.phase * Math.PI * 2 * 12));
       // tone and saturation
-      this.lp += (s - this.lp) * lpK;
-      let y = Math.tanh(this.lp * c.drive) * this.gain;
+      const lpo = lb0 * s + this.lz1;
+      this.lz1 = lb1 * s - la1 * lpo + this.lz2;
+      this.lz2 = lb0 * s - la2 * lpo;
+      let y = Math.tanh(lpo * c.drive) * this.gain;
       // DC blocker
       const o = y - this.dcx + 0.995 * this.dc;
       this.dcx = y; this.dc = o;
@@ -136,10 +143,10 @@ class EngineProcessor extends AudioWorkletProcessor {
       const whine = Math.sin(TAU * E.p1) * 0.55 + Math.sin(TAU * E.p1 * 2) * 0.18 * (0.4 + la) + Math.sin(TAU * E.p1 * 3) * 0.06;
       const mesh = Math.sin(TAU * E.p2 + Math.sin(TAU * E.p3) * 0.6) * 0.14;
       const hum = Math.sin(TAU * E.p3) * 0.3;
-      const inv = Math.sin(TAU * E.p4) * 0.012 * la;
+      const inv = Math.sin(TAU * E.p4) * 0.004 * la;
       const level = (0.25 + 0.75 * Math.min(1, rps / 60)) * (0.45 + 0.55 * la) * (ld < 0 ? 0.8 : 1);
       let s = (whine * (ld < 0 ? 0.7 : 1) + mesh + hum * 0.6 + inv) * level * 0.4;
-      s += (this.rand() * 2 - 1) * 0.01 * level;
+      s += (this.rand() * 2 - 1) * 0.0025 * level;
       const y = Math.tanh(s * 1.3) * this.gain;
       this.dl[this.dlI] = y;
       const d = this.dl[(this.dlI + 64 - 18) & 63];
