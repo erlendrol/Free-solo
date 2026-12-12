@@ -193,7 +193,7 @@
         if (k.lean && k.s > TRACK[k.lean.seg].s0 + TRACK[k.lean.seg].len + Math.max(1, k.v) * 0.3) { k.lean = null; k.lastFoot = -2; k.lastPush = this.t; }
         if (k.time != null) decel = 1.2 + 0.02 * k.v * k.v;
         k.v = Math.max(0, k.v - decel * dt);
-        // help for a skater who stopped pressing (children, a phone ringing): a slow automatic shuffle
+        // help for a skater who stopped pressing: a slow automatic shuffle (never a soft-lock)
         if (this.autoHelp && k.time == null && this.phase === 'race' && (k.auto || this.t - Math.max(k.lastGood || 0, this.tStart) > 2.5)) {
           k.auto = true;
           k.autoT -= dt;

@@ -413,11 +413,16 @@
         return;
       }
       if (this.state === 'play' || this.state === 'cpu') {
-        this.run.update(dt);
+        this.run.update(this.state === 'cpu' ? dt * 1.5 : dt);     // CPU jumps play a little faster
         if (this.run.done) this.finishTurn();
         return;
       }
-      if (this.state === 'after') { if (this.run) this.run.update(dt * 0.5); G.audio.quiet(); G.audio.crowd(0.3); }
+      if (this.state === 'after') {
+        if (this.run) this.run.update(dt * 0.5);
+        G.audio.quiet(); G.audio.crowd(0.3);
+        // a CPU rival's result moves on by itself after a moment (a player's result waits for a tap)
+        if (this.turn && !this.turn.seats.some((x) => this.c.humans[x]) && this.stateT > 2.6) this.toNext();
+      }
     },
     render(ctx) {
       const u = G.u, W = G.W, H = G.H, s = G.safe, t = G.sceneTime, c = this.c;
@@ -827,7 +832,7 @@
       this.ev = p.ev || 'hopp'; this.p = p;
       const seat = +(p.seat || 0), seed = +(p.seed || 3), demo = !!p.demo;
       const mk = {
-        hopp: () => new G.HoppRun({ seat, level: 2, seed, demo }),
+        hopp: () => new G.HoppRun({ seat, level: 2, seed, demo, zoom: +(p.zoom || 1) }),
         skoyter: () => new G.SkateRun({ seats: [seat, (seat + 1) % 4], humans: [false, false], level: 2, seed, demo }),
         skiskyting: () => new G.BiathlonRun({ seat, level: 2, seed, demo, ghost: null }),
         slalam: () => new G.SlalomRun({ seat, level: 2, seed, demo, course: G.makeSlalomCourse(seed) }),
@@ -841,7 +846,7 @@
       if (this.p.nohud) this.run.hideHud = true;
       this.run.render(ctx);
       if (this.p.finger && this.run.fingers) for (const f of this.run.fingers()) G.drawFinger(ctx, f, G.time);
-      if (this.p.logo) { const size = Math.min(G.W * 0.1, G.H * 0.15) * +this.p.logo; UI().logo(ctx, G.W / 2, G.H * 0.16 + size * 0.2, size, 1.2); }
+      if (this.p.logo) { const size = Math.min(G.W * 0.1, G.H * 0.15) * +this.p.logo; UI().logo(ctx, G.W / 2, G.H * +(this.p.logoy || 0.16) + size * 0.2, size, 1.2); }
     },
   };
 })();

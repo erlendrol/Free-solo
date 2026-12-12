@@ -53,7 +53,7 @@
     snapCam() { const s = this.sim; const t = this.camTarget(); this.cam.x = t.x; this.cam.y = t.y; this.cam.ppm = t.ppm; void s; }
     camTarget() {
       const s = this.sim, W = G.W, Hh = G.H;
-      const base = Math.min(W / 34, Hh / 20) * (G.portrait ? 1.3 : 1);
+      const base = Math.min(W / 34, Hh / 20) * (G.portrait ? 1.3 : 1) * (this.o.zoom || 1);
       let x = s.x, y = s.y, ppm = base;
       if (s.phase === 'inrun') { x = s.x + 6; y = s.y - 2; ppm = base * 1.15; }
       else if (s.phase === 'air') {

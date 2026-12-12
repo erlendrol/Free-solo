@@ -1,5 +1,5 @@
 /* Service worker: network first with an offline fallback (scope ./). Only this folder's own caches are touched. */
-const CACHE = 'luke5-v1';
+const CACHE = 'luke5-v2';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest', './js/core.js', './js/data.js',
   './js/sim_hopp.js', './js/sim_skoyter.js', './js/sim_skiskyting.js', './js/sim_slalam.js', './js/champ.js',
