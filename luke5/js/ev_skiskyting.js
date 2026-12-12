@@ -137,7 +137,7 @@
       }
       if (this.flash > 0) { ctx.fillStyle = `rgba(255,240,210,${this.flash * 2})`; ctx.fillRect(0, 0, G.W, G.H); }
       if (this.wrapFade > 0) { ctx.fillStyle = `rgba(230,240,255,${this.wrapFade * 2})`; ctx.fillRect(0, 0, G.W, G.H); }
-      this.drawHud(ctx);
+      if (!this.hideHud) this.drawHud(ctx);
     }
     renderTrack(ctx) {
       const W = G.W, H = G.H, c = this.cam, s = this.sim, ppm = c.ppm, t = this.t;

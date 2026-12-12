@@ -124,7 +124,7 @@
       } else if (k.lastFoot === -2) {
         q = 0.9;                     // first stride after a curve: either foot, no rhythm to keep yet
       } else {
-        if (foot === k.lastFoot && !auto) { k.v = Math.max(0, k.v - 0.15); this.events.push({ type: 'wrong', i: k.i }); return; }
+        if (foot === k.lastFoot && !auto) { this.events.push({ type: 'wrong', i: k.i }); return; }
         const dt = t - k.lastPush;
         if (dt < 0.5 * T && !auto && k.v >= 6) {
           k.v = Math.max(0, k.v - 0.25); k.slipT = 0.25; k.lastPush = t; k.lastFoot = foot; k.slips++;
@@ -132,7 +132,7 @@
           return;
         }
         if (dt < 0.5 * T) q = 0.25;               // quick little running steps at low speed
-        else if (dt >= T) q = Math.max(0.35, 1 - Math.max(0, dt - T - 0.05) / (0.6 * T));
+        else if (dt >= T) q = Math.max(0.5, 1 - Math.max(0, dt - T - 0.05) / Math.max(0.6 * T, 0.32));     // late: a slow but steady skater still gets going
         else q = G.clamp(1 - Math.max(0, T - dt - 0.05) / (0.4 * T), 0, 1);
         if (auto) q = 0.3;
       }

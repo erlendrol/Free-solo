@@ -243,7 +243,7 @@
       this.parts.draw(ctx, (x, y) => [X(x), Y(y) - band * 0.5], ppm);
       this.drawForeground(ctx, X, Y, ppm, xl, xr);
       this.snow.draw(ctx, 0.8);
-      this.drawHud(ctx);
+      if (!this.hideHud) this.drawHud(ctx);
     }
     // spruces on the near side of the hill, low in the picture (depth)
     drawForeground(ctx, X, Y, ppm, xl, xr) {
@@ -374,6 +374,7 @@
     }
     drawHud(ctx) {
       const u = G.u, W = G.W, Hh = G.H, s = this.sim, UI = G.ui, sf = G.safe;
+      if (this.o.attract) return;
       // body-angle gauge while flying
       if (s.phase === 'air' && s.tJump != null && s.flightT > 0.2 && !s.prep) {
         const gx = G.portrait ? W / 2 : W * 0.5, gy = Hh - sf.b - 70 * u, R = 54 * u;

@@ -160,7 +160,7 @@
       this.parts.draw(ctx, (x, y, q) => P(x, q.z || 0, y), 1);
       ctx.restore();
       this.snow.draw(ctx, 0.85);
-      this.drawHud(ctx);
+      if (!this.hideHud) this.drawHud(ctx);
     }
     drawItem(ctx, it, P, t) {
       const s = this.sim;

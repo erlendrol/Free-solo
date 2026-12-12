@@ -86,7 +86,7 @@
       // camera: between the two skaters, zooming out to keep both in the picture
       const a = s.sk[0], b = s.sk[1];
       const mid = (a.s + b.s) / 2, gap = Math.abs(a.s - b.s);
-      const base = Math.min(G.W / 13, G.H / 7.2) * (G.portrait ? 0.95 : 1);
+      const base = G.portrait ? Math.min(G.W / 6.5, G.H / 11) : Math.min(G.W / 13, G.H / 7.2);
       const ppmT = G.clamp((G.W * 0.62) / Math.max(1, gap + 3), base * 0.35, base);
       const c = this.cam, ox = c.x;
       c.x += (mid + 1.2 - c.x) * (1 - Math.exp(-dt * 6));
@@ -217,7 +217,7 @@
       this.parts.draw(ctx, (x, y) => [X(x, 0.5), Y(0.5) - y * c.ppm], c.ppm * 0.6);
       this.snow.draw(ctx, 0.6);
       if (this.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${this.flash})`; ctx.fillRect(0, 0, W, H); }
-      this.drawHud(ctx, laneD);
+      if (!this.hideHud) this.drawHud(ctx, laneD);
       void t; void u;
     }
     drawSkater(ctx, i, X, Y, laneD) {
@@ -287,7 +287,7 @@
       const held = G.input.held('sk' + i) + this.keysHeld(i) > 0;
       pads.forEach((px, foot) => {
         const next = want && want.act === 'foot' && (want.foot === foot || want.foot === -1);
-        const img = G.art.prop('pad|' + this.seats[i] + '|' + Math.round(R) + '|' + (next ? 1 : 0), R * 2 + 4, R * 2 + 4, (x, ww) => {
+        const img = G.art.prop('pad|' + this.seats[i] + '|' + foot + '|' + Math.round(R) + '|' + (next ? 1 : 0), R * 2 + 4, R * 2 + 4, (x, ww) => {
           const cx = ww / 2;
           const gg = x.createRadialGradient(cx, cx * 0.8, R * 0.1, cx, cx, R);
           gg.addColorStop(0, next ? S.light : 'rgba(255,255,255,0.35)'); gg.addColorStop(1, next ? S.col : 'rgba(40,60,120,0.45)');

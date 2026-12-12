@@ -77,7 +77,7 @@
         const dt = t - this.lastPush;
         if (dt < 0.5 * T && !auto && this.v >= 4) { this.v = Math.max(0, this.v - 0.2); this.slipT = 0.25; this.lastPush = t; this.lastFoot = foot; this.slips++; this.events.push({ type: 'slip' }); return; }
         if (dt < 0.5 * T) q = 0.25;
-        else if (dt >= T) q = Math.max(0.35, 1 - Math.max(0, dt - T - 0.05) / (0.6 * T));
+        else if (dt >= T) q = Math.max(0.5, 1 - Math.max(0, dt - T - 0.05) / Math.max(0.6 * T, 0.32));
         else q = G.clamp(1 - Math.max(0, T - dt - 0.05) / (0.4 * T), 0, 1);
         if (auto) q = 0.6;
       }

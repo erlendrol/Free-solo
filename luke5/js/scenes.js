@@ -17,7 +17,7 @@
       const id = avail[this.i % avail.length];
       this.i++;
       const seat = Math.floor(Math.random() * 4), seed = (Math.random() * 1e6) | 0;
-      if (id === 'hopp') return new G.HoppRun({ seat, demo: true, level: 2, seed });
+      if (id === 'hopp') return new G.HoppRun({ seat, demo: true, attract: true, level: 2, seed });
       if (id === 'skoyter') return new G.SkateRun({ seats: [seat, (seat + 1) % 4], humans: [false, false], demo: true, attract: true, level: 2, seed });
       if (id === 'skiskyting') return new G.BiathlonRun({ seat, demo: true, attract: true, level: 2, seed });
       return new G.SlalomRun({ seat, demo: true, attract: true, level: 2, seed, course: G.makeSlalomCourse(seed) });
@@ -38,9 +38,12 @@
     return { x: s.l + 12 * u, y: s.t + 12 * u, w: 124 * u, h: 44 * u, label: label || 'TILBAKE', icon: 'back', sfx: 'back', action: () => (typeof to === 'function' ? to() : G.setScene(to || scene.backTo || 'title')) };
   }
   function header(ctx, text, y) {
-    const u = G.u, tw = UI().measure(ctx, text, 26 * u, 900) + text.length * 4;
-    const cx = Math.max(G.W / 2, G.safe.l + 148 * u + tw / 2);
-    UI().text(ctx, text, cx, y, { size: UI().fitSize(ctx, text, 26 * u, G.W - G.safe.l - 160 * u, 900), weight: 900, align: 'center', spacing: 3 });
+    // centred when it fits between the back button and the right edge, else in the space right of the button
+    const u = G.u, W = G.W, left = G.safe.l + 146 * u, right = W - G.safe.r - 10 * u;
+    const size0 = 26 * u, tw = UI().measure(ctx, text, size0, 900) + text.length * 3;
+    if (tw <= W - 2 * left) { UI().text(ctx, text, W / 2, y, { size: size0, weight: 900, align: 'center', spacing: 3 }); return; }
+    const avail = right - left, size = UI().fitSize(ctx, text, size0, avail - text.length * 2, 900);
+    UI().text(ctx, text, left + avail / 2, y, { size, weight: 900, align: 'center', spacing: 2 });
   }
   const simple = (o) => G.menuScene(Object.assign({
     onPointerDown(ptr) { this.menuDown(ptr); },
@@ -168,7 +171,7 @@
       const buttons = [backButton(this, 'title')];
       const top = s.t + 70 * u, bottom = H - s.b - 12 * u;
       // the start button and the options under the cards
-      const sbw = Math.min(280 * u, W - 40 * u), sbh = 54 * u;
+      const sbw = Math.min(H < 520 && !G.portrait ? 200 * u : 280 * u, W - 40 * u), sbh = 54 * u;
       const start = { x: W - s.r - sbw - 16 * u, y: bottom - sbh, w: sbw, h: sbh, primary: true, big: true, label: this.mode === 'champ' ? 'TIL START!' : 'START', icon: 'play', action: () => this.go() };
       if (G.portrait) start.x = (W - sbw) / 2;
       // level
@@ -178,11 +181,11 @@
       G.LEVELS.forEach((L, i) => buttons.push({ x: lx0 + i * (lw + 8 * u), y: optsY, w: lw, h: lh, label: L, on: this.level === i, fs: 14 * u, sel: true, action: () => { this.level = i; this.save(); this.layout(); } }));
       // event picker (single)
       if (this.mode === 'single') {
-        const ew = Math.min(66 * u, (W - 40 * u) / 4.5), eh = 52 * u;
-        const ex0 = G.portrait ? (W - ew * 4 - 24 * u) / 2 : lx0 + lw * 3 + 32 * u, ey = G.portrait ? optsY + lh + 12 * u : optsY - (eh - lh) / 2;
+        const ew = Math.min(H < 520 && !G.portrait ? 54 * u : 66 * u, (W - 40 * u) / 4.5), eh = H < 520 && !G.portrait ? 44 * u : 52 * u;
+        const ex0 = G.portrait ? (W - ew * 4 - 24 * u) / 2 : lx0 + lw * 3 + 32 * u, ey = G.portrait ? optsY + lh + 26 * u : optsY - (eh - lh) / 2;
         if (!G.portrait && ex0 + ew * 4 + 24 * u > start.x - 8 * u) {
           // not enough room beside the start button: put the events above the levels
-          const ey2 = optsY - eh - 10 * u;
+          const ey2 = optsY - eh - 28 * u;
           G.EVENTS.forEach((e, i) => buttons.push({ x: lx0 + i * (ew + 8 * u), y: ey2, w: ew, h: eh, icon: e.icon, on: this.ev === e.id, sel: true, evid: e.id, action: () => { this.ev = e.id; this.save(); this.layout(); } }));
           this.cardsBottom = ey2 - 12 * u;
         } else {
@@ -326,6 +329,7 @@
       }
       G.saveChamp(c);
       this.after = list;
+      this.run.hideHud = true;
       this.state = 'after';
       this.stateT = 0;
       G.wakeLock.release();
@@ -428,7 +432,7 @@
           nameTag(ctx, c, seat, s.l + 22 * u, s.t + 34 * u, 18 * u);
         } else if (this.state === 'play' && this.stateT < 2.2 && this.turn) {
           const seats = this.turn.seats.filter((x) => c.humans[x]);
-          if (seats.length === 1) { const a = Math.min(1, (2.2 - this.stateT) * 2); ctx.globalAlpha = a; G.chip(ctx, W / 2, s.t + 64 * u, c.comp[seats[0]].name, seats[0], { align: 'center', size: 18 }); ctx.globalAlpha = 1; }
+          if (seats.length === 1) { const a = Math.min(1, (2.2 - this.stateT) * 2); ctx.globalAlpha = a; G.chip(ctx, W / 2, Math.max(s.t + 120 * u, H * 0.3), c.comp[seats[0]].name, seats[0], { align: 'center', size: 18 }); ctx.globalAlpha = 1; }
         }
       }
       if (this.state === 'after') this.drawAfter(ctx);
@@ -623,7 +627,8 @@
       const pw = Math.min(W - 24 * u, 640 * u), rowH = Math.min(62 * u, (H - s.t - s.b - 200 * u) / 4.5);
       const ph = rowH * 4 + 60 * u, px = (W - pw) / 2, py = s.t + 66 * u;
       UI().panel(ctx, px, py, pw, ph, 16 * u, 0.8);
-      const mx = [px + pw - 230 * u, px + pw - 170 * u, px + pw - 110 * u], ptx = px + pw - 26 * u;
+      const narrow = pw < 520 * u, cs = narrow ? 40 * u : 60 * u;
+      const mx = [px + pw - 64 * u - cs * 3, px + pw - 64 * u - cs * 2, px + pw - 64 * u - cs], ptx = px + pw - 22 * u;
       [1, 2, 3].forEach((m, i) => ctx.drawImage(medalPic(m, 11 * u), mx[i] - 11 * u, py + 12 * u, 22 * u + 2, 22 * u + 2));
       UI().text(ctx, 'P', ptx, py + 23 * u, { size: 13 * u, weight: 900, align: 'right', color: '#a8b4e0', shadow: false });
       rows.forEach((r, i) => {
@@ -631,7 +636,7 @@
         const a = G.clamp((t - i * 0.12) * 4, 0, 1);
         ctx.globalAlpha = a;
         UI().text(ctx, r.rank + '.', px + 24 * u, y, { size: 22 * u, weight: 900 });
-        nameTag(ctx, c, r.seat, px + 62 * u, y, Math.min(20 * u, rowH * 0.36));
+        nameTag(ctx, c, r.seat, px + 62 * u, y, Math.min(narrow ? 16 * u : 20 * u, rowH * 0.36), { town: !narrow });
         [r.g, r.s, r.b].forEach((v, k) => UI().text(ctx, String(v), mx[k], y, { size: 22 * u, weight: 900, align: 'center', color: v ? '#ffffff' : '#5a6698' }));
         UI().text(ctx, String(r.pts), ptx, y, { size: 16 * u, weight: 800, align: 'right', color: '#c8d4ff' });
         ctx.globalAlpha = 1;
@@ -734,8 +739,9 @@
         const e = G.fig.side(P, G.lookOf(r.seat, 'stand', r.seat + 1), ppm);
         G.fig.draw(ctx, e, x + w / 2, base - h - G.figFootY(P, 0.06) * ppm - jump);
         ctx.drawImage(medalPic(rank + 1, 11 * u), x + w / 2 - 11 * u, base - h - ppm * 0.62 - jump, 22 * u + 2, 22 * u + 2);
-        nameTag(ctx, c, r.seat, x + 8 * u, base + 16 * u, 15 * u, { town: false });
-        if (c.mode === 'champ' && r.g != null) UI().text(ctx, r.g + '–' + r.s + '–' + r.b, x + w - 8 * u, base + 16 * u, { size: 13 * u, weight: 800, align: 'right', color: '#c8d4ff', shadow: false });
+        const small = w < 150 * u;
+        nameTag(ctx, c, r.seat, x + 4 * u, base + 16 * u, small ? 11 * u : 15 * u, { town: false });
+        if (c.mode === 'champ' && r.g != null) UI().text(ctx, r.g + '–' + r.s + '–' + r.b, small ? x + w / 2 : x + w - 8 * u, base + (small ? 36 : 16) * u, { size: (small ? 11 : 13) * u, weight: 800, align: small ? 'center' : 'right', color: '#c8d4ff', shadow: false });
       });
       this.conf.draw(ctx, (x, y) => [x, y], 1);
       this.drawButtons(ctx);
