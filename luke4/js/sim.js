@@ -43,7 +43,12 @@
       opts = opts || {};
       this.mode = opts.mode || 'trip';
       this.route = opts.route || 'e6';
-      const legs = opts.legs || G.ROUTES.find((r) => r.id === this.route).legs;
+      let legs = opts.legs || G.ROUTES.find((r) => r.id === this.route).legs;
+      if (this.mode === 'free' && legs.length === 1 && !opts.single) {
+        const r = G.ROUTES.find((q) => q.legs.indexOf(legs[0]) >= 0 && (legs[0] === 'oslo' || legs[0] === 'trondheim' || q.legs.indexOf(legs[0]) > 0));
+        const nx = r && r.legs[r.legs.indexOf(legs[0]) + 1];
+        if (nx) legs = [legs[0], nx];
+      }
       this.track = new G.Track(legs);
       this.spec = G.carById(opts.car || 'jerv');
       this.gearbox = this.spec.ev ? 'auto' : (opts.gearbox || 'auto');
@@ -265,7 +270,8 @@
       else p.yaw += (yawT - p.yaw) * Math.min(1, h * 8);
       // ---- crossing segments: places, checkpoints ----
       const si = T.seg(p.z);
-      if (si !== this.lastSeg) { this.lastSeg = si; this.updatePlace(false); this.checkLegs(z0); }
+      if (si !== this.lastSeg) { this.lastSeg = si; this.updatePlace(false); }
+      this.checkLegs(z0);
       // slipstream behind big vehicles
       this.stepTraffic(h);
       if (this.state === 'finish' && p.v < 0.3) { p.v = 0; this.state = 'done'; this.emit('home'); }
@@ -286,7 +292,7 @@
       }
     }
     finishBrake() {
-      const p = this.p, home = this.track.homeZ || (this.track.len - 60);
+      const p = this.p, home = this.mode === 'free' && this.track.checkpoints.length > 1 ? this.track.checkpoints[0] + 80 : this.track.homeZ || (this.track.len - 60);
       const d = home - p.z;
       if (d <= 0.5) return 1;
       const need = (p.v * p.v) / (2 * d);
@@ -337,6 +343,7 @@
       for (let k = 0; k < T.checkpoints.length; k++) {
         const c = T.checkpoints[k];
         if (z0 < c && z >= c) {
+          if (this.mode === 'free' && k > 0) continue;
           const last = k === T.checkpoints.length - 1;
           this.legTimes[k] = this.legT;
           this.legT = 0;

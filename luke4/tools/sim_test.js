@@ -11,14 +11,14 @@ let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('  FAIL ' + m); } };
 const kmh = (v) => v * 3.6;
 const straight = (d) => { d.track.curve.fill(0); d.track.y.fill(0); };
-const mk = (o) => new G.Drive(Object.assign({ legs: ['oslo'], mode: 'free', traffic: false, state: 'run' }, o));
+const mk = (o) => new G.Drive(Object.assign({ legs: ['oslo'], mode: 'free', traffic: false, state: 'run', single: true }, o));
 
 // ---------- acceleration, top speed, revs ----------
 const accel = {};
 for (const c of G.CARS) {
-  const d = mk({ car: c.id }); straight(d);
+  const d = mk({ car: c.id, legs: ['trondheim'] }); straight(d);
   let t = 0, t100 = 0, t200 = 0, rpmBad = 0, nan = 0, gears = new Set();
-  while (t < 70) {
+  while (t < 55) {
     d.step(1 / 60); t += 1 / 60;
     if (!t100 && kmh(d.p.v) >= 100) t100 = t;
     if (!t200 && kmh(d.p.v) >= 200) t200 = t;

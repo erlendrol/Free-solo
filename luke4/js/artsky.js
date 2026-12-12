@@ -30,6 +30,19 @@
   const hexRGB = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+  // 2D value noise, periodic in x (period px), for rock and snow patches
+  function vnoise(seed, period) {
+    const N = 256, tab = new Float32Array(N * N), r = G.RNG(seed);
+    for (let i = 0; i < N * N; i++) tab[i] = r();
+    return (x, y, sc) => {
+      const fx = x / sc, fy = y / sc, P = Math.max(1, Math.round(period / sc));
+      const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const ix0 = ((x0 % P) + P) % P, ix1 = (ix0 + 1) % P, iy0 = y0 & 255, iy1 = (y0 + 1) & 255;
+      const a = tab[iy0 * N + (ix0 & 255)], b = tab[iy0 * N + (ix1 & 255)], c = tab[iy1 * N + (ix0 & 255)], d = tab[iy1 * N + (ix1 & 255)];
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+  }
   // periodic 1D noise: integer frequencies only, so the layer wraps without a seam
   function wave(seed, W, terms) {
     const r = G.RNG(seed * 977 + 13);
@@ -140,6 +153,7 @@
     const shadowCol = L.kind === 'peaks' || L.kind === 'moor' ? [84, 100, 136] : [24, 32, 44];
     const base = L.col || (L.kind === 'forest' ? [14, 22, 26] : L.kind === 'city' ? [12, 15, 22] : [70, 86, 118]);
     const n2 = wave(L.seed + 5, W, [[60, 1], [97, 0.6], [151, 0.4]]);
+    const vn = vnoise(L.seed + 9, W);
     for (let x = 0; x < W; x++) {
       const h = hs[x] + spikes[x];
       const top = H - h;
@@ -151,10 +165,11 @@
         const depth = (y - top) / Math.max(1, h);            // 0 at the ridge, 1 at the bottom
         let col;
         if (L.kind === 'peaks' || L.kind === 'moor') {
-          // rock ribs running down the slopes, light from the moon side
-          const rib = Math.sin((x + y * (slope > 0 ? 0.7 : -0.7)) * 0.09 + streak * 3) * Math.sin(y * 0.05 + x * 0.013);
-          col = mix(shadowCol, snowCol, G.clamp(lit + rib * 0.18, 0, 1));
-          if (rib > 0.55 && depth > 0.06 && depth < 0.6) col = mix(col, [58, 66, 84], (rib - 0.55) * 1.4);
+          // snow lit from the moon side, rock showing through on steep, noisy patches
+          const nn = vn(x + y * 0.35 * Math.sign(slope || 1), y, 26) * 0.65 + vn(x, y, 9) * 0.35;
+          col = mix(shadowCol, snowCol, G.clamp(lit + (nn - 0.5) * 0.35, 0, 1));
+          const rock = (nn - 0.62) * 3 + Math.min(1, Math.abs(slope) * 0.6) - 0.5;
+          if (rock > 0 && depth > 0.04 && depth < 0.65) col = mix(col, [54, 62, 80], Math.min(0.75, rock));
           if (depth > 0.55 && L.kind === 'peaks') col = mix(col, [26, 34, 44], G.smooth((depth - 0.55) / 0.3) * 0.85);     // forest at the foot
         } else if (forest) {
           col = depth < 0.04 && spikes[x] > 0 ? [18, 26, 28] : mix(base, mix(base, snowCol, 0.5), (Math.sin(x * 0.07 + y * 0.11) > 0.85 ? 0.6 : 0) + lit * 0.12);

@@ -17,7 +17,7 @@
 
   const A = (G.audio = {
     ctx: null, ready: false, engine: null, station: 0, seq: null, songNodes: [],
-    SFX: 0.8, MUSIC: 0.5,
+    SFX: 0.8, MUSIC: 0.72,
 
     unlock() {
       if (!this.ctx) {
@@ -166,7 +166,7 @@
       this.whoosh.g.gain.setTargetAtTime(st.slip ? 0.08 : 0, t, 0.25);
       this.verbSend.gain.setTargetAtTime(st.tunnel ? 0.38 : 0, t, 0.25);
       // the radio steps back when the engine is working hard, and a lot during a crash
-      const duck = 1 - Math.min(0.32, Math.max(0, load) * Math.min(1, rpm / 7000) * 0.3) - (st.spin ? 0.25 : 0);
+      const duck = 1 - Math.min(0.25, Math.max(0, load) * Math.min(1, rpm / 7000) * 0.25) - (st.spin ? 0.25 : 0);
       this.duck.gain.setTargetAtTime(duck, t, 0.3);
     },
     quietCar() {
@@ -336,7 +336,7 @@
           this.setCar(G.carById(opts.car));
           // a scripted drive: idle, full-throttle pulls through the gears, lift-off pops, downshifts with blips
           const S = G.carById(opts.car), steps = Math.floor(secs * 60);
-          const d = new G.Drive({ legs: ['dovre'], mode: 'free', car: opts.car, traffic: false, state: 'run', seed: 3 });
+          const d = new G.Drive({ legs: ['dovre'], mode: 'free', car: opts.car, traffic: false, state: 'run', seed: 3, single: true });
           d.track.curve.fill(0); d.track.y.fill(0);
           for (let k = 0; k < steps; k++) {
             const tt = k / 60;

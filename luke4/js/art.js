@@ -113,7 +113,7 @@
     const lanesStrip = (name, lanes, surf) => strip(name, 512, (c, w) => {
       const hw = lanes * 3.6 / 2 + 0.9, px = (m) => ((m + hw) / (2 * hw)) * w;
       const base = surf === 'wet' ? [42, 45, 52, 0.12] : surf === 'slush' ? [92, 98, 110, 0.35] : [196, 202, 214, 1];
-      const track = surf === 'wet' ? [30, 32, 38, 0.05] : surf === 'slush' ? [62, 66, 76, 0.15] : [150, 158, 174, 0.6];
+      const track = surf === 'wet' ? [30, 32, 38, 0.05] : surf === 'slush' ? [66, 70, 80, 0.15] : [166, 173, 188, 0.62];
       const mid = surf === 'wet' ? [58, 62, 70, 0.25] : surf === 'slush' ? [118, 124, 136, 0.5] : [206, 210, 220, 1];
       const edge = [205, 212, 226, 1];
       for (let x = 0; x < w; x++) {

@@ -324,17 +324,32 @@
     // the mountain face around a tunnel mouth (seen from outside)
     portal(a, res, hw, ra) {
       const gl = G.gl, FR = A.frames, { W } = res;
-      const oL = a.sx + (-hw - 0.3) * a.s, oR = a.sx + (hw + 0.3) * a.s, yC = a.sy - 6.4 * a.s, yT = a.sy - 16 * a.s, yG = a.sy;
-      // the hillside around the mouth: snow over rock, a forest edge on top
-      const col = this.light(ra, 0, a.z, [0.62, 0.66, 0.74]);
-      const wf = FR.white;
-      gl.sprite(Math.min(0, oL - 200 * a.s), yT, Math.max(0, oL - Math.min(0, oL - 200 * a.s)), yG - yT, wf, a.z, col, 0);
-      gl.sprite(oR, yT, Math.max(0, Math.max(W, oR + 200 * a.s) - oR), yG - yT, wf, a.z, col, 0);
-      gl.sprite(oL, yT, oR - oL, yC - yT, wf, a.z, col, 0);
-      const hl = FR.hill, hwid = 150 * a.s, hh = hwid * (hl.h / hl.w);
-      gl.sprite(a.sx - hwid / 2, yT - hh * 0.62, hwid, hh, hl, a.z, this.light(ra, 0, a.z, [0.85, 0.88, 0.95]), 0);
+      const oL = a.sx + (-hw - 0.3) * a.s, oR = a.sx + (hw + 0.3) * a.s, yC = a.sy - 6.4 * a.s, yT = a.sy - 18 * a.s, yG = a.sy;
+      // the hillside around the mouth: rock in tiles of 6 m (snow streaks in the texture), a forest edge on top
+      const rock = FR.rock, col = this.light(ra, 0, a.z, [0.55, 0.58, 0.66]), T = 6 * a.s;
+      const x0 = Math.max(-T, oL - 120 * a.s), x1 = Math.min(W + T, oR + 120 * a.s);
+      let n = 0;
+      for (let y = yT; y < yG - 0.5 && n < 400; y += T) {
+        const th = Math.min(T, yG - y);
+        for (let x = oL - Math.ceil((oL - x0) / T) * T; x < x1 && n < 400; x += T) {
+          if (x + T <= oL || x >= oR || y + th <= yC) {
+            // clip the tile against the opening
+            const cx0 = x, cx1 = x + T;
+            if (y + th > yC && cx1 > oL && cx0 < oR) continue;
+            gl.sprite(x, y, T + 0.5, th + 0.5, th < T ? { u0: rock.u0, v0: rock.v0, u1: rock.u1, v1: rock.v0 + (rock.v1 - rock.v0) * (th / T) } : rock, a.z, col, 0);
+            n++;
+          } else if (y < yC) {
+            const th2 = Math.min(th, yC - y);
+            gl.sprite(x, y, T + 0.5, th2 + 0.5, { u0: rock.u0, v0: rock.v0, u1: rock.u1, v1: rock.v0 + (rock.v1 - rock.v0) * (th2 / T) }, a.z, col, 0);
+            n++;
+          }
+        }
+      }
+      // the side pieces next to the opening (partial tiles)
+      const hl = FR.hill, hwid = 170 * a.s, hh = hwid * (hl.h / hl.w);
+      gl.sprite(a.sx - hwid / 2, yT - hh * 0.66, hwid, hh, hl, a.z, this.light(ra, 0, a.z, [0.85, 0.88, 0.95]), 0);
       // concrete frame
-      const cc = this.light(ra, 0, a.z, [0.85, 0.86, 0.88], 1.5);
+      const wf = FR.white, cc = this.light(ra, 0, a.z, [0.85, 0.86, 0.88], 1.5);
       gl.sprite(oL - 0.7 * a.s, yC - 0.8 * a.s, oR - oL + 1.4 * a.s, 0.8 * a.s, wf, a.z, cc, 0);
       gl.sprite(oL - 0.7 * a.s, yC, 0.7 * a.s, yG - yC, wf, a.z, cc, 0);
       gl.sprite(oR, yC, 0.7 * a.s, yG - yC, wf, a.z, cc, 0);
@@ -425,8 +440,8 @@
         for (const hd of f.head) {
           const hx = left + (flip ? 1 - hd[0] : hd[0]) * w, hyy = top + hd[1] * h;
           const g = 3.2 * s;
-          gl.sprite(hx - g * 0.5, hyy - g * 0.12, g, g * 0.3, FR.lamphead, z, G.rgba(lc[0], lc[1], lc[2], 1), 3);
-          gl.sprite(hx - g * 1.6, hyy - g * 1.2, g * 3.2, g * 2.4, FR.glow, z, G.rgba(lc[0] * 0.6, lc[1] * 0.6, lc[2] * 0.6, 0), 3);
+          gl.sprite(hx - g * 0.3, hyy - g * 0.06, g * 0.6, g * 0.16, FR.lamphead, z, G.rgba(lc[0], lc[1], lc[2], 1), 3);
+          gl.sprite(hx - g * 1.3, hyy - g * 1.25, g * 2.6, g * 2.6, FR.glow, z, G.rgba(lc[0] * 0.5, lc[1] * 0.5, lc[2] * 0.5, 0), 3);
           const ch = 9.6 * s;
           gl.sprite(hx - ch * 0.42, hyy, ch * 0.84, ch, FR.cone, z, G.rgba(lc[0] * 0.5, lc[1] * 0.5, lc[2] * 0.5, 0), 3);
         }
@@ -644,7 +659,7 @@
       }
       if (braking && M.brake3) { const b3 = M.brake3, bw = b3[2] * cell.sc / cell.w * w; gl.sprite(left + b3[0] * w - bw / 2, top + b3[1] * h - 0.006 * h * 4, bw, 0.012 * h * 4, FR.white, CAMD, G.rgba(1, 0.12, 0.06, 1), 2); gl.sprite(left + b3[0] * w - bw, top + b3[1] * h - bw * 0.3, bw * 2, bw * 0.6, FR.glow, CAMD, G.rgba(0.6, 0.05, 0.02, 0), 2); }
       // wet road: the tail lights reflected
-      if (this.wet > 0.3) for (const tp of M.tails) { const g = w * 0.035; gl.sprite(left + tp[0] * w - g, sy + w * 0.02, g * 2, w * 0.16, FR.streak, CAMD, G.rgba(0.22 * this.wet * li, 0.02, 0.01, 0), 2); }
+      if (this.wet > 0.3) for (const tp of M.tails) { const g = w * 0.03; gl.sprite(left + tp[0] * w - g, sy + w * 0.035, g * 2, w * 0.1, FR.streak, CAMD, G.rgba(0.1 * this.wet * li, 0.01, 0.005, 0), 2); }
       // exhaust: vapour in the cold, a flash of flame on overrun
       this.exhaustPos = M.exhaust.map((e) => [left + e[0] * w, top + e[1] * h]);
       this.carScreen = { sx, sy, w, h, left, top, s };

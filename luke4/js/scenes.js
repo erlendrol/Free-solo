@@ -229,7 +229,7 @@
       ui.text(ctx, cc[0], W / 2, this.buttons.find((b) => b.swatch).y - 10 * u, { size: 11 * u, weight: 800, align: 'center', spacing: 2, color: '#e8eeff' });
     },
     topSpeed(spec) {
-      const d = new G.Drive({ legs: ['oslo'], mode: 'free', car: spec.id, traffic: false, state: 'run' });
+      const d = new G.Drive({ legs: ['oslo'], mode: 'free', car: spec.id, traffic: false, state: 'run', single: true });
       if (spec._top) return spec._top;
       d.track.curve.fill(0); d.track.y.fill(0);
       for (let k = 0; k < 60 * 70; k++) d.sub(1 / 60);

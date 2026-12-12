@@ -183,28 +183,39 @@
       const XL = (m) => X(m), LY = (m) => Y(m) + CH;     // light layer one row down
       const sideDir = pose > 0 ? -1 : 1;                 // which flank we see
       const sideW = Math.abs(pose) * 0.085;
+      // the body outline, rounded through the measured points (quadratic curves via the midpoints)
       const outline = (cc, yoff, grow) => {
+        const B = M.body, pts = [];
+        for (const [hx, y] of B) pts.push([X(hx + (grow || 0)), Y(y) + yoff]);
+        for (let i = B.length - 1; i >= 0; i--) pts.push([X(-B[i][0] - (grow || 0)), Y(B[i][1]) + yoff]);
+        const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         cc.beginPath();
-        const B = M.body;
-        B.forEach(([hx, y], i) => { const px = X(hx + (grow || 0)), py = Y(y) + yoff; i ? cc.lineTo(px, py) : cc.moveTo(px, py); });
-        for (let i = B.length - 1; i >= 0; i--) cc.lineTo(X(-B[i][0] - (grow || 0)), Y(B[i][1]) + yoff);
+        const m0 = mid(pts[n - 1], pts[0]);
+        cc.moveTo(m0[0], m0[1]);
+        for (let i = 0; i < n; i++) { const p1 = pts[i], m = mid(p1, pts[(i + 1) % n]); cc.quadraticCurveTo(p1[0], p1[1], m[0], m[1]); }
         cc.closePath();
       };
       c.save();
       c.beginPath(); c.rect(ox, oy, CW, CH); c.clip();
       // tyres (rear), and the front tyre peeking out on the flank we see
-      c.fillStyle = '#0e0f12';
-      for (const s of [-1, 1]) { rr(c, X(s * 0.76) - 0.15 * SC, Y(0.36), 0.3 * SC, 0.36 * SC, 10); c.fill(); }
-      if (pose) { rr(c, X(sideDir * (0.84 + sideW * 2.2)) - 0.1 * SC, Y(0.3), 0.2 * SC, 0.3 * SC, 8); c.fill(); }
-      // the flank
+      for (const s of [-1, 1]) {
+        c.fillStyle = '#0d0e11'; rr(c, X(s * 0.76) - 0.15 * SC, Y(0.38), 0.3 * SC, 0.38 * SC, 14); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.07)'; for (let k = 0; k < 5; k++) c.fillRect(X(s * 0.76) - 0.12 * SC + k * 0.06 * SC, Y(0.3), 0.025 * SC, 0.26 * SC);
+        c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(X(s * 0.76) - 0.15 * SC + 4, Y(0.38) + 6, 3, 0.3 * SC);
+      }
+      if (pose) { c.fillStyle = '#0d0e11'; rr(c, X(sideDir * (0.84 + sideW * 2.2)) - 0.1 * SC, Y(0.3), 0.2 * SC, 0.3 * SC, 10); c.fill(); }
+      // the flank (lower body only), seen when the car is yawed
       if (pose) {
+        const B = M.body.filter(([, y]) => y <= M.deck + 0.04);
+        const pts = [];
+        for (const [hx, y] of B) pts.push([X(sideDir * (hx - 0.02)), Y(y)]);
+        for (let i = B.length - 1; i >= 0; i--) { const [hx, y] = B[i]; pts.push([X(sideDir * (hx + sideW * 1.5 * Math.min(1, (y + 0.2) / 0.7))), Y(y) + 3]); }
+        const n = pts.length, mid = (p1, p2) => [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
         c.beginPath();
-        const B = M.body;
-        B.forEach(([hx, y], i) => { const px = X(sideDir * hx), py = Y(y); i ? c.lineTo(px, py) : c.moveTo(px, py); });
-        for (let i = B.length - 1; i >= 0; i--) c.lineTo(X(sideDir * (B[i][0] + sideW * (B[i][1] < 1.0 ? 1.6 : 0.6))), Y(B[i][1]) + 2);
+        const m0 = mid(pts[n - 1], pts[0]); c.moveTo(m0[0], m0[1]);
+        for (let i = 0; i < n; i++) { const p1 = pts[i], m = mid(p1, pts[(i + 1) % n]); c.quadraticCurveTo(p1[0], p1[1], m[0], m[1]); }
         c.closePath();
-        c.fillStyle = shade(0.55); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(Math.min(X(sideDir * 0.9), X(sideDir * (0.9 + sideW * 1.6))), Y(0.72), Math.abs(sideW * 1.6 * SC * sx), 3);
+        c.fillStyle = lg(c, 0, Y(M.deck), 0, Y(0.15), [[0, shade(0.8)], [0.5, shade(0.62)], [1, shade(0.4)]]); c.fill();
       }
       // body
       outline(c, 0);
@@ -224,6 +235,20 @@
       poly(c, [[X(-gb), Y(gy0)], [X(-gt), Y(gy1)], [X(gt), Y(gy1)], [X(gb), Y(gy0)]]); c.fill();
       c.fillStyle = 'rgba(210,225,255,0.16)'; poly(c, [[X(-gb * 0.55), Y(gy0)], [X(-gt * 0.1), Y(gy1)], [X(gt * 0.18), Y(gy1)], [X(-gb * 0.25), Y(gy0)]]); c.fill();
       c.fillStyle = 'rgba(210,225,255,0.08)'; poly(c, [[X(gb * 0.35), Y(gy0)], [X(gt * 0.55), Y(gy1)], [X(gt * 0.68), Y(gy1)], [X(gb * 0.5), Y(gy0)]]); c.fill();
+      // the roof seen from slightly above: a soft sheen; mirrors sticking out at the base of the glass
+      c.fillStyle = lg(c, 0, Y(M.body[M.body.length - 1][1]), 0, Y(gy1), [[0, 'rgba(255,255,255,0.32)'], [1, 'rgba(255,255,255,0.04)']]);
+      poly(c, [[X(-gt * 1.05), Y(gy1)], [X(-gt * 0.7), Y(M.body[M.body.length - 1][1] - 0.01)], [X(gt * 0.7), Y(M.body[M.body.length - 1][1] - 0.01)], [X(gt * 1.05), Y(gy1)]]); c.fill();
+      for (const sd of [-1, 1]) {
+        const mx = X(sd * (gb + 0.2)), my = Y(gy0 + 0.08);
+        c.fillStyle = '#15171c'; c.fillRect(Math.min(mx, X(sd * gb)), my - 0.008 * SC, Math.abs(X(sd * gb) - mx), 0.016 * SC);
+        c.fillStyle = shade(0.85); rr(c, mx - 0.055 * SC, my - 0.035 * SC, 0.11 * SC, 0.07 * SC, 5); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(mx - 0.045 * SC, my - 0.03 * SC, 0.09 * SC, 2);
+      }
+      // a crease between the upper body and the bumper
+      c.save(); outline(c, 0); c.clip();
+      c.fillStyle = 'rgba(0,0,0,0.38)'; c.fillRect(X(-0.95), Y(0.37), 1.9 * SC * sx, 3);
+      c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(X(-0.95), Y(0.37) - 3, 1.9 * SC * sx, 2);
+      c.restore();
       // third brake light housing, dark
       if (M.brake3) { const [bx, by, bw, bh] = M.brake3; c.fillStyle = '#2a1010'; rr(c, X(bx - bw / 2), Y(by + bh / 2), bw * SC * sx, bh * SC, 3); c.fill(); }
       // roof: snow dusting, the double bubble
