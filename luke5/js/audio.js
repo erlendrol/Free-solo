@@ -29,9 +29,9 @@
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -14; comp.ratio.value = 3.5; comp.attack.value = 0.003; comp.release.value = 0.2;
       const lim = c.createDynamicsCompressor();
-      lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+      lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
       comp.connect(lim); lim.connect(c.destination);
-      this.master = c.createGain(); this.master.gain.value = 0.9; this.master.connect(comp);
+      this.master = c.createGain(); this.master.gain.value = 0.8; this.master.connect(comp);
       this.sfxBus = c.createGain(); this.sfxBus.connect(this.master);
       this.musicBus = c.createGain(); this.musicBus.connect(this.master);
       this.crowdBus = c.createGain(); this.crowdBus.connect(this.sfxBus);
@@ -212,8 +212,8 @@
     },
     _shot(t, d, big) {
       // a sharp crack, a low thump and the room
-      const n = this._noise(t, big ? 0.09 : 0.06, 'highpass', 900, 0.7, big ? 0.9 : 0.75, d, 0.0005);
-      this._tone(t, 'sine', 160, 50, 0.12, 0.6, d, 0.001);
+      const n = this._noise(t, big ? 0.09 : 0.06, 'highpass', 900, 0.7, big ? 0.5 : 0.42, d, 0.002);
+      this._tone(t, 'sine', 160, 50, 0.12, 0.38, d, 0.003);
       if (this.room) n.g.connect(this.room);
     },
 

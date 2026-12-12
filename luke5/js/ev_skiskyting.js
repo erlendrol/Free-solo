@@ -151,7 +151,7 @@
       for (let i = Math.floor(xl / slot) - 1; i <= Math.ceil(xr / slot) + 1; i++) {
         if (G.hash(i, 31) < 0.3) continue;
         const x = i * slot + G.hash(i, 32) * 2, h = 5 + G.hash(i, 33) * 5;
-        const img = G.art.prop('btree|' + (i % 4 + 4) % 4 + '|' + Math.round(ppm), 4 * ppm, 10 * ppm, (x2, w, hh) => G.art.spruce(x2, w / 2, hh, hh * 0.96, 700 + ((i % 4 + 4) % 4), { col: '#173248', dark: '#0f2236', snow: '#d4e0f4' }));
+        const img = G.art.prop('btree|' + (i % 4 + 4) % 4, 4 * 45, 10 * 45, (x2, w, hh) => G.art.spruce(x2, w / 2, hh, hh * 0.96, 700 + ((i % 4 + 4) % 4), { col: '#173248', dark: '#0f2236', snow: '#d4e0f4' }));
         const sc = h / 10;
         ctx.drawImage(img, X(x) - 2 * ppm * sc, Y(BI.e(x) + 0.2) - band - 10 * ppm * sc, 4 * ppm * sc, 10 * ppm * sc);
       }
@@ -179,7 +179,7 @@
       for (let d = 50; d <= 400; d += 50) {
         const x = d;
         if (x < xl || x > xr) continue;
-        const b = G.art.prop('kmb|' + d + '|' + Math.round(ppm), 1.6 * ppm, 0.8 * ppm, (x2, w, h) => { x2.fillStyle = '#1f4fb0'; x2.fillRect(0, 0, w, h); x2.fillStyle = '#fff'; x2.font = `900 ${h * 0.6}px Arial`; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText((d > 200 ? d - 200 : d) + ' m', w / 2, h / 2 + 1); });
+        const b = G.art.prop('kmb|' + d + '|' + G.pq(ppm), 1.6 * G.pq(ppm), 0.8 * G.pq(ppm), (x2, w, h) => { x2.fillStyle = '#1f4fb0'; x2.fillRect(0, 0, w, h); x2.fillStyle = '#fff'; x2.font = `900 ${h * 0.6}px Arial`; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText((d > 200 ? d - 200 : d) + ' m', w / 2, h / 2 + 1); });
         ctx.fillStyle = '#3a3a48'; ctx.fillRect(X(x) - 1, Y(BI.e(x)) - band - 1.6 * ppm, 2, 1.6 * ppm);
         ctx.drawImage(b, X(x) - 0.8 * ppm, Y(BI.e(x)) - band - 2.2 * ppm, 1.6 * ppm, 0.8 * ppm);
       }
@@ -199,7 +199,7 @@
       for (let i = Math.floor(xl / fs) - 1; i <= Math.ceil(xr / fs) + 1; i++) {
         if (G.hash(i, 41) < 0.72) continue;
         const x = i * fs + G.hash(i, 42) * 4, h = 2.6 + G.hash(i, 43) * 1.6;
-        const img = G.art.prop('ftree|' + (i % 3 + 3) % 3 + '|' + Math.round(ppm), 4 * ppm, 10 * ppm, (x2, w, hh) => G.art.spruce(x2, w / 2, hh, hh * 0.96, 800 + ((i % 3 + 3) % 3), { col: '#0c1e30', dark: '#061424', snow: '#b8c8e8', trunk: '#050a12' }));
+        const img = G.art.prop('ftree|' + (i % 3 + 3) % 3, 4 * 45, 10 * 45, (x2, w, hh) => G.art.spruce(x2, w / 2, hh, hh * 0.96, 800 + ((i % 3 + 3) % 3), { col: '#0c1e30', dark: '#061424', snow: '#b8c8e8', trunk: '#050a12' }));
         const sc = h / 10;
         ctx.drawImage(img, X(x) - 2 * ppm * sc * 1.2, Y(BI.e(x)) + 3.6 * ppm - 10 * ppm * sc, 4 * ppm * sc * 1.2, 10 * ppm * sc);
       }
@@ -249,7 +249,7 @@
       }
       // the shooting mats with the range sign at s = 200
       if (X(200) > -200 && X(200) < G.W + 200) {
-        const img = G.art.prop('rangehut|' + Math.round(ppm), 8 * ppm, 4 * ppm, (x, w, h) => {
+        const img = G.art.prop('rangehut|' + G.pq(ppm), 8 * G.pq(ppm), 4 * G.pq(ppm), (x, w, h) => {
           x.fillStyle = '#4a3226'; x.fillRect(0, h * 0.3, w, h * 0.7);
           x.fillStyle = '#eef4ff'; x.fillRect(-2, h * 0.24, w + 4, h * 0.1);
           x.fillStyle = '#ffe08a'; x.font = `900 ${h * 0.22}px Arial`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SKYTEBANE', w / 2, h * 0.55);
@@ -355,7 +355,8 @@
       const y = sf.t + 64 * u;
       for (let i = 0; i < 5; i++) {
         const x = W / 2 + (i - 2) * 22 * u, v = s.shots[i];
-        G.ui.fillRR(ctx, x - 8 * u, y - 8 * u, 16 * u, 16 * u, 8 * u, v === true ? '#ffffff' : v === false ? '#e8403a' : 'rgba(10,12,24,0.8)');
+        G.ui.fillRR(ctx, x - 9 * u, y - 9 * u, 18 * u, 18 * u, 9 * u, 'rgba(255,255,255,0.35)');
+        G.ui.fillRR(ctx, x - 7 * u, y - 7 * u, 14 * u, 14 * u, 7 * u, v === true ? '#ffffff' : v === false ? '#e8403a' : '#14161e');
       }
       const hrX = W / 2 + 72 * u;
       const beat = 1 + 0.18 * Math.exp(-(((this.t * s.hr / 60) % 1) * 7));
@@ -408,9 +409,9 @@
     }
     fingers() {
       const s = this.sim, W = G.W, H = G.H;
-      if (s.phase === 'range') { const A = s.aim; return [{ x: W * 0.72, y: H * 0.62, down: !!A.holding, since: A.holding ? A.holdT : null, label: A.phase === 'aim' ? (A.holding ? 'SLIPP = SKUDD' : 'TRYKK OG HOLD') : '' }]; }
-      if (s.tuck) return [{ x: W * 0.5, y: H * 0.66, down: true, since: null, label: 'HOLD = HUK' }];
-      return [{ x: s.lastFoot === 0 ? W * 0.25 : W * 0.75, y: H * 0.66, down: s.t - s.lastPush < 0.12, since: s.t - s.lastPush, label: 'V – H – V – H' }];
+      if (s.phase === 'range') { const A = s.aim; return [{ x: W * 0.78, y: H * 0.42, down: !!A.holding, since: A.holding ? A.holdT : null, label: A.phase === 'aim' ? (A.holding ? 'SLIPP = SKUDD' : 'TRYKK OG HOLD') : '' }]; }
+      if (s.tuck) return [{ x: W * 0.5, y: H * 0.42, down: true, since: null, label: 'HOLD = HUK' }];
+      return [{ x: s.lastFoot === 0 ? W * 0.25 : W * 0.75, y: H * 0.42, down: s.t - s.lastPush < 0.12, since: s.t - s.lastPush, label: 'V – H – V – H' }];
     }
   }
   G.BiathlonRun = BiathlonRun;

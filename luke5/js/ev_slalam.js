@@ -271,7 +271,7 @@
       const s = this.sim, W = G.W, H = G.H;
       const x = s.L && s.R ? W * 0.5 : s.L ? W * 0.22 : s.R ? W * 0.78 : W * 0.5;
       const label = s.L && s.R ? 'BEGGE = BREMS' : s.L ? 'HOLD VENSTRE' : s.R ? 'HOLD HØYRE' : 'SLIPP = FART';
-      return [{ x, y: H * 0.7, down: s.L || s.R, since: null, label }];
+      return [{ x, y: H * 0.45, down: s.L || s.R, since: null, label }];
     }
   }
   G.SlalomRun = SlalomRun;

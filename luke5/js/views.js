@@ -86,9 +86,9 @@
   // ---------- the backdrop: sky + aurora + strips with parallax ----------
   // strips are created once per kind and kept (their chunks are cached per device scale)
   const strips = {};
-  G.strip = function (name, h, paint, max, period) {
+  G.strip = function (name, h, paint, max, period, res) {
     const key = name + '|' + Math.round(h);
-    if (!strips[key]) strips[key] = new G.Strip({ h, cw: 320, paint, max: max || 12, period });
+    if (!strips[key]) strips[key] = new G.Strip({ h, cw: 320, paint, max: max || 12, period, res });
     return strips[key];
   };
   // o: { horizon (screen y of the far horizon), camX (world css px), camY (css px, + = camera moved down), aurora (0..1) }
@@ -102,17 +102,17 @@
     const cx = o.camX || 0, cy = o.camY || 0;
     // far mountains
     const mh = Math.round(Math.min(H * 0.32, 230 * u));
-    const M = G.strip('mtn' + (o.seed || 0), mh, (x, x0, w, h) => G.art.paintMountains(x, x0, w, h, { seed: 1.7 + (o.seed || 0) }));
+    const M = G.strip('mtn' + (o.seed || 0), mh, (x, x0, w, h) => G.art.paintMountains(x, x0, w, h, { seed: 1.7 + (o.seed || 0) }), 12, 0, 0.6);
     M.draw(ctx, -cx * 0.06, hz - mh + 6 - cy * 0.04);
     // a nearer ridge, darker
     const rh = Math.round(mh * 0.72);
-    const R = G.strip('ridge' + (o.seed || 0), rh, (x, x0, w, h) => G.art.paintMountains(x, x0, w, h, { seed: 4.2 + (o.seed || 0), amp: 0.6, col: '#141e3c', lit: '#2c3a66', snow: '#8a9acb', snowSh: '#4e5f90', haze: '#1c2856' }));
+    const R = G.strip('ridge' + (o.seed || 0), rh, (x, x0, w, h) => G.art.paintMountains(x, x0, w, h, { seed: 4.2 + (o.seed || 0), amp: 0.6, col: '#141e3c', lit: '#2c3a66', snow: '#8a9acb', snowSh: '#4e5f90', haze: '#1c2856' }), 12, 0, 0.65);
     R.draw(ctx, -cx * 0.1, hz - rh + 14 - cy * 0.07);
     let y = hz + 6, bottom = hz - rh + 14 - cy * 0.07 + rh;
     if (bottom < H) { ctx.fillStyle = '#1c2856'; ctx.fillRect(0, bottom - 1, G.W, H - bottom + 1); }
     if (o.town) {
       const th = Math.round(Math.min(H * 0.2, 120 * u));
-      const T = G.strip('town' + (o.seed || 0), th, (x, x0, w, h) => G.art.paintTown(x, x0, w, h, { seed: 21 + (o.seed || 0), dim: 0.25 }));
+      const T = G.strip('town' + (o.seed || 0), th, (x, x0, w, h) => G.art.paintTown(x, x0, w, h, { seed: 21 + (o.seed || 0), dim: 0.25 }), 12, 0, 0.8);
       const ty = y - th * 0.8 - cy * 0.1;
       T.draw(ctx, -cx * 0.16, ty);
       if (ty + th < H) { ctx.fillStyle = '#a9b8dc'; ctx.fillRect(0, ty + th - 1, G.W, H - ty - th + 1); }
@@ -120,7 +120,7 @@
     }
     if (o.forest !== false) {
       const fh = Math.round(Math.min(H * 0.3, 200 * u));
-      const F = G.strip('forest' + (o.seed || 0), fh, (x, x0, w, h) => G.art.paintForest(x, x0, w, h, { seed: 5 + (o.seed || 0), cabins: true, ground: 0.6, tree: 0.4 }));
+      const F = G.strip('forest' + (o.seed || 0), fh, (x, x0, w, h) => G.art.paintForest(x, x0, w, h, { seed: 5 + (o.seed || 0), cabins: true, ground: 0.6, tree: 0.4 }), 12, 0, 0.75);
       const fy = y - fh * 0.45 - cy * 0.2;
       F.draw(ctx, -cx * (o.forestF || 0.3), fy);
       if (fy + fh < H) { ctx.fillStyle = '#8292c0'; ctx.fillRect(0, fy + fh - 1, G.W, H - fy - fh + 1); }

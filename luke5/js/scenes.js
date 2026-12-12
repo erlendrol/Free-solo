@@ -300,6 +300,7 @@
       this.stateT = 0;
       this.run = null;
       this.demo = ad.makeRun(c, this.turn, true);
+      this.demo.hideHud = true;
       this.demoT = 0;
       if (this.turn.kind === 'cpuwatch') { this.startRun(); return; }
       this.layout();
@@ -406,7 +407,7 @@
         this.demoT += dt;
         if (this.demo) {
           this.demo.update(dt);
-          if (this.demo.done || this.demoT > (this.demo.demoLen || 9)) { this.demo = this.ad.makeRun(this.c, this.turn, true); this.demoT = 0; }
+          if (this.demo.done || this.demoT > (this.demo.demoLen || 9)) { this.demo = this.ad.makeRun(this.c, this.turn, true); this.demo.hideHud = true; this.demoT = 0; }
         }
         G.audio.crowd(0.25); G.audio.quiet();
         return;
@@ -836,6 +837,11 @@
       for (let i = 0; i < t * 60; i++) { G.art.aurora.update(1 / 60); this.run.update(1 / 60); }
     },
     update(dt) { if (!this.p.freeze) { G.art.aurora.update(dt); this.run.update(dt); } },
-    render(ctx) { this.run.render(ctx); if (this.p.finger && this.run.fingers) for (const f of this.run.fingers()) G.drawFinger(ctx, f, G.time); },
+    render(ctx) {
+      if (this.p.nohud) this.run.hideHud = true;
+      this.run.render(ctx);
+      if (this.p.finger && this.run.fingers) for (const f of this.run.fingers()) G.drawFinger(ctx, f, G.time);
+      if (this.p.logo) { const size = Math.min(G.W * 0.1, G.H * 0.15) * +this.p.logo; UI().logo(ctx, G.W / 2, G.H * 0.16 + size * 0.2, size, 1.2); }
+    },
   };
 })();

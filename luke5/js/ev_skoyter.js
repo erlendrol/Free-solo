@@ -152,7 +152,7 @@
       G.backdrop(ctx, { horizon: H * 0.36, camX: c.x * 6 + turn * G.W * 1.3, camY: 0, town: true, seed: 1, forest: false });
       // the stands with the crowd behind the boards (a repeating set of painted chunks)
       const sh = Math.round(H * 0.22), sy = yb - sh - H * 0.035;
-      const ST = G.strip('stands', sh, (x, x0, w, h, v) => G.art.paintCrowd(x, x0, w, h, { seed: 500, rows: 3 }, v), 14, 6);
+      const ST = G.strip('stands', sh, (x, x0, w, h, v) => G.art.paintCrowd(x, x0, w, h, { seed: 500, rows: 3 }, v), 14, 6, 0.85);
       ST.draw(ctx, -c.x * c.ppm * 0.78, sy, () => this.crowdFrame);
       // floodlight masts behind the stands (parallax 0.6)
       for (let i = -1; i < 4; i++) {
@@ -168,9 +168,9 @@
       ctx.fillStyle = g; ctx.fillRect(0, yb, W, H - yb);
       // light pools reflected in the ice
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = -1; i < 5; i++) {
+      if (!G.lowFx()) for (let i = 0; i < 4; i++) {
         const px = ((i * 420 - c.x * c.ppm * 0.6) % (420 * 4) + 420 * 4) % (420 * 4) - 200;
-        ctx.globalAlpha = 0.28; ctx.drawImage(G.art.spr.pool, px - 120, yb + 4, 240, H - yb);
+        ctx.globalAlpha = 0.28; ctx.drawImage(G.art.spr.pool, px - 100, yb + 4, 200, (H - yb) * 0.8);
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       // depth: 0 at the boards, 1 at the bottom. Screen x of world x at depth d
@@ -261,14 +261,14 @@
         if (!k.screen) continue;
         const seat = this.seats[i], S = G.SEATS[seat];
         const txt = (this.o.names ? this.o.names[i] : S.name) + (k.time == null && s.phase === 'race' ? '  ' + Math.round(k.v * 3.6) + ' km/t' : '');
-        const x = G.clamp(k.screen[0], 80 * u, W - 80 * u), y = Math.max(sf.t + 120 * u, k.screen[1] - 18 * u);
+        const x = G.clamp(k.screen[0], 80 * u, W - 80 * u), y = Math.max(sf.t + 84 * u, k.screen[1] - 18 * u);
         UI.text(ctx, txt, x, y, { size: 14 * u, weight: 900, align: 'center', color: S.light, sd: 1.5 });
         for (const p of this.pops) if (p.i === i) {
           const a = Math.min(1, p.t * 8, (p.life - p.t) * 3);
           UI.text(ctx, p.text, x, y - 26 * u - p.t * 18 * u, { size: p.size * u, weight: 900, align: 'center', color: p.col, alpha: a, sd: 2 });
         }
       }
-      if (this.best && !this.demo) UI.text(ctx, 'BESTE: ' + G.fmtTime(this.best.time) + ' (' + G.SEATS[this.best.seat].name + ')', W / 2, sf.t + 148 * u, { size: 12 * u, weight: 800, align: 'center', color: '#c8d4ff', shadow: false });
+      if (this.best && !this.demo) UI.text(ctx, 'BESTE: ' + G.fmtTime(this.best.time) + ' (' + G.SEATS[this.best.seat].name + ')', W / 2, sf.t + 60 * u, { size: 12 * u, weight: 800, align: 'center', color: '#c8d4ff', shadow: false });
       // the foot pads (players only)
       if (this.demo) return;
       const hs = [0, 1].filter((i) => this.humans[i]);
@@ -352,7 +352,7 @@
       const down = k.lean != null || (s.t - k.lastPush < 0.12 && k.stride > 0);
       const x = w.act === 'foot' ? (k.lastFoot === 0 ? W * 0.25 : W * 0.75) : W * 0.25;
       const label = s.phase !== 'race' ? '' : k.lean ? (w.act === 'release' ? 'SLIPP' : 'HOLD') : w.act === 'lean' ? 'SVING: HOLD' : 'V – H – V – H';
-      return [{ x, y: H * 0.66, down, since: s.t - k.lastPush, label }];
+      return [{ x, y: H * 0.42, down, since: s.t - k.lastPush, label }];
     }
   }
   G.SkateRun = SkateRun;

@@ -216,11 +216,11 @@
   };
   function q(v, s) { return v == null ? 'n' : Math.round(v / s); }
   function pic(kind, P, look, ppm, B, paint) {
-    const k = G.rs, ppmQ = Math.max(4, Math.round(ppm));
+    const k = G.rs, ppmQ = Math.max(4, Math.round(G.pq(ppm)));
     const key = [kind, look.key, ppmQ, k, q(P.torso, 0.03), q(P.head, 0.05), q(P.lt, 0.03), q(P.lk, 0.03), q(P.la, 0.05), q(P.rt, 0.03), q(P.rk, 0.03), q(P.ra, 0.05),
       q(P.lu, 0.04), q(P.le, 0.05), q(P.ru, 0.04), q(P.re, 0.05), q(P.lsa, 0.03), q(P.rsa, 0.03), q(P.pole, 0.05), q(P.lean, 0.04), q(P.tuck, 0.1), P.plow ? 1 : 0, P.poles === false ? 0 : 1].join('|');
     let e = cache.get(key);
-    if (e) { cache.delete(key); cache.set(key, e); return e; }
+    if (e) { cache.delete(key); cache.set(key, e); e.ax = B.l * ppm; e.ay = B.t * ppm; e.w = (B.l + B.r) * ppm; e.h = (B.t + B.b) * ppm; return e; }
     const c = document.createElement('canvas');
     c.width = Math.ceil((B.l + B.r) * ppmQ * k); c.height = Math.ceil((B.t + B.b) * ppmQ * k);
     const x = c.getContext('2d');

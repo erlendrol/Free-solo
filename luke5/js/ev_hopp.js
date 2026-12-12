@@ -170,7 +170,7 @@
       // judges' tower beside the K point (behind the slope)
       {
         const jx = 74, gy = H.y(jx) + 0.6, tw = 5.5 * ppm, th = 8.4 * ppm;
-        const img = G.art.prop('judges|' + Math.round(ppm), 5.5 * ppm, 9.6 * ppm, (x, w, h) => {
+        const img = G.art.prop('judges|' + G.pq(ppm), 5.5 * G.pq(ppm), 9.6 * G.pq(ppm), (x, w, h) => {
           const th2 = h * 0.85;
           x.fillStyle = '#5a3424'; x.fillRect(w * 0.1, h - th2, w * 0.8, th2);
           x.fillStyle = 'rgba(0,0,0,0.15)'; for (let i = 0; i < 9; i++) x.fillRect(w * 0.1 + i * w * 0.09, h - th2, 1, th2);
@@ -213,7 +213,7 @@
           const w = d === H.K ? 0.35 : 0.16;
           ctx.fillStyle = col; ctx.fillRect(sx - w * ppm / 2, sy - band, w * ppm, band);
           if (d % 10 === 0) {
-            const b = G.art.prop('dm|' + d + '|' + Math.round(ppm), 2.2 * ppm, 1.1 * ppm, (x2, w2, h2) => {
+            const b = G.art.prop('dm|' + d + '|' + G.pq(ppm), 2.2 * G.pq(ppm), 1.1 * G.pq(ppm), (x2, w2, h2) => {
               x2.fillStyle = d === H.K || d === H.HS ? '#d82838' : '#1f4fb0'; x2.fillRect(0, 0, w2, h2);
               x2.fillStyle = '#fff'; x2.font = `900 ${h2 * 0.75}px Arial`; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText(String(d), w2 / 2, h2 / 2 + 1);
             });
@@ -252,7 +252,7 @@
         if (G.hash(i, 71) < 0.35) continue;
         const x = i * slot + G.hash(i, 72) * 8, hgt = 7 + G.hash(i, 73) * 6;
         const gy = groundY(x) - 7 - G.hash(i, 74) * 5;
-        const img = G.art.prop('fgtree|' + (i % 5) + '|' + Math.round(ppm), 6 * ppm, 13 * ppm, (x2, w, h) => G.art.spruce(x2, w / 2, h, h * 0.95, 900 + (i % 5), { col: '#0e2236', dark: '#08182a', snow: '#c8d6f0', trunk: '#0a0f1a' }));
+        const img = G.art.prop('fgtree|' + (i % 5), 6 * 30, 13 * 30, (x2, w, h) => G.art.spruce(x2, w / 2, h, h * 0.95, 900 + (i % 5), { col: '#0e2236', dark: '#08182a', snow: '#c8d6f0', trunk: '#0a0f1a' }));
         const sc = hgt / 13;
         ctx.drawImage(img, X(x) - 3 * ppm * sc, Y(gy) - 13 * ppm * sc, 6 * ppm * sc, 13 * ppm * sc);
       }
@@ -332,7 +332,7 @@
       // the start tower at the top
       const tx = ix[ix.length - 1], ty = iy[iy.length - 1];
       if (tx > xl - 12 && tx < xr + 4) {
-        const img = G.art.prop('tower|' + Math.round(ppm), 10 * ppm, 12 * ppm, (x, w, h) => {
+        const img = G.art.prop('tower|' + G.pq(ppm), 10 * G.pq(ppm), 12 * G.pq(ppm), (x, w, h) => {
           x.fillStyle = '#4a3226'; x.fillRect(w * 0.15, h * 0.35, w * 0.7, h * 0.65);
           x.fillStyle = 'rgba(0,0,0,0.2)'; for (let i = 0; i < 7; i++) x.fillRect(w * 0.15 + i * w * 0.1, h * 0.35, 1.2, h * 0.65);
           x.fillStyle = '#2a2030'; x.beginPath(); x.moveTo(w * 0.05, h * 0.37); x.lineTo(w * 0.5, h * 0.12); x.lineTo(w * 0.95, h * 0.37); x.fill();
@@ -368,6 +368,16 @@
         ctx.globalAlpha = G.clamp(1 - h / 30, 0.15, 0.7);
         ctx.drawImage(G.art.spr.shadow, X(s.x) - sh, Y(gy) - band * 0.5 - sh * 0.25, sh * 2, sh * 0.5);
         ctx.globalAlpha = 1;
+      }
+      // speed lines behind the jumper in flight (thin quads, no strokes)
+      if (s.phase === 'air' && s.tJump != null) {
+        const v = Math.hypot(s.vx, s.vy), ux = -s.vx / v, uy = s.vy / v;
+        ctx.fillStyle = 'rgba(230,240,255,0.22)';
+        for (let i = 0; i < 4; i++) {
+          const off = (i - 1.5) * 0.35 * ppm, len = (1.6 + ((this.t * 7 + i * 0.37) % 1) * 1.6) * ppm;
+          const bx = sx - uy * off + ux * ppm * 0.9, by = sy + ux * off * 0 + uy * ppm * 0.9 + off;
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + ux * len, by + uy * len); ctx.lineTo(bx + ux * len, by + uy * len + 1.5); ctx.lineTo(bx, by + 1.5); ctx.closePath(); ctx.fill();
+        }
       }
       G.fig.draw(ctx, e, sx, sy, rot);
       this.jumperScreen = [sx, sy];
@@ -429,7 +439,7 @@
       }
     }
     // the demo finger position for the scene (bottom centre)
-    fingers() { return [{ x: G.W / 2, y: G.H * 0.62, down: this.sim.hold, since: this.finger.since, label: this.sim.phase === 'inrun' ? 'TRYKK PÅ KANTEN' : this.sim.phase === 'air' ? (this.sim.prep ? 'TRYKK: TELEMARK' : this.sim.hold ? 'HOLD' : 'SLIPP') : '' }]; }
+    fingers() { return [{ x: G.W / 2, y: G.H * 0.4, down: this.sim.hold, since: this.finger.since, label: this.sim.phase === 'inrun' ? 'TRYKK PÅ KANTEN' : this.sim.phase === 'air' ? (this.sim.prep ? 'TRYKK: TELEMARK' : this.sim.hold ? 'HOLD' : 'SLIPP') : '' }]; }
   }
   G.HoppRun = HoppRun;
   G.hoppGroundY = groundY;

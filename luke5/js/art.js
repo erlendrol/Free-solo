@@ -37,6 +37,8 @@
   G.shade = shade;
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
   G.rgba = rgba;
+  // a scale quantized to sixth-octave steps: cached pictures for a smoothly zooming camera
+  G.pq = (v) => Math.pow(2, Math.round(Math.log2(Math.max(1, v)) * 6) / 6);
 
   const A = (G.art = {
     spr: {}, k: 0,
@@ -308,7 +310,7 @@
     // o: { h: height (css px), cw: chunk width (css px), paint(ctx, x0, w, h, key) }
     constructor(o) { this.o = o; this.cache = new Map(); this.k = 0; this.max = o.max || 14; }
     chunk(i, variant) {
-      const k = G.rs, o = this.o;
+      const k = G.rs * (this.o.res || 1), o = this.o;
       if (o.period) i = ((i % o.period) + o.period) % o.period;      // a repeating strip (e.g. the stands)
       if (k !== this.k) { this.cache.clear(); this.k = k; }
       const key = i + '|' + (variant || 0);
@@ -326,9 +328,13 @@
       const o = this.o, k = G.rs, W = sw || G.W;
       const i0 = Math.floor(-ox / o.cw), i1 = Math.floor((W - ox) / o.cw);
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const res = o.res || 1;
       for (let i = i0; i <= i1; i++) {
         const c = this.chunk(i, variantOf ? variantOf(i) : 0);
-        ctx.drawImage(c, Math.round((ox + i * o.cw) * G.rsx), Math.round(y * G.rsy));
+        const dx = Math.round((ox + i * o.cw) * G.rsx), dy = Math.round(y * G.rsy);
+        // soft layers are kept at a lower resolution (less image memory per frame) and drawn scaled
+        if (res === 1) ctx.drawImage(c, dx, dy);
+        else ctx.drawImage(c, dx, dy, Math.round((ox + (i + 1) * o.cw) * G.rsx) - dx, Math.round(o.h * G.rsy));
       }
       ctx.restore();
     }
