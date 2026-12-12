@@ -74,7 +74,13 @@
     }
     releaseAll() { for (let i = 0; i < 2; i++) this.sim.setHeld(i, 0); }
 
-    pop(text, i, col, size, life) { this.pops.push({ text, i, col: col || '#ffffff', size: size || 24, t: 0, life: life || 1.1 }); if (this.pops.length > 6) this.pops.shift(); }
+    // feedback words: a small queue per skater (the newest at that skater's anchor, the one before it moves up and
+    // fades out; older ones go) so two quick verdicts never land on top of each other
+    pop(text, i, col, size, life) {
+      for (const p of this.pops) if (p.i === i) { p.age++; if (p.age >= 2) p.life = 0; else p.life = Math.min(p.life, p.t + 0.6); }
+      this.pops.push({ text, i, col: col || '#ffffff', size: size || 24, t: 0, life: life || 1.1, age: 0, lift: 0 });
+      if (this.pops.length > 8) this.pops.shift();
+    }
     update(dt) {
       this.t += dt;
       const s = this.sim;
@@ -94,7 +100,7 @@
       c.vx = dt > 0 ? (c.x - ox) / dt : 0;
       this.parts.update(dt);
       this.snow.update(dt, c.vx * c.ppm * 0.15, 0);
-      for (const p of this.pops) p.t += dt;
+      for (const p of this.pops) { p.t += dt; p.lift += (p.age - p.lift) * Math.min(1, dt * 14); }
       this.pops = this.pops.filter((p) => p.t < p.life);
       for (const r of this.ring) r.since += dt;
       if (this.flash > 0) this.flash -= dt;
@@ -148,7 +154,7 @@
       // how far the view has "turned" through the curves (for the backdrop)
       let turn = 0;
       for (const seg of TR) if (seg.t === 'c') turn += G.clamp((c.x - seg.s0) / seg.len, 0, 1);
-      const yb = H * 0.5;                              // the boards' top edge (the far edge of the ice)
+      const yb = H * (!G.portrait && H / W < 0.6 ? 0.44 : 0.5);   // the boards' top edge (the far edge of the ice)
       G.backdrop(ctx, { horizon: H * 0.36, camX: c.x * 6 + turn * G.W * 1.3, camY: 0, town: true, seed: 1, forest: false });
       // the stands with the crowd behind the boards (a repeating set of painted chunks)
       const sh = Math.round(H * 0.22), sy = yb - sh - H * 0.035;
@@ -255,34 +261,58 @@
       if (s.phase === 'race' && s.t - s.tStart < 0.7) G.banner(ctx, 'GO!', H * 0.3, { size: 36, color: '#9effa8' });
       // the oval map
       this.drawMap(ctx, sf.l + 16 * u + 50 * u * 1.3 + 4, sf.t + 16 * u + 50 * u * 0.65 + 4, 50 * u);
-      // names and speeds over the skaters
+      // a small name tag over each skater (pushed apart if they would overlap)
+      const tags = [];
       for (let i = 0; i < 2; i++) {
         const k = s.sk[i];
         if (!k.screen) continue;
-        const seat = this.seats[i], S = G.SEATS[seat];
-        const txt = (this.o.names ? this.o.names[i] : S.name) + (k.time == null && s.phase === 'race' ? '  ' + Math.round(k.v * 3.6) + ' km/t' : '');
-        const x = G.clamp(k.screen[0], 80 * u, W - 80 * u), y = Math.max(sf.t + 84 * u, k.screen[1] - 18 * u);
-        UI.text(ctx, txt, x, y, { size: 14 * u, weight: 900, align: 'center', color: S.light, sd: 1.5 });
-        for (const p of this.pops) if (p.i === i) {
-          const a = Math.min(1, p.t * 8, (p.life - p.t) * 3);
-          UI.text(ctx, p.text, x, y - 26 * u - p.t * 18 * u, { size: p.size * u, weight: 900, align: 'center', color: p.col, alpha: a, sd: 2 });
-        }
+        const name = this.o.names ? this.o.names[i] : G.SEATS[this.seats[i]].name, fs = 13 * u;
+        const tw = UI.measure(ctx, name, fs, 900) + 22 * u, th = fs * 1.7;
+        tags.push({ i, name, fs, w: tw, h: th, x: G.clamp(k.screen[0], tw / 2 + 6, W - tw / 2 - 6), y: Math.max(sf.t + 96 * u, k.screen[1] - th - 6 * u) });
+      }
+      if (tags.length === 2) {
+        const [a, b] = tags[0].y < tags[1].y ? [tags[0], tags[1]] : [tags[1], tags[0]];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 4 && b.y - a.y < a.h + 4) a.y = b.y - a.h - 4;
+      }
+      for (const tg of tags) {
+        const S = G.SEATS[this.seats[tg.i]];
+        UI.fillRR(ctx, tg.x - tg.w / 2, tg.y, tg.w, tg.h, tg.h / 2, 'rgba(6,10,34,0.62)');
+        UI.fillRR(ctx, tg.x - tg.w / 2 + tg.h * 0.22, tg.y + tg.h * 0.22, tg.h * 0.56, tg.h * 0.56, tg.h * 0.28, S.col);
+        UI.text(ctx, tg.name, tg.x + tg.h * 0.25, tg.y + tg.h / 2 + 1, { size: tg.fs, weight: 900, align: 'center', color: S.light, shadow: false });
+        s.sk[tg.i].tag = tg;
       }
       if (this.best && !this.demo) UI.text(ctx, 'BESTE: ' + G.fmtTime(this.best.time) + ' (' + G.SEATS[this.best.seat].name + ')', W / 2, sf.t + 60 * u, { size: 12 * u, weight: 800, align: 'center', color: '#c8d4ff', shadow: false });
-      // the foot pads (players only)
-      if (this.demo) return;
-      const hs = [0, 1].filter((i) => this.humans[i]);
-      hs.forEach((i, h) => {
-        const x0 = this.nh === 2 ? h * W / 2 : 0, w = this.nh === 2 ? W / 2 : W;
-        this.drawPads(ctx, i, x0, w);
-      });
-      if (this.nh === 2) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 1, H * 0.55, 2, H * 0.45); }
+      // the players' own areas: pads, cues, speed and feedback in their half (or the whole width for one player)
+      if (!this.demo) {
+        const hs = [0, 1].filter((i) => this.humans[i]);
+        hs.forEach((i, h) => {
+          const x0 = this.nh === 2 ? h * W / 2 : 0, w = this.nh === 2 ? W / 2 : W;
+          this.drawPads(ctx, i, x0, w);
+        });
+      }
+      // feedback for a CPU skater (split, finish, false start): over its own name tag
+      for (let i = 0; i < 2; i++) {
+        if (this.humans[i] && !this.demo) continue;
+        const tg = s.sk[i].tag;
+        if (tg) this.drawPops(ctx, i, tg.x, tg.y - 16 * u, W);
+      }
+      if (this.nh === 2 && !this.demo) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 1, H * 0.55, 2, H * 0.45); }
       void laneD; void c;
+    }
+    // one skater's feedback queue at an anchor (bottom of the newest line); the older line sits above, dimmer
+    drawPops(ctx, i, x, y, maxW, maxSize) {
+      const u = G.u, UI = G.ui;
+      for (const p of this.pops) {
+        if (p.i !== i) continue;
+        const a = Math.min(1, p.t * 10, (p.life - p.t) * 4) * (p.age ? 0.5 : 1);
+        const size = Math.min(maxSize || 1e9, UI.fitSize(ctx, p.text, p.size * u * (p.age ? 0.8 : 1), maxW, 900));
+        UI.text(ctx, p.text, x, y - p.lift * (maxSize || 26 * u) * 1.15, { size, weight: 900, align: 'center', color: p.col, alpha: a, sd: 2 });
+      }
     }
     drawPads(ctx, i, x0, w) {
       const u = G.u, H = G.H, s = this.sim, k = s.sk[i], sf = G.safe, UI = G.ui, S = G.SEATS[this.seats[i]];
       const want = s.phase === 'race' && k.time == null ? s.want(i) : null;
-      const R = Math.min(46 * u, w * 0.11), y = H - sf.b - R - 18 * u;
+      const R = Math.min(46 * u, w * 0.11, H * 0.075), y = H - sf.b - R - 14 * u;
       const pads = [x0 + Math.max(R + 14 * u, w * 0.16), x0 + w - Math.max(R + 14 * u, w * 0.16)];
       const held = G.input.held('sk' + i) + this.keysHeld(i) > 0;
       pads.forEach((px, foot) => {
@@ -310,16 +340,30 @@
           ctx.globalAlpha = 1;
         }
       });
-      // curve: hold / release cue across the half
+      // narrow halves (two players on a phone): name/speed, feedback and cue stack above the pads instead of between
+      const midW = pads[1] - pads[0] - 2 * R - 10 * u, mx = x0 + w / 2, narrow = midW < 120 * u;
+      // the cue line above the pads: curve hold/release, or the rhythm reminder when the auto shuffle is on
+      const cueY = narrow ? y - R - 70 * u : y - R - 18 * u;
       if (want && (want.act === 'lean' || want.act === 'hold' || want.act === 'release')) {
         const txt = want.act === 'lean' ? (want.tIn > 0.6 ? 'SVING – GJØR DEG KLAR' : 'HOLD NÅ!') : want.act === 'hold' ? 'HOLD …' : 'SLIPP!';
         const col = want.act === 'release' ? '#9effa8' : want.act === 'lean' && want.tIn <= 0.6 ? '#ffe08a' : '#dfe6ff';
         const a = want.act === 'hold' ? 0.8 : 0.7 + 0.3 * Math.sin(this.t * 14);
-        UI.text(ctx, txt, x0 + w / 2, y - 6 * u, { size: 22 * u, weight: 900, align: 'center', color: col, alpha: a, sd: 2 });
+        UI.text(ctx, txt, x0 + w / 2, cueY, { size: UI.fitSize(ctx, txt, 22 * u, w - 20 * u, 900), weight: 900, align: 'center', color: col, alpha: a, sd: 2 });
         if (held && want.act !== 'lean') { ctx.globalAlpha = 0.35; ctx.drawImage(G.art.spr.gold, x0 + w / 2 - 60 * u, y - 60 * u, 120 * u, 120 * u); ctx.globalAlpha = 1; }
+      } else if (k.auto && s.phase === 'race') {
+        UI.text(ctx, 'TRYKK V – H – V – H', x0 + w / 2, cueY, { size: UI.fitSize(ctx, 'TRYKK V – H – V – H', 18 * u, w - 20 * u, 900), weight: 900, align: 'center', color: '#ffe08a', alpha: 0.7 + 0.3 * Math.sin(this.t * 8) });
       }
-      if (k.auto && s.phase === 'race') UI.text(ctx, 'TRYKK V – H – V – H', x0 + w / 2, y - 40 * u, { size: 18 * u, weight: 900, align: 'center', color: '#ffe08a', alpha: 0.7 + 0.3 * Math.sin(this.t * 8) });
-      void S;
+      // between the pads (or stacked above them when narrow): this player's feedback, newest at the bottom with the
+      // one before above it, and name + speed under it
+      const name = this.o.names ? this.o.names[i] : S.name;
+      const sp = name + ' · ' + (k.time != null ? G.fmtTime(k.time) : Math.round(k.v * 3.6) + ' km/t');
+      if (!narrow) {
+        UI.text(ctx, sp, mx, y + R * 0.62, { size: UI.fitSize(ctx, sp, 14 * u, midW, 900), weight: 900, align: 'center', color: S.light });
+        this.drawPops(ctx, i, mx, y - R * 0.05, midW, Math.min(24 * u, R * 0.62));
+      } else {
+        UI.text(ctx, sp, mx, y - R - 12 * u, { size: UI.fitSize(ctx, sp, 13 * u, w - 12 * u, 900), weight: 900, align: 'center', color: S.light });
+        this.drawPops(ctx, i, mx, y - R - 36 * u, w - 12 * u, 17 * u);
+      }
     }
     drawMap(ctx, cx, cy, R) {
       const img = G.art.prop('oval|' + Math.round(R), R * 2.6 + 8, R * 1.3 + 8, (x, w, h) => {
@@ -341,9 +385,15 @@
         if (seg === 3) { const a = -Math.PI / 2 - f * Math.PI; return [left + Math.cos(a) * r, cy + Math.sin(a) * r]; }
         return [left + L * Math.min(1, f) * 0.35 + 0, cy + r];
       };
-      for (let i = 0; i < 2; i++) {
-        const [px, py] = pos(this.sim.sk[i].s);
-        G.ui.fillRR(ctx, px - 8, py - 8, 16, 16, 8, '#ffffff'); G.ui.fillRR(ctx, px - 6, py - 6, 12, 12, 6, G.SEATS[this.seats[i]].col);
+      const pts = [0, 1].map((i) => { const k = this.sim.sk[i]; const [px, py] = pos(k.s); return { i, px, py, ln: k.laneY == null ? i : k.laneY }; });
+      // the two lanes: inner skater a little inside the line, outer a little outside; if still on top of each other,
+      // spread them apart along the line so both colours show
+      for (const p of pts) { const dx = p.px - cx, dy = p.py - cy, d = Math.hypot(dx * 0.5, dy) || 1; const o = (p.ln - 0.5) * 7; p.px += (dx * 0.5 / d) * o * 2; p.py += (dy / d) * o; }
+      if (Math.hypot(pts[0].px - pts[1].px, pts[0].py - pts[1].py) < 12) { pts[0].px -= 6; pts[1].px += 6; }
+      const D = Math.max(12, R * 0.26);
+      for (const p of pts) {
+        G.ui.fillRR(ctx, p.px - D / 2 - 2, p.py - D / 2 - 2, D + 4, D + 4, D / 2 + 2, '#ffffff');
+        G.ui.fillRR(ctx, p.px - D / 2, p.py - D / 2, D, D, D / 2, G.SEATS[this.seats[p.i]].col);
       }
     }
     fingers() {

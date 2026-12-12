@@ -438,7 +438,7 @@
           nameTag(ctx, c, seat, s.l + 22 * u, s.t + 34 * u, 18 * u);
         } else if (this.state === 'play' && this.stateT < 2.2 && this.turn) {
           const seats = this.turn.seats.filter((x) => c.humans[x]);
-          if (seats.length === 1) { const a = Math.min(1, (2.2 - this.stateT) * 2); ctx.globalAlpha = a; G.chip(ctx, W / 2, Math.max(s.t + 120 * u, H * 0.3), c.comp[seats[0]].name, seats[0], { align: 'center', size: 18 }); ctx.globalAlpha = 1; }
+          if (seats.length === 1 && this.ev !== 'skoyter') { const a = Math.min(1, (2.2 - this.stateT) * 2); ctx.globalAlpha = a; G.chip(ctx, s.l + 12 * u, s.t + 12 * u, c.comp[seats[0]].name, seats[0], { size: 18 }); ctx.globalAlpha = 1; }
         }
       }
       if (this.state === 'after') this.drawAfter(ctx);

@@ -57,7 +57,12 @@
     }
     releaseAll() { this.sim.setHeld(0); }
 
-    pop(text, col, size, life) { this.pops.push({ text, col: col || '#ffffff', size: size || 24, t: 0, life: life || 1.2 }); if (this.pops.length > 4) this.pops.shift(); }
+    // a new word replaces the one on screen (which fades out upwards) instead of landing on top of it
+    pop(text, col, size, life) {
+      for (const p of this.pops) if (p.out == null) { p.out = p.t; p.life = Math.min(p.life, p.t + 0.18); }
+      this.pops.push({ text, col: col || '#ffffff', size: size || 24, t: 0, life: life || 1.2 });
+      if (this.pops.length > 4) this.pops.shift();
+    }
     worldX(s, mode, lp) { return mode === 'loop' ? BI.RANGE + lp : s; }
     update(dt) {
       this.t += dt;
@@ -373,8 +378,9 @@
       if (s.phase === 'loop') G.banner(ctx, 'STRAFFERUNDE ' + (s.loopDone + 1) + ' / ' + s.misses, H * 0.24, { size: 22, color: '#ffb070' });
       // pops
       for (const p of this.pops) {
-        const a = Math.min(1, p.t * 6, (p.life - p.t) * 3);
-        UI.text(ctx, p.text, W / 2, H * 0.36 - p.t * 12 * u, { size: p.size * u, weight: 900, align: 'center', color: p.col, alpha: a, spacing: 1.5, sd: 2 });
+        const a = p.out != null ? Math.max(0, (p.life - p.t) / 0.18) * 0.7 : Math.min(1, p.t * 6, (p.life - p.t) * 3);
+        const up = p.out != null ? (p.t - p.out) * 160 * u : 0;
+        UI.text(ctx, p.text, W / 2, H * 0.36 - p.t * 12 * u - up, { size: UI.fitSize(ctx, p.text, p.size * u, W - 30 * u, 900), weight: 900, align: 'center', color: p.col, alpha: a, spacing: 1.5, sd: 2 });
       }
       if (!this.human) return;
       // control cues

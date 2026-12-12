@@ -77,7 +77,13 @@
     }
     releaseAll() { this.release(); }
     result() { return this.sim.result; }
-    pop(text, col, size, life, y) { this.pops.push({ text, col: col || '#ffffff', size: size || 30, t: 0, life: life || 1.6, y: y == null ? 0.3 : y }); if (this.pops.length > 4) this.pops.shift(); }
+    // one word per slot: a new one in the same place replaces the old (which fades out upwards)
+    pop(text, col, size, life, y) {
+      y = y == null ? 0.3 : y;
+      for (const p of this.pops) if (p.y === y && !p.out) { p.out = p.t; p.life = Math.min(p.life, p.t + 0.18); }
+      this.pops.push({ text, col: col || '#ffffff', size: size || 30, t: 0, life: life || 1.6, y });
+      if (this.pops.length > 6) this.pops.shift();
+    }
 
     update(dt) {
       this.t += dt;
@@ -434,8 +440,9 @@
         UI.text(ctx, G.fmtNum(d.dist, 1) + ' m', W / 2, Hh * 0.4, { size, weight: 900, align: 'center', color: d.fall ? '#ffb0a0' : d.dist >= H.K ? '#ffe08a' : '#ffffff', alpha: a, sd: 3 });
       }
       for (const p of this.pops) {
-        const a = Math.min(1, p.t * 6, (p.life - p.t) * 3);
-        UI.text(ctx, p.text, W / 2, Hh * p.y - p.t * 10 * u, { size: p.size * u, weight: 900, align: 'center', color: p.col, alpha: a, spacing: 1.5, sd: 2 });
+        const a = p.out != null ? Math.max(0, (p.life - p.t) / 0.18) * 0.7 : Math.min(1, p.t * 6, (p.life - p.t) * 3);
+        const up = p.out != null ? (p.t - p.out) * 160 * u : 0;
+        UI.text(ctx, p.text, W / 2, Hh * p.y - p.t * 10 * u - up, { size: UI.fitSize(ctx, p.text, p.size * u, W - 30 * u, 900), weight: 900, align: 'center', color: p.col, alpha: a, spacing: 1.5, sd: 2 });
       }
     }
     // the demo finger position for the scene (bottom centre)

@@ -1368,7 +1368,7 @@ medaljer, pall, rekorder, innstillinger, `view` for verktøy), `main.js`.
 
 ## Logg
 - 2026-12-12 (økt 18, luke 5): **FROSTLEKENE bygget fra bunnen** på branch `luke5` (fra main 248fe29), versjon 1.0.0,
-  `?v=2`, SW-cache `luke5-v2`. Alt over er på plass.
+  `?v=3`, SW-cache `luke5-v3`. Alt over er på plass.
   - **sim_test 200** ALL OK. Hopp (robot, 200 hopp per nivå): LETT p50 92,5 m (fall 5,5 %), MIDDELS 99,5 m (1,5 %),
     VANSKELIG 108,5 m (0 %); perfekt kontroll + sats ≈ 130 m, ingen input 62,5 m. Skøyter: perfekt rytme 35,3 s,
     VANSKELIG 35,7 / MIDDELS 37,2 / LETT 39,8 s, hamring 43,5 s, ingen input 97,7 s (autostake), uten lening i svingene
@@ -1394,6 +1394,15 @@ medaljer, pall, rekorder, innstillinger, `view` for verktøy), `main.js`.
     underveis: for flate fjell (nå fasetterte), hopper for liten i lufta (kamera og 1,3× figur), tom bakkant i
     bakgrunnen, overskrifter som gikk utenfor på mobil, medaljetabell/pall på smal skjerm, fotputer med feil bokstav,
     tjuvstart-/hamre-soft-locks, et hopp som kunne utløses perfekt fra toppen av tilløpet (v = 0).
+  - Etter gjennomsyn: tilbakemeldingstekstene i skøyteløpet med to spillere stablet seg oppå hverandre midt i
+    publikum (to «PERFEKT», navn og fart over hverandre). Nå har hver spiller sitt eget felt i sin halvdel mellom egne
+    fotputer (på smal mobil stablet over putene): nyeste ord nederst, forrige over (mindre, dempet), eldre forsvinner
+    straks — faste plasser, aldri oppå hverandre; navn + fart under. Over skøyteløperne bare en liten navnelapp (skyves
+    fra hverandre om de ville dekke hverandre). CPU-løperens mellomtid/sluttid over sin lapp. Ovalkartet viser begge
+    løperne i sine farger (forskjøvet etter bane). I hopp, skiskyting og slalåm erstatter et nytt ord det gamle på samme
+    plass (det gamle glir opp og tones ut på 0,18 s). Spillerlappen ved start flyttet til øverst til venstre (kolliderte
+    med KLAR-banneret). Kortere vindu (1280×690): litt mer is over putene. sim/champ ALL OK, browser_test ff/php/phl/tab
+    grønt (se rapport), nye bilder sett på (2P og 1P skøyter, skiskyting, slalåm på 1280×690, 412×780, 915×412).
   - Kjent/videre: ikke prøvd på ekte Tab S6/Firefox (be om `?fps=1`); curling ble ikke laget (tiden gikk til fire
     gjennomarbeidede øvelser); skøyteløpets svinger er stilisert (rullet-ut bane + ovalkart) og ikke ekte 3D; CPU-hopp
     vises (kan spoles), CPU-resultatene i de andre øvelsene beregnes direkte og vises som tavle + spøkelse; utøverne er
