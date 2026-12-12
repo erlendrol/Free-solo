@@ -11,7 +11,10 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/l4_test'
 os.makedirs(OUT, exist_ok=True)
 BASE = f'http://127.0.0.1:{PORT}'
 URL = BASE + '/luke4/index.html'
-ALL = {'pc': (1280, 800, 1, False), 'tab_land': (1280, 800, 2, True), 'tab_port': (800, 1280, 2, True), 'phone_land': (915, 412, 2.625, True), 'phone_port': (412, 915, 2.625, True)}
+ALL = {'pc': (1280, 800, 1, False), 'tab_land': (1280, 800, 2, True), 'tab_port': (800, 1280, 2, True), 'phone_land': (915, 412, 2.625, True), 'phone_port': (412, 915, 2.625, True),
+       # Firefox on Android: its toolbar takes height
+       'ff_tab_land': (1280, 690, 2, True), 'ff_tab_low': (1280, 640, 2, True), 'ff_tab_port': (800, 1180, 2, True),
+       'ff_phone_port': (412, 780, 2.625, True), 'ff_phone_land': (915, 360, 2.625, True)}
 PICK = sys.argv[2:] or list(ALL)
 fails = []
 count = [0]
@@ -58,7 +61,15 @@ async def run(b, name):
         return False
     async def fits():
         bs = await buttons()
-        return all(bb['x0'] >= -1 and bb['y0'] >= -1 and bb['x1'] <= w + 1 and bb['y1'] <= h + 1 for bb in bs), len(bs)
+        inside = all(bb['x0'] >= -1 and bb['y0'] >= -1 and bb['x1'] <= w + 1 and bb['y1'] <= h + 1 for bb in bs)
+        apart = all(not (a['x0'] < c['x1'] - 1 and c['x0'] < a['x1'] - 1 and a['y0'] < c['y1'] - 1 and c['y0'] < a['y1'] - 1)
+                    for i, a in enumerate(bs) for c in bs[i + 1:])
+        if not apart: print('   overlapping buttons:', [bb['l'] for bb in bs])
+        return inside and apart, len(bs)
+    async def results_fit():
+        # the result card: laid out from its measured text, above the buttons, nothing tiny
+        r = await ev("(()=>{const s=G.scene, L=s.resLayout; if(!L) return null; const by=Math.min(...s.buttons.map(b=>b.y)); return {top:L.py, bot:L.py+L.ph, by, k:L.k, cols:L.cols};})()")
+        return bool(r) and r['top'] >= -0.5 and r['bot'] <= r['by'] + 0.5 and r['k'] >= 0.6, r
     print(name, await ev("({W:G.W,H:G.H,canvas:G.glCanvas.width+'x'+G.glCanvas.height,portrait:G.portrait})"))
     await page.screenshot(path=f'{OUT}/{name}_01_title.png')
     check(await scene() == 'title', f'{name}: title first')
@@ -83,6 +94,7 @@ async def run(b, name):
     await page.screenshot(path=f'{OUT}/{name}_03_radio.png')
     await tap_button(lambda bb: 'KJØR' in bb['l'])
     check(await scene() == 'drive' and await ev("G.scene.d.state") == 'count', f'{name}: countdown')
+    check(await ev("G.W") == w and await ev("G.H") == h, f'{name}: size unchanged after the fullscreen request')
     await page.wait_for_timeout(400)
     await page.screenshot(path=f'{OUT}/{name}_04_count.png')
     check(await wait_run(), f'{name}: KJØR! after the countdown')
@@ -174,6 +186,7 @@ async def run(b, name):
     check(await ev("!!G.progress.d.best.oslo"), f'{name}: leg time recorded')
     await page.screenshot(path=f'{OUT}/{name}_09_legdone.png')
     f, n = await fits(); check(f and n == 2, f'{name}: result buttons fit')
+    f, r = await results_fit(); check(f, f'{name}: leg result card fits {r}')
     await tap_button(lambda bb: bb['l'] == 'MENY')
     check(await scene() == 'title', f'{name}: back to the menu')
     # ---- trip: continue after reload ----
@@ -204,6 +217,7 @@ async def run(b, name):
         await page.wait_for_timeout(150)
     check(await ev("G.scene.results && G.scene.results.kind") == 'timeup', f'{name}: time up')
     await page.screenshot(path=f'{OUT}/{name}_11_timeup.png')
+    f, r = await results_fit(); check(f, f'{name}: time-up card fits {r}')
     leg = await ev("G.scene.d.legIdx")
     await tap_button(lambda bb: 'FORTSETT' in bb['l'])
     check(await scene() == 'drive' and await ev("G.scene.d.legIdx") == leg and await ev("G.scene.d.timeLeft") > 60, f'{name}: continue the leg with fresh time')
@@ -216,6 +230,8 @@ async def run(b, name):
     check(await ev("G.scene.results && G.scene.results.kind") == 'home', f'{name}: home -> results')
     await page.wait_for_timeout(600)
     await page.screenshot(path=f'{OUT}/{name}_12_home.png')
+    f, r = await results_fit(); check(f, f'{name}: home card fits {r}')
+    f, n = await fits(); check(f, f'{name}: home buttons fit')
     check(await ev("G.loadRun(G.store)") is None, f'{name}: the saved trip is cleared when home')
     await tap_button(lambda bb: bb['l'] == 'MENY')
     # ---- menus ----
@@ -226,6 +242,8 @@ async def run(b, name):
         check(ok and f, f'{name}: {sc} opens and fits')
         await page.screenshot(path=f'{OUT}/{name}_13_{sc}.png')
         if sc == 'settings':
+            low = await ev("Math.max(...G.scene.buttons.filter(b=>b.label!=='TILBAKE').map(b=>b.y+b.h)) <= G.H-G.safe.b-52*G.u-8*G.u")
+            check(low, f'{name}: settings buttons clear the help line')
             before = await ev("JSON.stringify(G.settings)")
             for lab in ['STYRING', 'GIRKASSE', 'FART I', 'VIBRASJON', 'MUSIKK']:
                 await tap_button(lambda bb, l=lab: bb['l'].startswith(l))

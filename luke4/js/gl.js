@@ -156,7 +156,7 @@ void main() {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      this.n = 0; this.tex = null;
+      this.n = 0; this.tex = null; this.maxTex = 0;
       this.textures = new Set();
       this.ok = true;
       return true;
@@ -165,6 +165,16 @@ void main() {
     texture(src, o) {
       const gl = this.gl;
       o = o || {};
+      // a GPU with a smaller texture limit gets a scaled copy (frames use normalised coordinates)
+      const max = this.maxTex || (this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096);
+      if (src.width > max || src.height > max) {
+        const k = max / Math.max(src.width, src.height);
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.floor(src.width * k)); c.height = Math.max(1, Math.floor(src.height * k));
+        c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+        G.log('texture scaled to ' + c.width + 'x' + c.height + ' (max ' + max + ')');
+        src = c;
+      }
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);

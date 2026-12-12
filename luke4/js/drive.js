@@ -120,13 +120,20 @@
       this.pauseButtons();
     },
     pauseButtons() {
-      const u = G.u, bw = Math.min(300 * u, G.W * 0.8), bh = 50 * u, x = G.W / 2 - bw / 2;
-      let y = G.H * 0.36;
+      // four buttons and the PAUSE title, centred in the height there is (short Firefox viewports included)
+      const u = G.u, bw = Math.min(300 * u, G.W * 0.8), x = G.W / 2 - bw / 2;
+      const room = G.H - G.safe.t - G.safe.b;
+      const gap = Math.min(12 * u, room * 0.02), bh = Math.max(34, Math.min(50 * u, (room * 0.72 - 3 * gap) / 4));
+      const titleH = Math.min(70 * u, room * 0.16);
+      const total = titleH + 4 * bh + 3 * gap;
+      // centred, but below the time at the top centre of the HUD when there is room for that
+      let y = G.safe.t + Math.max(0, (room - total) / 2, Math.min(66 * u, room - total)) + titleH;
+      this.pauseTitleY = y - titleH * 0.55;
       this.buttons = [
         { x, y, w: bw, h: bh, label: 'FORTSETT', icon: 'play', primary: true, action: () => this.resume() },
-        { x, y: (y += bh + 12 * u), w: bw, h: bh, label: () => 'RADIO: ' + G.STATIONS[this.station].name, icon: 'radio', action: () => this.nextStation() },
-        { x, y: (y += bh + 12 * u), w: bw, h: bh, label: this.d.mode === 'trip' ? 'START TUREN PÅ NYTT' : 'KJØR ETAPPEN PÅ NYTT', icon: 'restart', action: () => { G.store.del('run'); G.setScene('drive', Object.assign({}, this.o, { snap: null })); } },
-        { x, y: (y += bh + 12 * u), w: bw, h: bh, label: 'MENY', icon: 'list', sfx: 'back', action: () => this.toMenu() },
+        { x, y: (y += bh + gap), w: bw, h: bh, label: () => 'RADIO: ' + G.STATIONS[this.station].name, icon: 'radio', action: () => this.nextStation() },
+        { x, y: (y += bh + gap), w: bw, h: bh, label: this.d.mode === 'trip' ? 'START TUREN PÅ NYTT' : 'KJØR ETAPPEN PÅ NYTT', icon: 'restart', action: () => { G.store.del('run'); G.setScene('drive', Object.assign({}, this.o, { snap: null })); } },
+        { x, y: (y += bh + gap), w: bw, h: bh, label: 'MENY', icon: 'list', sfx: 'back', action: () => this.toMenu() },
       ];
       this.focus = 0;
     },
@@ -242,21 +249,23 @@
       this.resultButtons();
     },
     resultButtons() {
-      const u = G.u, bw = Math.min(280 * u, G.W * 0.42), bh = 50 * u, gap = 12 * u;
-      const y = G.H - G.safe.b - bh - 24 * u;
+      const u = G.u, gap = 12 * u;
+      const bw = Math.min(280 * u, (G.W - 3 * gap) / 2), bh = Math.max(36, Math.min(50 * u, G.H * 0.12));
+      const y = G.H - G.safe.b - bh - Math.min(24 * u, G.H * 0.04);
       const r = this.results, d = this.d;
       if (r.kind === 'timeup') {
         this.buttons = [
-          { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: 'FORTSETT ETAPPEN', icon: 'continue', primary: true, action: () => this.continueLeg() },
+          { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: 'FORTSETT ETAPPEN', icon: 'continue', primary: true, action: () => { G.maybeFullscreen(); this.continueLeg(); } },
           { x: G.W / 2 + gap / 2, y, w: bw, h: bh, label: 'MENY', icon: 'list', sfx: 'back', action: () => G.setScene('title') },
         ];
       } else {
         this.buttons = [
-          { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: d.mode === 'trip' ? 'NY TUR' : 'KJØR IGJEN', icon: 'restart', primary: true, action: () => G.setScene('drive', Object.assign({}, this.o, { snap: null })) },
+          { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: d.mode === 'trip' ? 'NY TUR' : 'KJØR IGJEN', icon: 'restart', primary: true, action: () => { G.maybeFullscreen(); G.setScene('drive', Object.assign({}, this.o, { snap: null })); } },
           { x: G.W / 2 + gap / 2, y, w: bw, h: bh, label: 'MENY', icon: 'list', sfx: 'back', action: () => G.setScene('title') },
         ];
       }
       this.focus = 0;
+      this.resLayout = null;
     },
     // after running out of time: carry on from the start of this leg with that leg's time (counted)
     continueLeg() {
@@ -281,56 +290,114 @@
       G.hud.draw(ctx, this);
       if (this.paused) {
         UI().dim(ctx, 0.55);
-        UI().text(ctx, 'PAUSE', G.W / 2, G.H * 0.24, { size: 40 * G.u, weight: 900, align: 'center', spacing: 6 });
+        UI().text(ctx, 'PAUSE', G.W / 2, this.pauseTitleY || G.H * 0.24, { size: Math.min(40 * G.u, (G.H - G.safe.t - G.safe.b) * 0.08), weight: 900, align: 'center', spacing: 6 });
         this.drawButtons(ctx);
       }
     },
-    drawResults(ctx) {
-      const ui = UI(), u = G.u, d = this.d, W = G.W, Hh = G.H, r = this.results;
-      const fade = Math.min(1, (r.t = (r.t || 0) + 1 / 60) * 1.5);
-      ui.dim(ctx, 0.45 * fade);
-      const pw = Math.min(560 * u, W * 0.92), ph = Math.min(Hh * 0.62, 420 * u), px = W / 2 - pw / 2, py = Math.max(G.safe.t + 10 * u, Hh * 0.08);
-      ui.panel(ctx, px, py, pw, ph, 18 * u, 0.78);
-      let y = py + 40 * u;
+    // The result card: a list of lines measured first, then laid out to fit between the top of the screen and the
+    // buttons. Everything scales together (k); with many rows and little height the leg times go in two columns.
+    resultItems() {
+      const d = this.d, r = this.results, u = G.u, it = [];
+      const cap = (t) => t.toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, c) => a + c.toUpperCase());
+      const T = (text, size, o) => it.push(Object.assign({ kind: 'text', text, size: size * u }, o || {}));
       if (r.kind === 'timeup') {
-        ui.text(ctx, 'KLOKKA BLE MIDNATT', W / 2, y, { size: ui.fitSize(ctx, 'KLOKKA BLE MIDNATT', 30 * u, pw - 30 * u, 900), weight: 900, align: 'center', spacing: 2, color: '#ffb040' });
-        y += 40 * u;
-        const L = d.track.legs[d.legIdx].def, cap = (t) => t.toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, c) => a + c.toUpperCase());
-        ui.text(ctx, 'Tiden rant ut mellom ' + cap(L.from) + ' og ' + cap(L.to) + '.', W / 2, y, { size: 16 * u, weight: 700, align: 'center', color: '#e8eeff' });
-        y += 26 * u;
-        ui.text(ctx, 'Men det er jul: kjør etappen igjen med ny tid.', W / 2, y, { size: 14 * u, weight: 600, align: 'center', color: '#c9d6f5' });
-        y += 36 * u;
-        ui.text(ctx, 'TRONDHEIM ' + Math.round(d.kmLeft()) + ' km', W / 2, y, { size: 18 * u, weight: 900, align: 'center', color: '#ffffff' });
+        const L = d.track.legs[Math.min(d.legIdx, d.track.legs.length - 1)].def;
+        T('KLOKKA BLE MIDNATT', 30, { weight: 900, color: '#ffb040', spacing: 2, gap: 8 });
+        T('Tiden rant ut mellom ' + cap(L.from) + ' og ' + cap(L.to) + '.', 16, { weight: 700, color: '#e8eeff' });
+        T('Men det er jul: kjør etappen igjen med ny tid.', 14, { weight: 600, color: '#c9d6f5', gap: 12 });
+        T('TRONDHEIM ' + Math.round(d.kmLeft()) + ' km', 18, { weight: 900, color: '#ffffff' });
       } else if (r.kind === 'home') {
         const clk = d.clock(), left = Math.floor(24 * 60 - clk);
-        ui.text(ctx, 'HJEMME TIL JUL!', W / 2, y, { size: ui.fitSize(ctx, 'HJEMME TIL JUL!', 34 * u, pw - 30 * u, 900), weight: 900, align: 'center', spacing: 2, color: '#ffcf5a' });
-        y += 38 * u;
-        const line = left > 0 ? 'Framme kl. ' + G.fmtClock(clk) + ' — ' + left + (left === 1 ? ' minutt' : ' minutter') + ' før midnatt' : 'Framme kl. ' + G.fmtClock(clk) + ' — litt over midnatt, men hjemme';
-        ui.text(ctx, line, W / 2, y, { size: ui.fitSize(ctx, line, 16 * u, pw - 30 * u, 700), weight: 700, align: 'center', color: '#e8eeff' });
-        y += 32 * u;
+        T('HJEMME TIL JUL!', 34, { weight: 900, color: '#ffcf5a', spacing: 2, gap: 6 });
+        T(left > 0 ? 'Framme kl. ' + G.fmtClock(clk) + ' — ' + left + (left === 1 ? ' minutt' : ' minutter') + ' før midnatt' : 'Framme kl. ' + G.fmtClock(clk) + ' — litt over midnatt, men hjemme', 16, { weight: 700, color: '#e8eeff' });
         const route = G.ROUTES.find((q) => q.id === d.route);
-        ui.text(ctx, route.name + '  ·  ' + d.spec.name, W / 2, y, { size: 13 * u, weight: 800, align: 'center', spacing: 1, color: '#c9d6f5' });
-        y += 30 * u;
-        const lh = Math.min(22 * u, (ph - (y - py) - 70 * u) / (d.legTimes.length + 1));
-        d.legTimes.forEach((t, k) => {
-          ui.text(ctx, d.track.legs[k].def.name, px + 40 * u, y, { size: 13 * u, weight: 700, color: '#e8eeff' });
-          ui.text(ctx, G.fmtTime(t, 1), px + pw - 40 * u, y, { size: 13 * u, weight: 800, align: 'right', color: '#ffffff' });
-          y += lh;
-        });
-        y += 6 * u;
-        ui.text(ctx, 'TOTALT', px + 40 * u, y, { size: 15 * u, weight: 900, color: '#ffcf5a' });
-        ui.text(ctx, G.fmtTime(d.elapsed, 1) + (this.newTrip ? '  REKORD!' : ''), px + pw - 40 * u, y, { size: 15 * u, weight: 900, align: 'right', color: '#ffcf5a' });
-        if (this.continues) ui.text(ctx, this.continues + (this.continues === 1 ? ' fortsettelse' : ' fortsettelser'), W / 2, py + ph - 18 * u, { size: 11 * u, weight: 700, align: 'center', color: '#c9d6f5' });
+        T(route.name + '  ·  ' + d.spec.name, 13, { weight: 800, color: '#c9d6f5', spacing: 1, gap: 10 });
+        it.push({ kind: 'rule', size: 6 * u });
+        const rows = [];
+        d.legTimes.forEach((t, k) => { if (t != null && d.track.legs[k]) rows.push([d.track.legs[k].def.name, G.fmtTime(t, 1)]); });
+        it.push({ kind: 'rows', rows, size: 13 * u });
+        it.push({ kind: 'rule', size: 6 * u });
+        it.push({ kind: 'row', left: 'TOTALT', right: G.fmtTime(d.elapsed, 1) + (this.newTrip ? '  REKORD!' : ''), size: 15 * u, weight: 900, color: '#ffcf5a' });
+        if (this.continues) T(this.continues + (this.continues === 1 ? ' fortsettelse' : ' fortsettelser'), 11, { weight: 700, color: '#c9d6f5', top: 6 });
       } else {
         const L = d.track.legs[0];
-        ui.text(ctx, L.def.name, W / 2, y, { size: 30 * u, weight: 900, align: 'center', spacing: 2, color: '#ffcf5a' });
-        y += 44 * u;
-        ui.text(ctx, G.fmtTime(d.legTimes[0] || d.elapsed, 2), W / 2, y, { size: 40 * u, weight: 900, align: 'center', color: '#ffffff' });
-        y += 36 * u;
+        T(L.def.name, 30, { weight: 900, color: '#ffcf5a', spacing: 2, gap: 6 });
+        T(G.fmtTime(d.legTimes[0] || d.elapsed, 2), 40, { weight: 900, color: '#ffffff', gap: 4 });
         const b = G.progress.d.best[L.id];
-        ui.text(ctx, this.newBest ? 'NY REKORD!' : b ? 'Rekord: ' + G.fmtTime(b.t, 2) : '', W / 2, y, { size: 16 * u, weight: 800, align: 'center', color: this.newBest ? '#7dffa8' : '#c9d6f5' });
-        y += 26 * u;
-        ui.text(ctx, d.spec.name + '  ·  ' + d.hits + ' smell', W / 2, y, { size: 13 * u, weight: 700, align: 'center', color: '#c9d6f5' });
+        T(this.newBest ? 'NY REKORD!' : b ? 'Rekord: ' + G.fmtTime(b.t, 2) : ' ', 16, { weight: 800, color: this.newBest ? '#7dffa8' : '#c9d6f5' });
+        T(d.spec.name + '  ·  ' + d.hits + ' smell', 13, { weight: 700, color: '#c9d6f5' });
+      }
+      return it;
+    },
+    // height of the items at scale k with c columns for the rows
+    measureResults(items, k, cols) {
+      let h = 0;
+      for (const t of items) {
+        if (t.kind === 'text') h += (t.top || 0) * G.u * k + t.size * k * 1.3 + (t.gap || 0) * G.u * k;
+        else if (t.kind === 'rule') h += t.size * k * 2;
+        else if (t.kind === 'rows') h += Math.ceil(t.rows.length / cols) * t.size * k * 1.75;
+        else if (t.kind === 'row') h += t.size * k * 1.6;
+      }
+      return h;
+    },
+    layoutResults() {
+      const u = G.u, W = G.W, s = G.safe;
+      const items = this.resultItems();
+      const btnTop = this.buttons.length ? Math.min(...this.buttons.map((b) => b.y)) : G.H - s.b;
+      const top = s.t + Math.min(14 * u, G.H * 0.03), bottom = btnTop - Math.min(14 * u, G.H * 0.03);
+      const avail = Math.max(60, bottom - top);
+      const rowsItem = items.find((t) => t.kind === 'rows');
+      const padY = 22 * u;
+      const fit = (cols) => { const need = this.measureResults(items, 1, cols) + 2 * padY; return { cols, k: Math.min(1, avail / need) }; };
+      let L = fit(1);
+      // two columns of leg times when one column would shrink the card a lot or push small print under 9.5 px
+      const small = Math.min(...items.filter((t) => t.size && t.kind !== 'rule').map((t) => t.size));
+      if (rowsItem && rowsItem.rows.length >= 4 && (L.k < 0.86 || small * L.k < 9.5)) { const L2 = fit(2); if (L2.k > L.k + 0.04) L = L2; }
+      L.k = Math.max(0.45, L.k);
+      const k = L.k;
+      const pw = Math.min((L.cols === 2 ? 640 : 560) * u, W * 0.94);
+      const ph = Math.min(avail, this.measureResults(items, k, L.cols) + 2 * padY * k);
+      const py = top + Math.max(0, (avail - ph) * 0.4);
+      this.resLayout = { items, k, cols: L.cols, pw, ph, px: W / 2 - pw / 2, py, padY: padY * k, key: W + 'x' + G.H + ':' + items.length };
+      return this.resLayout;
+    },
+    drawResults(ctx) {
+      const ui = UI(), u = G.u, W = G.W, r = this.results;
+      const fade = Math.min(1, (r.t = (r.t || 0) + 1 / 60) * 1.5);
+      ui.dim(ctx, 0.45 * fade);
+      // re-measure every frame is cheap enough, and the texts can change (record flags)
+      const Lr = this.layoutResults();
+      const { items, k, cols, pw, ph, px, py } = Lr;
+      ui.panel(ctx, px, py, pw, ph, 18 * u * k, 0.78);
+      const padX = Math.min(40 * u, pw * 0.07);
+      let y = py + Lr.padY;
+      for (const t of items) {
+        if (t.kind === 'text') {
+          y += (t.top || 0) * u * k;
+          const sz = t.size * k, lh = sz * 1.3;
+          const fs = ui.fitSize(ctx, t.text, sz, pw - 2 * padX, t.weight || 700);
+          ui.text(ctx, t.text, W / 2, y + lh / 2, { size: fs, weight: t.weight || 700, align: 'center', spacing: t.spacing, color: t.color });
+          y += lh + (t.gap || 0) * u * k;
+        } else if (t.kind === 'rule') {
+          ctx.fillStyle = 'rgba(170,200,255,0.22)'; ctx.fillRect(px + padX, y + t.size * k - 0.5, pw - 2 * padX, 1);
+          y += t.size * k * 2;
+        } else if (t.kind === 'rows') {
+          const sz = t.size * k, lh = sz * 1.75, per = Math.ceil(t.rows.length / cols);
+          const colW = (pw - 2 * padX - (cols - 1) * padX) / cols;
+          t.rows.forEach(([name, time], i) => {
+            const c = Math.floor(i / per), rr = i % per;
+            const x0 = px + padX + c * (colW + padX), yy = y + rr * lh + lh / 2;
+            const tw = ui.measure(ctx, time, sz, 800) + 10 * u * k;
+            ui.text(ctx, name, x0, yy, { size: ui.fitSize(ctx, name, sz, colW - tw, 700), weight: 700, color: '#e8eeff' });
+            ui.text(ctx, time, x0 + colW, yy, { size: sz, weight: 800, align: 'right', color: '#ffffff' });
+          });
+          y += per * lh;
+        } else if (t.kind === 'row') {
+          const sz = t.size * k, lh = sz * 1.6;
+          ui.text(ctx, t.left, px + padX, y + lh / 2, { size: sz, weight: t.weight, color: t.color });
+          ui.text(ctx, t.right, px + pw - padX, y + lh / 2, { size: ui.fitSize(ctx, t.right, sz, pw * 0.6, t.weight), weight: t.weight, align: 'right', color: t.color });
+          y += lh;
+        }
       }
       ctx.globalAlpha = fade;
       this.drawButtons(ctx);

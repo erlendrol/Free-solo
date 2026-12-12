@@ -4,7 +4,7 @@
    Everything is laid out in CSS pixels (G.W x G.H); the canvases have G.rs pixels per CSS pixel. */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '1.0.0';
+  G.VERSION = '1.0.1';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -64,7 +64,7 @@
 
   // ---------- settings ----------
   const DEFAULTS = {
-    music: 7, sfx: 8, haptics: true, quality: 'auto', fps: false,
+    music: 7, sfx: 8, haptics: true, quality: 'auto', fps: false, fullscreen: true,
     steer: 'touch', gearbox: 'auto', units: 'kmh', station: 0, car: 0, colors: {},
   };
   G.defaultSettings = () => JSON.parse(JSON.stringify(DEFAULTS));
@@ -122,10 +122,16 @@
     G.resize();
     window.addEventListener('resize', () => G.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => G.resize(), 250));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => G.resize());
   };
 
   G.resize = function (force) {
-    const cw = Math.max(1, window.innerWidth), ch = Math.max(1, window.innerHeight);
+    let cw = Math.max(1, window.innerWidth), ch = Math.max(1, window.innerHeight);
+    // with a browser toolbar that may slide over the page (Firefox on Android), the visible part is what counts
+    const vv = window.visualViewport;
+    if (vv && Math.abs(vv.scale - 1) < 0.01 && vv.width > 50 && vv.height > 50) {
+      cw = Math.min(cw, Math.round(vv.width)); ch = Math.min(ch, Math.round(vv.height));
+    }
     const Q = G.q();
     const dpr = window.devicePixelRatio || 1;
     let rs = Math.min(dpr, Q.dpr);
@@ -207,6 +213,18 @@
     return { fps: 1000 / avg, avg, p95: s[Math.min(s.length - 1, Math.floor(s.length * 0.95))], js: b.reduce((x, y) => x + y, 0) / b.length };
   };
 
+  G.isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  G.isStandalone = () => {
+    try { return window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; }
+  };
+  G.exitFullscreen = function () {
+    try { const p = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ }
+  };
+  // on touch devices in a browser tab (Firefox and Chrome alike), driving goes fullscreen: the toolbar and the
+  // navigation bar take a lot of height. Must be called from a tap (user activation).
+  G.maybeFullscreen = function () {
+    if (G.settings.fullscreen && G.input && G.input.touchSeen && !G.isStandalone() && !G.isFullscreen()) G.goFullscreen();
+  };
   G.goFullscreen = function () {
     const el = document.documentElement;
     try {

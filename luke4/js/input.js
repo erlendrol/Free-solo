@@ -52,7 +52,10 @@
         ptr.x = p.x; ptr.y = p.y;
         if (G.scene && G.scene.onPointerMove) G.scene.onPointerMove(ptr);
       });
+      // audio may only start from a user activation: for touch that is pointerup/touchend, not pointerdown
+      window.addEventListener('touchend', gesture, { passive: true });
       const up = (e) => {
+        if (e.type === 'pointerup') gesture();
         const ptr = I.pointers.get(e.pointerId);
         if (!ptr) return;
         I.pointers.delete(e.pointerId);

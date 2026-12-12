@@ -60,6 +60,7 @@
   G.installPrompt = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); G.installPrompt = e; if (G.sceneName === 'title' && G.scene.layout) G.scene.layout(); });
   window.addEventListener('appinstalled', () => { G.installPrompt = null; });
+  // (beforeinstallprompt is Chrome-only: elsewhere there is simply no INSTALLER button)
   G.promptInstall = function () {
     const p = G.installPrompt;
     if (!p) return;

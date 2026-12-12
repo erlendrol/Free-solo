@@ -99,13 +99,15 @@
         UI.text(ctx, label, b.x + b.w / 2, y + b.h * 0.8, { size: s2, weight: 800, align: 'center', spacing: 0.6, color: '#e8eeff', sd: 1 });
         return;
       }
+      // label and icon are fitted together (the letter spacing included), so a narrow button keeps both inside
       let tx = b.x + b.w / 2;
+      const sp = 0.8 * label.length;
+      const s = UI.fitSize(ctx, label, fs, Math.max(20, b.w - 16 * u - (b.icon ? fs * 1.6 : 0) - sp), 800);
       if (b.icon) {
-        const tw = UI.measure(ctx, label, fs, 800), iw = fs * 1.6;
-        UI.icon(ctx, b.icon, tx - (tw + iw) / 2 + iw * 0.3, y + b.h / 2, fs * 0.5, '#ffffff');
+        const tw = UI.measure(ctx, label, s, 800) + sp, iw = s * 1.6;
+        UI.icon(ctx, b.icon, tx - (tw + iw) / 2 + iw * 0.3, y + b.h / 2, s * 0.5, '#ffffff');
         tx += iw / 2;
       }
-      const s = UI.fitSize(ctx, label, fs, b.w - 16 * u - (b.icon ? fs * 1.2 : 0), 800);
       UI.text(ctx, label, tx, y + b.h / 2 + 1, { size: s, weight: 800, align: 'center', spacing: 0.8, color: b.on === false ? '#8892b8' : '#ffffff' });
     },
     // simple line icons (cached as small pictures: no stroke tessellation per frame)
