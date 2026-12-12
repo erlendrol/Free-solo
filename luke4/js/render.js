@@ -692,7 +692,7 @@
       if (p.v > 6 && (p.offroad || p.slide > 0.25 || p.spinT > 0 || p.spinWheels > 0.4) && P.length < 320) {
         for (let k = 0; k < n; k++) {
           const side = Math.random() < 0.5 ? -1 : 1;
-          P.push({ k: p.offroad ? 'spray' : 'smoke', z: p.z - 1.8, x: p.x + d.branchOffset(p.z) + side * 0.75, y: 0.15, vx: (Math.random() - 0.5) * 3 + side * 1.2, vy: p.offroad ? 2 + Math.random() * 3 : 0.5, vz: p.v * (0.55 + Math.random() * 0.2), life: p.offroad ? 0.7 : 0.9, t: 0, s: p.offroad ? 0.7 + Math.random() * 0.6 : 1.1, a: p.offroad ? 0.75 : 0.32, world: true });
+          P.push({ k: p.offroad ? 'spray' : 'smoke', z: p.z - 1.8, x: p.x + d.branchOffset(p.z) + side * 0.75, y: 0.15, vx: (Math.random() - 0.5) * 3 + side * 1.2, vy: p.offroad ? 2 + Math.random() * 3 : 0.5, vz: p.v * (0.55 + Math.random() * 0.2), life: p.offroad ? 0.7 : 0.8, t: 0, s: p.offroad ? 0.6 + Math.random() * 0.5 : 0.55, a: p.offroad ? 0.7 : 0.2, world: true });
         }
       }
       // cold exhaust vapour when slow

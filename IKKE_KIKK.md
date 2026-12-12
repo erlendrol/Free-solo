@@ -1024,3 +1024,172 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     pakken i luft over toppen, mobil liggende/stående.
   - Videre: på mobil stående er nissene små og bakkanten nær (flere «snøsky»-innsettinger); sprang lønner seg bare
     litt (bevisst: knappen skal ikke være en fartsknapp); kunne lagt inn en egen lyd for sparkingen.
+
+---
+
+# 🎁 Luke 4 — HEIMOVER (nattkjøring hjem til jul, branch `luke4`)
+
+> Bakgrunn: Erlend ønsket seg noe «outside the box: what might someone my age, background and interests be — and
+> have been — interested in?». Han vokste opp med Amiga og 80/90-tallsarkader, spiller på PC, har gode åpne
+> hodetelefoner, kjører elbil og leter etter en brukt sportsbil (manuell, 250+ hk, coupé; midtmotor flat-sekser fra
+> slutten av 2000-tallet eller rekkesekser-coupé fra M-avdelingen på midten av 2000-tallet). Lærdom fra lukene før:
+> virtuell stikke på nettbrett er håpløst, flipperhalvdeler og én-knapps-kjelke fungerte. Luke 4 er derfor en
+> arkade-racer i ånden til sittende 80-tallsarkader (sjekkpunkt med ekstra tid, veivalg, bilradio), styrt med to
+> skjermhalvdeler, og med fire fiktive biler som lyder som det de er inspirert av.
+
+## Hva
+**HEIMOVER** — en original pseudo-3D-arkaderacer: julaften, kveld, du kjører fra Oslo hjem til Trondheim før
+midnatt. Fem etapper per tur, to ruter (veivalg ved Kolomoen): **E6** langs Mjøsa, opp Gudbrandsdalen og over
+Dovrefjell, eller **Rv3** gjennom Glomdalen, Østerdalen og over Kvikne. Begge møtes i Ulsberg; siste etappe går via
+Berkåk og Støren inn i Trondheim forbi Nidarosdomen og ender i en snødekt rekkehusgate med varme vinduer, pipe-røyk,
+krans på døra og stjerne i vinduet. Alt er originalt: navn, biler (ingen merker/logoer), grafikk, musikk.
+
+## Rammer
+- Ligger i `luke4/` (selvstendig: `index.html`, `css/`, `js/`, `icons/`, `manifest.webmanifest` med `scope`/`start_url`
+  `./`, `sw.js` med scope `./` og cache-prefiks `luke4-` som bare rydder egne cacher). Ingenting importeres utenfra.
+- Vanilla HTML/CSS/JS, klassiske script-tags, ingen build. **Verden i WebGL 1** (ett lerret, nesten alt i ett
+  batch-kall), grensesnitt/HUD på et 2D-lerret over. Uten WebGL vises en melding med lenke til kalenderen.
+- Lagring med prefiks `l4_` (+ minne-fallback): `settings`, `progress`, `run` (lagret tur for FORTSETT).
+- Kjør lokalt: `python3 -m http.server 8107` i repo-roten → `http://localhost:8107/luke4/`. `?fresh=1` nullstiller,
+  `?fps=1` FPS-måler (eller fem trykk på versjonsnummeret i INNSTILLINGER).
+- Norsk tekst i menyene. KALENDER-knappen og Android-tilbake fra tittelskjermen går til `../`.
+
+## Kontroller
+- **Touch:** hold venstre halvdel = styr til venstre, høyre halvdel = høyre, **begge = brems** (som flipperne i
+  NORDLYS). Gassen er automatisk. Styringen glattes (en holdt finger ramper inn på ~0,15 s), så av/på-touch gir mykt
+  ratt. Pauseknapp oppe til høyre, radioen nede til høyre (trykk = neste kanal med radiostøy imellom).
+- **Manuell girkasse** (GIRKASSE i innstillingene eller GIR-knappen i garasjen): små skiftehendler **−/+** i de øvre
+  hjørnene på touch, Q/E (Z/X, Ctrl/Shift) på tastatur, LB/RB på spillkontroll. Turtallssperre (drivstoffkutt),
+  nedgiring som ville overturtet nektes med pip, automatisk mellomgass på nedgiring (med flammer fra eksosen).
+- **Vipping** (STYRING: VIPP BRETTET): helningen styrer (kalibreres ved start), et trykk hvor som helst bremser.
+- **Tastatur:** piler/WASD styrer, mellomrom/↓/S bremser, R/Tab radio, P/Esc pause. **Spillkontroll:** venstre
+  stikke (analog), LT/B brems, LB/RB gir, Y radio, Start pause.
+- Android-tilbake = pause/fortsett i kjøringen, tilbake i menyene, kalender fra tittel. Pause når appen skjules.
+  Turen lagres hvert 2. sekund → tittelen viser **FORTSETT TUREN** etter omlasting.
+
+## Ruta og etappene (`js/data.js` `G.LEGS`)
+Hver etappe er 4,6–5,2 km spillvei (1150–1300 segmenter à 4 m) med ekte stedsnavn på skilt og bannere, og
+dashbordet teller ned ekte kilometer til Trondheim. Tidene er kalibrert med botene (se Verktøy).
+
+| Etappe | Fra → til | Tid | Utseende og nikk |
+|---|---|---|---|
+| OSLO – KOLOMOEN | Oslo → Kolomoen (E6, 112 km) | 95 s | byen med tårn og opplyste vinduer, to tunneler, natriumlys, våt asfalt med lysrefleksjoner, Gardermoen (tårn, terminal, rullebanelys), Minnesund bru, fire reklametavler, veivalg med skiltportaler og krasjpute |
+| MJØSA | Kolomoen → Lillehammer | 95 s | frossen Mjøsa til venstre, så til høyre etter Mjøsbrua (lys på brua), måne, Vikingskipet ved Hamar, hoppbakkene ved Lillehammer |
+| GUDBRANDSDALEN | Lillehammer → Dombås | 96 s | dalgårder (røde låver, hvite hus), bratte fjellsider, snøvær, Ringebu stavkirke i flomlys, opplyste nedfarter ved Kvitfjell, en tunnel |
+| DOVREFJELL | Dombås → Ulsberg | 90 s | snaufjell under nordlys, snøfokk, tette brøytestikker, moskus i det fjerne, brøytebil med oransje blinklys, Kongsvoll, Drivdalen ned, Oppdal |
+| GLOMDALEN | Kolomoen → Koppang (Rv3) | 81 s | Elverum og bru over Glomma, skog, tømmerbiler og tømmerstabler, elgfareskilt, tett snøvær |
+| ØSTERDALEN | Koppang → Tynset | 81 s | klar kuldenatt (−31 °C), mye stjerner og måne, frossen elv, Rondane-aktige topper, svakt nordlys |
+| KVIKNE | Tynset → Ulsberg | 83 s | høyfjellsskog og myr, nordlys, brøytebil, Kvikne kirke, moskus |
+| TRONDHEIM | Ulsberg → Trondheim | 96 s | Berkåk, Støren, motorvei med to tunneler, byen med Tyholttårnet (rødt lys) og Nidarosdomen (rosevindu), rekkehusgata VINTERVEGEN; mål = HJEMME-portalen |
+
+- Klokka (julaften) starter 17:05 og når midnatt akkurat når all mulig tid på turen er brukt — å komme hjem er altså
+  det samme som å komme hjem før midnatt. Botene kommer fram 22:41 i snitt (senest 23:01).
+- Tiden går ut → «KLOKKA BLE MIDNATT» → **FORTSETT ETAPPEN** (start på etappen med etappens tid; telles som
+  fortsettelse) eller MENY.
+- **FRI KJØRING:** hver etappe som er nådd på en tur (Oslo alltid), egen etappetid og rekord, ingen nedtelling.
+  Banen får neste etappe hengt på så det er vei bak målportalen.
+
+## Bilene (`G.CARS`)
+| Bil | Arketype | Effekt / vekt | Driv | Toppfart | 0–100 / 0–200 (på snø) | Lyd |
+|---|---|---|---|---|---|---|
+| JERV | midtmotor flat-sekser, coupé | 295 hk / 1340 kg | bak (60 %) | 290 | 5,4 / 12,0 s | bokser-knurr: banker i ulik takt gir halv-ordens-komponent |
+| FALK | langt panser, rekkesekser, dobbel boble | 343 hk / 1420 kg | bak | 296 | 6,2 / 13,4 s | glatt og rå rekkesekser til 8000, lysest, mest knatter |
+| ØRN | fireseter-coupé, rekkesekser | 343 hk / 1570 kg | bak | 286 | 6,1 / 13,5 s | samme familie, mørkere og roligere |
+| STILLE | stor elektrisk GT | 600 hk / 2250 kg | fire | 250 (sperret) | 3,0 / 7,0 s | motorhyl, tannhjulssang, svak vekselretter, regen |
+Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPPFART, GREP I SNØ) regnes fra modellen.
+
+## Kjøring (`js/sim.js`, ren logikk, kjører i node)
+- Fast steg ≤ 1/120 s. Motor: dreiemomentkurve, seks gir + utveksling, hjulradius, clutchslur fra start (~3600 o/min),
+  trekkraftgrense på snø per drivhjul (firehjulstrekk vinner starter), luftmotstand, rulle, bakker. Arkadefaktorer
+  `K_ENG` 1,8 / `DRAG_K` 1,7 / `MU_LONG` 1,05 så tallene over blir arkade-raske men troverdige.
+- Automat: opp ved rødt felt, ned ved lavt turtall (tidligere ved bremsing, med mellomgass). Skiftetid 0,13–0,17 s
+  med momentkutt. Turtall alltid mellom tomgang og sperre (testet).
+- Sving: styringen bestemmer ønsket sidefart; svingen drar bilen utover (78 % av ekte sentripetal + en linje som
+  driver utover over 0,42 s), så man må styre inn i svingene. Over dekkgrensen sklir bilen og mister fart («scrub») —
+  derfor er automatisk gass rettferdig. FALK sklir mest, STILLE minst.
+- Brøytekant: utenfor veien bremser snøen kraftig (ned mot ~85 km/t) og lener bilen tilbake mot veien; ytterst en
+  vegg. Rekkverk på motorvei/bru/tunnel med skrapelyd. Glatt asfalt/slaps/pakket snø gir ulikt grep.
+- Trafikk: personbiler, stasjonsvogn, SUV, varebil, trailer, tømmerbil, buss og brøytebil i vår retning, møtende
+  biler på tofeltsveier. Alle holder til høyre så det er plass til å smette forbi på midtlinja. Ingen «sperrer»:
+  biler side om side over tid får ulik fart. Påkjørsel bakfra med fart = spinn (1,15 s, fart halveres), sniking =
+  sideveis dytt, dult bakfra = bilen legger seg bak. Slipstrøm 2–30 m bak store kjøretøy (−45 % luftmotstand).
+- Veivalg: veien blir fire felt før Kolomoen; ved splitten bestemmer hvilken side du er på ruta (E6/Rv3), den andre
+  grenen tegnes som «spøkelsesvei» som svinger bort, krasjpute i midten. Banen bak splitten byttes mens du velger.
+- `G.Bot` (tester og tittelskjerm): «good» velger posisjonen med mest fri vei (felt eller midtlinja), mater
+  svingdraget forover, bremser for for krappe svinger og når den er sperret inne; «lazy» ser trafikk sent, tenker
+  hvert 0,3 s, styrer slurvete og bremser aldri. Begge styrer digitalt som en finger (venstre/høyre/ingenting).
+
+## Lyd (`js/audio.js`, `js/engine-worklet.js`, `js/music.js`)
+- **Motor = AudioWorklet-synth** (fallback: to sagtenner gjennom lavpass). Veivakselen går med turtallet; seks
+  tenninger per syklus sender korte trykkpulser (med litt forbrenningsstøy) inn i en resonatorbank (eksosrør,
+  lyddemper, karosseri) og en lavpass som åpner seg med last og turtall. Bank-ubalanse 0,78 for flat-sekseren gir
+  bokser-knurret (halv-ordens-komponent 0,41 av tenningsfrekvensen ved 3000 o/min mot 0,03–0,06 for rekkeseksene),
+  innsug som brøler med last, ventiltog, på motorbrems knatter og smell (mest FALK/JERV). Konfig sendes som
+  `processorOptions` (en melding kunne komme for sent i en offline-rendring). Elbil: motorhyl (2,4× omdr.), tannhjul
+  (7,1×) med sidebånd, lav brumming, svak vekselretter, ulik tone ved regen.
+- Målt (offline FFT): tyngdepunkt i spekteret 330–410 Hz på tomgang, 0,9–1,2 kHz ved 3000 o/min full last,
+  1,3–2,1 kHz ved 6500 (FALK lysest, ØRN mørkest).
+- Dekk (knas på snø, sus på våt asfalt), vind, skrens, brøytekant, slipstrøm-sus, tunnel-ekko (generert romklang som
+  motoren og dekkene sendes inn i), krasj, rekkverk, sjekkpunkt-bjeller, nedtellingspip, varselpip de siste 10 s.
+- **Radio:** FJELL FM 89,7 «FJELLOVERGANG» (solfylt kjøremusikk, D-dur 128 bpm), STJERNE 104 «SNØ PÅ PANSERET»
+  (koselig julesving, G-dur 104 bpm med bjeller), MØRKETID 98,4 «NATTMIL» (synthwave, a-moll 100 bpm), og RADIO AV
+  («bare motor»). Bilhøyttaler-EQ, radioen dukker inntil −25 % når motoren jobber og mer i et krasj.
+- Kompressor + limiter. Offline-målt: motor −19…−23 dBFS RMS, radio −23…−26, sammen ~−18,5, topp ≤ 0,6, 0 klipp.
+
+## Grafikk (`js/gl.js`, `js/render.js`, `js/art*.js`)
+- **Pseudo-3D som på 80-tallet, tegnet med moderne midler:** 4 m-segmenter, kurver akkumulert, bakker projisert,
+  tegnet fra langt til nært i ett WebGL-batch (premultiplisert alfa: farge med alfa 0 = additivt lys i samme kall),
+  så bakketopper skjuler det bak. Teksturkoordinater med q = 1/dybde gir perspektivriktige veistriper.
+- **Lys per piksel** på vei, snø, brøytekanter, rekkverk og tunnelvegger: billysene (kjegle som følger veien litt
+  foran bilen + skrensvinkel), lyktestolper og tunnellys som periodiske lyspunkter (to soner som uniform, ingen lys-
+  lister), refleksjoner av lyktene i våt asfalt, glitrende snøkrystaller i lyskjeglen, myk tonekurve, tåke. Sprites
+  får lys fra samme modell beregnet i JS per sprite; vinduer, lykter, baklys og nordlys er selvlysende.
+- Ett atlas 4096×2048 med mipmaps, malt én gang ved oppstart (~200 ms her): veistriper per underlag og feltantall,
+  brøytekant, maling, rekkverk, viltgjerde, tunnelvegg/-tak, trær (gran ×3, bjørk), busker, steiner, varder,
+  bergvegg, moskus, brøytestikker og kantstolper (med reflekser som lyser opp i billysene), lyktestolper, skilt
+  (elgfare, fart, tunnel, blanke skilt + E6/3-skjold + piler), glyf-font for stedsnavn og avstandsskilt, fire
+  reklametavler (MØRKETID IMPERIAL STOUT, BOXING DAY '91, NORDLYS, KJELKENATT), hus/låver/hytter/butikk/blokker/
+  kontor/hangar/rekkehus/«hjem» (vinduer som egne glødekvadrater), landemerker, trafikk i tre lag (karosseri som
+  farges, detaljer, lys).
+- **Spillerens bil** males større i egen tekstur (4096×1024): fem giringsposer bakfra + lyslag; bremselys, tredje
+  bremselys, eksosflammer, kondens i kulda, refleks i våt vei.
+- Per etappe males himmel (1024×512, stjerner, måne, Melkeveien, skyer, bylys) og to fjellag (2048×512, sømløse,
+  verdistøy for fjell, skogkant, lys i grendene); neste etappes lag males en bit per bilde før sjekkpunktet og tones
+  inn over 2,2 s. Nordlyset er et 192×48-bilde regnet ~20 ganger i sekundet og strukket.
+- Snøfall i kamerarommet som striper som suser forbi i lyskjeglen, lyskjegler i snøværet, snøfokk lavt over veien,
+  snøsprut i brøytekanten, røyk fra pipene, snøsky bak brøytebilen.
+- **Kvalitetstrinn og AUTO som i KJELKENATT** (`G.QSTEPS`): HIGH DPR 2 / 3,4 Mpx / 250 segmenter, MEDIUM 1,5 / 2,4 /
+  230, LOW 1,2 / 1,5 / 200 (færre fnugg/partikler, nordlys sjeldnere, ingen vignett), LOWEST 1 / 1 / 170. AUTO
+  starter på MEDIUM med touch. FPS-måleren viser fps, p95, JS-tid, trinn, lerret, veilengde og antall firkanter.
+
+## Arkitektur (`luke4/js/`)
+- `core.js` — `G`, utils, lagring, innstillinger, skjerm (WebGL- og 2D-lerret), kvalitet/AUTO, scener, løkke.
+- `data.js` — biler, biomer (veitype, underlag, felt, lykter, kurver, bakker, trær og ting), etapper, ruter, radio.
+- `track.js` — veibyggeren (seedet, deterministisk): biomer per segment, tunneler/bruer, kurver i myke seksjoner med
+  grenser, bakker (kontrollpunkter + flating ved tunneler/bruer/veivalg/mål), bredder, lyktesoner, ting langs veien,
+  stedsskilt, landemerker, veivalget, målportalen, rekkehusgata. `G.Track` setter etapper sammen.
+- `sim.js` — `G.Drive` (bil, gir, grep, kanter, trafikk, kollisjoner, slipstrøm, veivalg, klokke, sjekkpunkter,
+  lagring/gjenoppretting) og `G.Bot`. `progress.js` — opplåsing, rekorder, totaler, lagret tur.
+- `gl.js` — WebGL-batcher og shaderen. `render.js` — kamera, projeksjon, vei, kanter, rekkverk, tunneler med
+  munning (fjellside i fliser med snø og granskog på toppen), sprites, skilt med glyftekst, portaler, trafikk, bilen,
+  partikler, snøfall. `art.js`/`artcar.js`/`artsky.js` — all maling.
+- `audio.js`, `engine-worklet.js`, `music.js` — lyd. `input.js` — pekere, taster, spillkontroll, vipping.
+- `ui.js` (fra KJELKENATT: tekst, paneler i ni biter, knapper, ikoner, ny krom-logo, FPS-måler), `hud.js` (dashbord),
+  `drive.js` (kjørescenen), `scenes.js` (tittel med bot-kjøring bak, garasje, radio, fri kjøring, rekorder,
+  innstillinger, slik kjører du, `view` for verktøyene), `main.js`.
+
+## Verktøy (`luke4/tools/`)
+- `node luke4/tools/track_test.js` — alle etapper og begge ruter: ingen NaN, krumning innenfor biomets grense,
+  stigning ≤ 8,5 %, bredder, lyktesoner, kjente sprites, deterministisk, skjøter, sjekkpunkter, veivalg, hjem.
+- `node luke4/tools/sim_test.js [seeds=6]` — akselerasjon/toppfart/turtall/gir per bil, bremselengde, brøytekant,
+  svingdrag og styring, for fort i krapp sving = skrens, påkjørsel = spinn, slipstrøm, manuell boks (sperre, opp,
+  nektet ned), veivalg begge veier, snapshot; så «good»-boten hele turen med alle biler på begge ruter (marginer per
+  etappe) og «lazy»-boten på etappe 1.
+- `python3 luke4/tools/browser_test.py [mappe] [visninger]` — Playwright med WebGL (SwiftShader), fem oppsett
+  (PC 1280×800 mus/tastatur, nettbrett liggende/stående, mobil liggende/stående med CDP-touch); se loggen.
+- `python3 luke4/tools/audio_test.py` — offline-rendring (ekte worklet + sequencer): nivåer og klipping.
+- `python3 luke4/tools/perf.py [struping] [fixed|auto|cpu] [visninger]` — frametid med CPU-struping (`L4_Q`, `L4_LEG`).
+- `python3 luke4/tools/shots.py` (kontaktark av alle etappene), `thumb.py` (lukebildet), `icons.py` (ikonene malt
+  med spillets egen bil). Port fra `L4_PORT` (standard 8107).
+
+## Logg

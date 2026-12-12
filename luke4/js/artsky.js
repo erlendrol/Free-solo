@@ -157,7 +157,7 @@
     for (let x = 0; x < W; x++) {
       const h = hs[x] + spikes[x];
       const top = H - h;
-      const slope = (hs[(x + 1) % W] - hs[(x + W - 1) % W]) * 0.5;
+      const slope = (hs[(x + 6) % W] - hs[(x + W - 6) % W]) / 12;
       const lit = G.clamp(0.5 + slope * 0.35, 0, 1);
       const streak = n2(x);
       for (let y = Math.max(0, Math.floor(top)); y < H; y++) {
