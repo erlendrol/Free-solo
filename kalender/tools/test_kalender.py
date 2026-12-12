@@ -139,14 +139,14 @@ async def ui(b):
         await press(page, '.door[data-n="2"]', touch)
         await page.wait_for_timeout(1900)
         n_open = await page.evaluate("KALENDER_DOORS.filter(d => d.status === 'open').length")
-        if n_open >= 3:
-            await press(page, '.door[data-n="3"]', touch)
+        for k in range(3, n_open + 1):
+            await press(page, f'.door[data-n="{k}"]', touch)
             await page.wait_for_timeout(1900)
         fitx = await page.evaluate("""[...document.querySelectorAll('.door.is-open')].map(d => {
             const t = d.querySelector('.gtitle'), p = d.querySelector('.play').getBoundingClientRect(), i = d.querySelector('.inside').getBoundingClientRect();
             return t.scrollWidth <= t.clientWidth + 1 && p.bottom <= i.bottom + 0.5 && p.top > d.querySelector('.thumb').getBoundingClientRect().bottom;
         })""")
-        check(fitx == [True] * min(n_open, 3), f'{name}: opened cards fit (title not cut, button inside) {fitx}')
+        check(fitx == [True] * n_open, f'{name}: opened cards fit (title not cut, button inside) {fitx}')
         await page.screenshot(path=f'{OUT}/{name}-open.png')
         # frame timing over ~2 s
         ft = await page.evaluate("""new Promise(res => { const ts = []; let n = 0; const f = (t) => { ts.push(t); if (++n < 120) requestAnimationFrame(f); else { const d = ts.slice(1).map((v, i) => v - ts[i]).sort((a, b) => a - b); res([d[d.length >> 1], d[Math.floor(d.length * 0.95)]].map(v => +v.toFixed(1))); } }; requestAnimationFrame(f); })""")
