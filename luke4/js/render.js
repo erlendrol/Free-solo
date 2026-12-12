@@ -221,7 +221,7 @@
         const off = d.segOffset(ii, camZ);
         const y = j === 0 ? T.yAt(camZ + 0.7) : T.y[ii];
         const s = f / z;
-        e.z = z; e.s = s; e.i = ii; e.xc = xc + off; e.y = y;
+        e.z = z; e.s = s; e.i = ii; e.xc = xc + off; e.y = y; e.off = off;
         e.sx = cx + (xc + off - camX) * s; e.sy = hy + (camY - y) * s;
         e.ghost = T.fork[ii] ? d.segOffset(ii, camZ) === 0 ? 0 : -2 * off : 0;
       }
@@ -324,19 +324,21 @@
     // the mountain face around a tunnel mouth (seen from outside)
     portal(a, res, hw, ra) {
       const gl = G.gl, FR = A.frames, { W } = res;
-      const oL = a.sx + (-hw - 0.3) * a.s, oR = a.sx + (hw + 0.3) * a.s, yC = a.sy - 6.4 * a.s, yT = a.sy - 34 * a.s, yG = a.sy;
-      const rock = FR.rock, col = this.light(ra, 0, a.z, [0.75, 0.78, 0.85]);
-      const reps = Math.max(1, (W / a.s) / 8);
-      gl.sprite(0, yT, Math.max(0, oL), yG - yT, { u0: rock.u0, v0: rock.v0, u1: rock.u1, v1: rock.v1 }, a.z, col, 0);
-      gl.sprite(oR, yT, Math.max(0, W - oR), yG - yT, rock, a.z, col, 0);
-      gl.sprite(oL, yT, oR - oL, yC - yT, rock, a.z, col, 0);
-      // concrete frame and the snowy mountain above
-      const cc = this.light(ra, 0, a.z, [0.85, 0.86, 0.88]);
-      gl.sprite(oL - 0.7 * a.s, yC - 0.8 * a.s, oR - oL + 1.4 * a.s, 0.8 * a.s, FR.white, a.z, cc, 0);
-      gl.sprite(oL - 0.7 * a.s, yC, 0.7 * a.s, yG - yC, FR.white, a.z, cc, 0);
-      gl.sprite(oR, yC, 0.7 * a.s, yG - yC, FR.white, a.z, cc, 0);
-      const bg = FR.berg, bw = 70 * a.s;
-      gl.sprite(a.sx - bw / 2, yT - bw * (bg.h / bg.w) * 0.55, bw, bw * (bg.h / bg.w), bg, a.z, this.light(ra, 0, a.z, [0.8, 0.83, 0.9]), 0);
+      const oL = a.sx + (-hw - 0.3) * a.s, oR = a.sx + (hw + 0.3) * a.s, yC = a.sy - 6.4 * a.s, yT = a.sy - 16 * a.s, yG = a.sy;
+      // the hillside around the mouth: snow over rock, a forest edge on top
+      const col = this.light(ra, 0, a.z, [0.62, 0.66, 0.74]);
+      const wf = FR.white;
+      gl.sprite(Math.min(0, oL - 200 * a.s), yT, Math.max(0, oL - Math.min(0, oL - 200 * a.s)), yG - yT, wf, a.z, col, 0);
+      gl.sprite(oR, yT, Math.max(0, Math.max(W, oR + 200 * a.s) - oR), yG - yT, wf, a.z, col, 0);
+      gl.sprite(oL, yT, oR - oL, yC - yT, wf, a.z, col, 0);
+      const hl = FR.hill, hwid = 150 * a.s, hh = hwid * (hl.h / hl.w);
+      gl.sprite(a.sx - hwid / 2, yT - hh * 0.62, hwid, hh, hl, a.z, this.light(ra, 0, a.z, [0.85, 0.88, 0.95]), 0);
+      // concrete frame
+      const cc = this.light(ra, 0, a.z, [0.85, 0.86, 0.88], 1.5);
+      gl.sprite(oL - 0.7 * a.s, yC - 0.8 * a.s, oR - oL + 1.4 * a.s, 0.8 * a.s, wf, a.z, cc, 0);
+      gl.sprite(oL - 0.7 * a.s, yC, 0.7 * a.s, yG - yC, wf, a.z, cc, 0);
+      gl.sprite(oR, yC, 0.7 * a.s, yG - yC, wf, a.z, cc, 0);
+      gl.sprite(oL - 0.9 * a.s, yC - 1.1 * a.s, oR - oL + 1.8 * a.s, 0.35 * a.s, wf, a.z, this.light(ra, 0, a.z, [0.95, 0.97, 1]), 0);
     },
     drawMarks(T, i, a, b, ra, rb, hw, lanes, fl, ex) {
       const gl = G.gl, FR = A.frames, pf = FR.paint;
@@ -374,7 +376,8 @@
     // one roadside thing
     sprite(d, res, sp, e) {
       const gl = G.gl, FR = A.frames, { W, H, camX } = res;
-      const kind = sp[0], x = sp[1], sc = sp[2], ex = sp[3];
+      const kind = sp[0], sc = sp[2], ex = sp[3];
+      const x = ex === 'g' ? sp[1] - e.off : sp[1];      // things in the gore between the fork's branches
       const s = e.s, z = e.z;
       if (z < 1.2) return;
       const wx = e.xc + x;                       // world x (camera road frame)

@@ -332,6 +332,22 @@
       for (let i = 0; i < 12; i++) { const x = 30 + r() * (w - 60), y = 60 + r() * 200; c.fillStyle = 'rgba(190,220,245,0.7)'; c.fillRect(x, y, 3 + r() * 5, 30 + r() * 70); }
       c.fillStyle = 'rgba(240,245,253,1)'; c.fillRect(0, h - 26, w, 26);
     }, { scale: 0.78 });
+    // a snowy hill with a forest edge, for the top of tunnel mouths
+    def('hill', 512, 200, 100, 40, (c, w, h) => {
+      const r = G.RNG(27);
+      c.fillStyle = '#c9d3e3';
+      c.beginPath(); c.moveTo(0, h); c.lineTo(0, 120);
+      for (let x = 0; x <= w; x += 8) c.lineTo(x, 90 - Math.sin((x / w) * Math.PI) * 60 + Math.sin(x * 0.05) * 6);
+      c.lineTo(w, h); c.closePath(); c.fill();
+      // spruces along the ridge
+      for (let x = 6; x < w; x += 7 + r() * 8) {
+        const y = 90 - Math.sin((x / w) * Math.PI) * 60 + Math.sin(x * 0.05) * 6, th = 18 + r() * 26;
+        c.fillStyle = '#1b2b26'; poly(c, [[x - th * 0.22, y + 6], [x, y - th], [x + th * 0.22, y + 6]]); c.fill();
+        c.fillStyle = 'rgba(236,242,252,0.9)'; poly(c, [[x - th * 0.12, y - th * 0.45], [x, y - th], [x + th * 0.12, y - th * 0.45]]); c.fill();
+      }
+      c.fillStyle = 'rgba(120,130,150,0.35)'; for (let i = 0; i < 40; i++) c.fillRect(r() * w, 100 + r() * 90, 20 + r() * 50, 3);
+      fadeSides(c, w, h);
+    });
     def('moskus', 128, 96, 2.3, 1.7, (c, w, h) => {
       c.fillStyle = '#2b2118';
       c.beginPath(); c.ellipse(66, 52, 46, 26, 0, 0, TAU); c.fill();

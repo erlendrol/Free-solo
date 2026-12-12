@@ -56,16 +56,16 @@
   // 'country' | 'street'; gl/gr: ground left/right ('snow', 'field', 'ice', 'city', 'river'); lamps: spacing (m)
   // or 0; curve: max curvature (1/m); hill: max grade; trees: tree density 0..1; extra: scenery weights.
   G.BIOMES = {
-    city: { lanes: 3, divided: true, surf: 'wet', mark: 'motorway', gl: 'city', gr: 'city', lamps: 42, lampCol: 'sodium',
+    city: { lanes: 3, divided: true, surf: 'wet', mark: 'motorway', gl: 'city', gr: 'city', lamps: 40, lampCol: 'sodium',
       curve: 1 / 900, hill: 0.03, trees: 0.15, rails: true,
       extra: { block: 0.5, office: 0.25, lampPost: 0, sign: 0.04, billboard: 0.03, fence: 0 } },
     motorway: { lanes: 3, divided: true, surf: 'wet', mark: 'motorway', gl: 'snow', gr: 'snow', lamps: 0,
       curve: 1 / 1100, hill: 0.035, trees: 0.75, rails: true,
       extra: { farm: 0.04, sign: 0.03, billboard: 0.015, viltgjerde: 0.6 } },
-    airport: { lanes: 3, divided: true, surf: 'wet', mark: 'motorway', gl: 'snow', gr: 'field', lamps: 50, lampCol: 'led',
+    airport: { lanes: 3, divided: true, surf: 'wet', mark: 'motorway', gl: 'snow', gr: 'field', lamps: 52, lampCol: 'led',
       curve: 1 / 1600, hill: 0.015, trees: 0.25, rails: true,
       extra: { runwayLights: 0.5, hangar: 0.08, sign: 0.04 } },
-    fork: { lanes: 4, divided: true, surf: 'wet', mark: 'motorway', gl: 'snow', gr: 'snow', lamps: 45, lampCol: 'led',
+    fork: { lanes: 4, divided: true, surf: 'wet', mark: 'motorway', gl: 'snow', gr: 'snow', lamps: 44, lampCol: 'led',
       curve: 0, hill: 0, trees: 0.6, rails: true, extra: {} },
     lakeL: { lanes: 2, divided: true, surf: 'slush', mark: 'motorway', gl: 'ice', gr: 'snow', lamps: 0,
       curve: 1 / 800, hill: 0.03, trees: 0.45, rails: true, treesL: 0.05,
@@ -75,7 +75,7 @@
       extra: { farm: 0.07, birch: 0.3, sign: 0.03 } },
     bridge: { lanes: 2, divided: true, surf: 'slush', mark: 'motorway', gl: 'ice', gr: 'ice', lamps: 36, lampCol: 'led',
       curve: 1 / 2500, hill: 0.02, trees: 0, bridge: true, extra: {} },
-    town: { lanes: 1, oncoming: true, surf: 'slush', mark: 'country', gl: 'field', gr: 'field', lamps: 38, lampCol: 'sodium',
+    town: { lanes: 1, oncoming: true, surf: 'slush', mark: 'country', gl: 'field', gr: 'field', lamps: 36, lampCol: 'sodium',
       curve: 1 / 500, hill: 0.03, trees: 0.25, extra: { house: 0.35, shop: 0.12, sign: 0.04, billboard: 0.02, fence: 0.2 } },
     valley: { lanes: 1, oncoming: true, surf: 'snow', mark: 'country', gl: 'field', gr: 'river', lamps: 0,
       curve: 1 / 420, hill: 0.045, trees: 0.45, extra: { farm: 0.12, barn: 0.1, birch: 0.35, fence: 0.25, sign: 0.025, elg: 0.01 } },
@@ -91,7 +91,7 @@
       curve: 1 / 300, hill: 0.065, trees: 0.7, extra: { cliff: 0.25, birch: 0.25, sign: 0.02 } },
     suburb: { lanes: 2, divided: true, surf: 'wet', mark: 'motorway', gl: 'city', gr: 'city', lamps: 40, lampCol: 'led',
       curve: 1 / 800, hill: 0.03, trees: 0.35, rails: true, extra: { house: 0.3, block: 0.2, sign: 0.04, billboard: 0.03 } },
-    street: { lanes: 1, oncoming: true, surf: 'snow', mark: 'street', gl: 'city', gr: 'city', lamps: 30, lampCol: 'warm',
+    street: { lanes: 1, oncoming: true, surf: 'snow', mark: 'street', gl: 'city', gr: 'city', lamps: 28, lampCol: 'warm',
       curve: 1 / 300, hill: 0.02, trees: 0.2, street: true, extra: { rekkehus: 1 } },
   };
 
@@ -101,9 +101,9 @@
   // places: names on signs and banners; feats: tunnels, bridges and landmarks.
   G.LEGS = {
     oslo: {
-      name: 'OSLO – KOLOMOEN', from: 'OSLO', to: 'KOLOMOEN', road: 'E6', km: 112, temp: -4, len: 4800, time: 92,
+      name: 'OSLO – KOLOMOEN', from: 'OSLO', to: 'KOLOMOEN', road: 'E6', km: 112, temp: -4, len: 4800, time: 95,
       sky: 'city', snow: 0.35, wind: 0.1, traffic: 1.0,
-      seq: [[0, 'city'], [0.2, 'motorway'], [0.36, 'airport'], [0.47, 'motorway'], [0.62, 'farmland2'], [0.72, 'motorway'], [0.93, 'fork']],
+      seq: [[0, 'city'], [0.2, 'motorway'], [0.36, 'airport'], [0.47, 'motorway'], [0.62, 'farmland2'], [0.72, 'motorway'], [0.86, 'fork']],
       places: [[0, 'OSLO'], [0.1, 'FURUSET'], [0.36, 'GARDERMOEN'], [0.52, 'EIDSVOLL'], [0.66, 'MINNESUND'], [0.9, 'KOLOMOEN']],
       feats: [
         { at: 0.035, t: 'tunnel', len: 420 }, { at: 0.13, t: 'tunnel', len: 260 },
@@ -113,7 +113,7 @@
       ],
     },
     mjosa: {
-      name: 'MJØSA', from: 'KOLOMOEN', to: 'LILLEHAMMER', road: 'E6', km: 72, temp: -9, len: 4600, time: 84,
+      name: 'MJØSA', from: 'KOLOMOEN', to: 'LILLEHAMMER', road: 'E6', km: 72, temp: -9, len: 4600, time: 95,
       sky: 'moon', snow: 0.15, wind: 0.15, traffic: 0.75,
       seq: [[0, 'lakeL'], [0.2, 'town2'], [0.3, 'lakeL'], [0.55, 'bridge'], [0.63, 'lakeR'], [0.88, 'town2']],
       places: [[0, 'STANGE'], [0.18, 'HAMAR'], [0.38, 'BRUMUNDDAL'], [0.5, 'MOELV'], [0.55, 'MJØSBRUA'], [0.66, 'BIRI'], [0.86, 'LILLEHAMMER']],
@@ -123,7 +123,7 @@
       ],
     },
     gudbrandsdal: {
-      name: 'GUDBRANDSDALEN', from: 'LILLEHAMMER', to: 'DOMBÅS', road: 'E6', km: 145, temp: -14, len: 5000, time: 92,
+      name: 'GUDBRANDSDALEN', from: 'LILLEHAMMER', to: 'DOMBÅS', road: 'E6', km: 145, temp: -14, len: 5000, time: 96,
       sky: 'snowy', snow: 0.6, wind: 0.2, traffic: 0.7,
       seq: [[0, 'valley'], [0.25, 'town'], [0.31, 'valley'], [0.55, 'forest'], [0.68, 'town'], [0.73, 'valley'], [0.92, 'town']],
       places: [[0, 'FÅBERG'], [0.24, 'RINGEBU'], [0.38, 'KVITFJELL'], [0.52, 'KVAM'], [0.67, 'OTTA'], [0.8, 'DOVRE'], [0.91, 'DOMBÅS']],
@@ -133,7 +133,7 @@
       ],
     },
     dovre: {
-      name: 'DOVREFJELL', from: 'DOMBÅS', to: 'ULSBERG', road: 'E6', km: 105, temp: -19, len: 5200, time: 98,
+      name: 'DOVREFJELL', from: 'DOMBÅS', to: 'ULSBERG', road: 'E6', km: 105, temp: -19, len: 5200, time: 90,
       sky: 'aurora', snow: 0.3, wind: 0.85, traffic: 0.55, plough: true,
       seq: [[0, 'forest'], [0.1, 'plateau'], [0.52, 'descent'], [0.76, 'farmland'], [0.84, 'town'], [0.9, 'farmland']],
       places: [[0, 'DOMBÅS'], [0.14, 'HJERKINN'], [0.32, 'SNØHETTA'], [0.48, 'KONGSVOLL'], [0.55, 'DRIVDALEN'], [0.8, 'OPPDAL'], [0.95, 'ULSBERG']],
@@ -144,21 +144,21 @@
       ],
     },
     glomma: {
-      name: 'GLOMDALEN', from: 'KOLOMOEN', to: 'KOPPANG', road: 'RV3', km: 125, temp: -16, len: 4700, time: 86,
+      name: 'GLOMDALEN', from: 'KOLOMOEN', to: 'KOPPANG', road: 'RV3', km: 125, temp: -16, len: 4700, time: 81,
       sky: 'snowy', snow: 0.75, wind: 0.15, traffic: 0.6,
       seq: [[0, 'farmland'], [0.12, 'town'], [0.2, 'bridge'], [0.25, 'river'], [0.45, 'forest'], [0.7, 'river'], [0.9, 'town']],
       places: [[0, 'LØTEN'], [0.12, 'ELVERUM'], [0.2, 'GLOMMA'], [0.42, 'RENA'], [0.66, 'STAI'], [0.88, 'KOPPANG']],
       feats: [{ at: 0.205, t: 'bridge', len: 220 }, { at: 0.5, t: 'mark', id: 'timberstack', side: 1, off: 20 }],
     },
     osterdal: {
-      name: 'ØSTERDALEN', from: 'KOPPANG', to: 'TYNSET', road: 'RV3', km: 100, temp: -31, len: 4800, time: 88,
+      name: 'ØSTERDALEN', from: 'KOPPANG', to: 'TYNSET', road: 'RV3', km: 100, temp: -31, len: 4800, time: 81,
       sky: 'clear', snow: 0.05, wind: 0.05, traffic: 0.5, frost: true,
       seq: [[0, 'river'], [0.22, 'forest'], [0.4, 'town'], [0.46, 'river'], [0.7, 'farmland'], [0.88, 'town']],
       places: [[0, 'KOPPANG'], [0.2, 'ATNA'], [0.4, 'ALVDAL'], [0.6, 'TRONFJELL'], [0.86, 'TYNSET']],
       feats: [{ at: 0.3, t: 'mark', id: 'rondane', side: -1, off: 600 }],
     },
     kvikne: {
-      name: 'KVIKNE', from: 'TYNSET', to: 'ULSBERG', road: 'RV3', km: 80, temp: -24, len: 4900, time: 92,
+      name: 'KVIKNE', from: 'TYNSET', to: 'ULSBERG', road: 'RV3', km: 80, temp: -24, len: 4900, time: 83,
       sky: 'aurora', snow: 0.35, wind: 0.5, traffic: 0.45, plough: true,
       seq: [[0, 'farmland'], [0.15, 'forest'], [0.35, 'plateau'], [0.6, 'town'], [0.65, 'forest'], [0.82, 'descent']],
       places: [[0, 'TYNSET'], [0.3, 'KVIKNESKOGEN'], [0.6, 'KVIKNE'], [0.8, 'SOKNEDAL'], [0.95, 'ULSBERG']],

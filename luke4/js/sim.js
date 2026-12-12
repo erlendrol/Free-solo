@@ -10,6 +10,7 @@
   const MU_LONG = 1.05;        // studded winter tyres on packed snow, very generously
   const PUSH = 0.78;           // share of the real centrifugal pull that pushes you out of a bend
   const RESP = 5.2;            // how quickly the tyres follow the steering (1/s)
+  const DRIFT = 0.42;          // a bend keeps pulling the car's line outwards: the steering must hold it (s)
   const SURF_GRIP = [1.08, 0.98, 0.93];   // wet asphalt, slush, packed snow
 
   // ---------- traffic types ----------
@@ -202,7 +203,7 @@
       const cmd = p.steer * (3.4 + 7.8 * sf) * S.steer;
       const gripA = GRAV * 0.97 * S.grip * surfG * (p.offroad ? 0.6 : 1);
       const pull = p.v * p.v * kappa * PUSH;
-      const need = (cmd - p.vx) * RESP;
+      const need = (cmd - pull * DRIFT - p.vx) * RESP;
       const fy = G.clamp(need, -gripA, gripA);
       // how far past the tyres' limit we are, counting the bend
       const over = Math.max(0, Math.abs(pull) - gripA * 0.92) + Math.max(0, Math.abs(need) - gripA * 2.2) * 0.25;
@@ -235,7 +236,7 @@
         const depth = Math.abs(x) - hw;
         // the snow bank: it drags, and it leans you back towards the road
         const vcap = 24;
-        if (p.v > vcap) p.v -= (5 + depth * 2.4) * h * (p.v / vcap);
+        if (p.v > vcap) p.v -= (7 + depth * 3.2) * h * (p.v / vcap);
         else p.v -= 0.8 * h;
         if (depth > 1.6) p.vx -= Math.sign(x) * (3 + depth) * h;
         const wall = hw + 4.2;
@@ -584,9 +585,14 @@
         this.think = lazy ? 0.3 : 0.06;
         const cands = [];
         let lo = first, hi = tot - 1;
-        if (T.forkS >= 0 && !d.chosen && p.z > T.forkS - 900 && p.z < T.forkS) {
+        const atFork = T.forkS >= 0 && !d.chosen && p.z > T.forkS - 900 && p.z < T.forkS;
+        if (atFork) {
+          // keep to the chosen side of the split: lanes clearly left or right of the centre line
           const want = this.o.side != null ? this.o.side : -1;
-          if (want < 0) hi = Math.min(hi, first + 1); else lo = Math.max(lo, tot - 2);
+          while (lo < hi && (want > 0 ? T.laneX(i, lo) < 1 : T.laneX(i, lo) > -1)) lo++;
+          while (hi > lo && (want > 0 ? T.laneX(i, hi) < 1 : T.laneX(i, hi) > -1)) hi--;
+          if (want < 0) { lo = first; hi = Math.max(first, Math.min(hi, tot - 1)); while (hi > first && T.laneX(i, hi) > -1) hi--; }
+          else { hi = tot - 1; while (lo < hi && T.laneX(i, lo) < 1) lo++; }
         }
         for (let j = lo; j <= hi; j++) cands.push({ x: T.laneX(i, j) + (T.opp[i] ? 0.25 : 0), pen: 0 });
         if (T.opp[i]) cands.push({ x: 0.15, pen: 25 });       // pass on the centre line
@@ -595,7 +601,7 @@
         const good = Math.max(110, p.v * 3.6);
         const curClear = clearAt(this.tx);
         const inCands = cands.some((c) => Math.abs(c.x - this.tx) < 0.3);
-        if (curClear < good || !inCands) {
+        if (curClear < good || !inCands || atFork) {
           let best = null, bs = -1e9;
           for (const c of cands) {
             if (!pathFree(p.x, c.x)) continue;
@@ -617,8 +623,8 @@
       if (lazy) {
         this.wobble += (this.r() - 0.5) * dt * 2.5; this.wobble *= 1 - dt * 0.6;
         const err = this.tx + this.wobble * 1.5 - p.x;
-        want = (Math.abs(err) > 0.9 ? err * 1.3 : 0) + pull / 5.2 * 0.6;
-      } else want = G.clamp((this.tx - p.x) * 2.0, -8, 8) + pull / 5.2;
+        want = (Math.abs(err) > 0.9 ? err * 1.3 : 0) + pull * (0.42 + 1 / 5.2) * 0.6;
+      } else want = G.clamp((this.tx - p.x) * 2.0, -8, 8) + pull * (0.42 + 1 / 5.2);
       let s = G.clamp((want - p.vx * (lazy ? 0 : 0.2)) / cmdMax, -1, 1);
       if (this.o.digital) {
         this.acc += s;

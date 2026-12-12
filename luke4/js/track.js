@@ -60,7 +60,7 @@
       if (f.t !== 'tunnel' && f.t !== 'bridge') continue;
       const s0 = Math.round((f.at * def.len) / SEG), s1 = Math.min(nMain - 1, s0 + Math.round(f.len / SEG));
       for (let i = s0; i < s1; i++) {
-        if (f.t === 'tunnel') { L.flags[i] |= F.TUNNEL; L.lamps[i] = 14; L.lampCol[i] = 'tunnel'; L.surf[i] = SURF.wet; }
+        if (f.t === 'tunnel') { L.flags[i] |= F.TUNNEL; L.lamps[i] = 16; L.lampCol[i] = 'tunnel'; L.surf[i] = SURF.wet; }
         else { L.flags[i] |= F.BRIDGE; L.gl[i] = GROUND.ice; L.gr[i] = GROUND.ice; if (!L.lamps[i]) { L.lamps[i] = 36; L.lampCol[i] = 'led'; } }
       }
       if (f.t === 'tunnel') { L.flags[s0] |= F.PORTAL; L.flags[s1 - 1] |= F.PORTAL_OUT; L.tunnels.push([s0, s1]); }
@@ -97,7 +97,7 @@
       L.curve[s] = a / c;
     }
     // the street: a gentle left, then a right into the row houses
-    if (tail) for (let s = nMain; s < n; s++) L.curve[s] = s < nMain + 40 ? 0 : s < nMain + 60 ? 1 / 260 * Math.sin(Math.PI * (s - nMain - 40) / 20) : 0;
+    if (tail) for (let s = nMain; s < n; s++) L.curve[s] = s < nMain + 40 ? 0 : s < nMain + 60 ? 1 / 320 * Math.sin(Math.PI * (s - nMain - 40) / 20) : 0;
     // ---- hills: control points with a grade limit, cosine-blended ----
     const pts = [[0, 0]];
     let z = 0, h = 0;
@@ -261,15 +261,15 @@
     if (L.forkS >= 0) {
       add(L.forkS - 110, 'gantry', 0, 1, 0);
       add(L.forkS - 40, 'gantry', 0, 1, 1);
-      add(L.forkS, 'pute', 0, 1);
+      add(L.forkS, 'pute', 0, 1, 'g');
       for (let s = L.forkS + 6; s < L.nMain; s += 3) {
         const d = L.fork[s];
-        if (d > 9) { add(s, 'gran', 0, 0.9 + rnd() * 0.4); if (d > 16) add(s, 'gran', (rnd() - 0.5) * (d - 10), 1); }
+        if (d > 9) { add(s, 'gran', 0, 0.9 + rnd() * 0.4, 'g'); if (d > 16) add(s, 'gran', (rnd() - 0.5) * (d - 10), 1, 'g'); }
       }
-      for (let s = L.forkS - 120; s < L.forkS; s += 8) add(s, 'chevron', 0, 1);
+      for (let s = L.forkS - 6; s < L.forkS; s += 3) add(s, 'chevron', 0, 0.8, 'g');
     }
     // the finish: checkpoint arch over the road at the end of every leg (the last one says HJEMME)
-    add(L.nMain, 'maal', 0, 1, def.finish ? 1 : 0);
+    add(L.nMain - 1, 'maal', 0, 1, def.finish ? 1 : 0);
     if (def.finish) {
       // the row houses along the street, ours (with the star in the window) where the car stops
       for (let s = L.nMain - 40; s < n - 8; s += 9) {
