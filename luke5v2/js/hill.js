@@ -176,7 +176,9 @@
       this.gy = gy; this.gb = gb; this.gl = gl; this.gm = m; this.xMax = (m - 1) * DX;
       this.kX = this.xAt(def.K); this.hsX = this.xAt(def.HS);
       this.kY = this.groundY(this.kX); this.hsY = this.groundY(this.hsX);
-      this.outX = this.xAt(L.lFlat); this.outY = this.groundY(this.outX);
+      // the flat outrun runs from outX (end of the transition) to outEndX (start of the counter-slope)
+      this.outX = this.xAt(L.lTr); this.outY = this.groundY(this.outX);
+      this.outEndX = this.xAt(L.lFlat);
       this.endX = this.xMax;
       // anemometers along the landing hill (fraction of K)
       this.sensors = [0.35, 0.6, 0.85, 1.05, def.HS / def.K + 0.03].map((f) => this.xAt(def.K * f));
