@@ -13,7 +13,10 @@
   try { const q = Q.get('q'); if (q) { G.settings.quality = q; } } catch (e) { /* ignore */ }
   G.toCalendar = function () { G.log('to calendar'); location.href = '../'; };
   G.initScreen();
-  if (!G.gl3d.init(G.glCanvas, { antialias: G.q().id !== 'LOWEST' && G.q().id !== 'LOW' }) || !G.R.init()) { document.getElementById('nogl').style.display = 'block'; return; }
+  // (?aa=0|1 forces multisampling off or on: the performance test compares the two)
+  let aa = G.q().id !== 'LOWEST' && G.q().id !== 'LOW';
+  try { const a = Q.get('aa'); if (a != null) aa = a !== '0'; } catch (e) { /* ignore */ }
+  if (!G.gl3d.init(G.glCanvas, { antialias: aa }) || !G.R.init()) { document.getElementById('nogl').style.display = 'block'; return; }
   G.input.init();
   G.input.onGesture = () => { if (G.audio && G.audio.unlock) G.audio.unlock(); };
   G.onResize = () => { if (G.scene && G.scene.onResize) G.scene.onResize(); };

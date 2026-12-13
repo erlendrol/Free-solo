@@ -1780,3 +1780,25 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
     skiskyting → skytebane med ekte bildeløkke og klikk. Ingen JS- eller WebGL-feil.
   - Ikke gjort: ikke prøvd på Tab S6/Firefox (der er figurbyggingen bare anslått: 3–4 ganger tregere enn PC-en) og ikke lyttet på;
     Playwright-suitene er ikke kjørt (ikke installert her); sesong, tour og felles rekordside gjenstår.
+- 2026-12-13 (økt 22, forts.: «det lagget noe i skihoppingen på brettet», lokalt — ikke pushet): gjelder trolig
+  versjonen han spilte før de nye figurene. Lest og målt på PC-en uten å finne en synder som kan kuttes blindt:
+  spill-logikk + tegnekommandoer tar 0,4 ms per bilde (median, p95 0,6 ms; verste enkeltbilder 5–9 ms ved første
+  bilde og resultatkortet), under 1 MB søppel per sekund, ingen ventende WebGL-kall per bilde, ingen dyre
+  2D-operasjoner i HUD-en. Det som gjenstår (grafikkbrikken, kantutjevningen, 2D-laget i Firefox, enkeltrykk) kan
+  bare måles på brettet.
+  - Ny `js/bench.js`: **ytelsestest for ekte enhet**, `luke5v2/?scene=bench` (går av seg selv, ca. ett minutt).
+    Robothopp i flyvebakken. (1) Hva et bilde koster med grafikkbrikken medregnet: tegn, så `readPixels` av én
+    piksel (venter på brikken, så tallet er sant selv om skjermen er låst til 60 Hz), tre øyeblikk (tilløp, svev,
+    landing) på MEDIUM, LOW og HIGH. (2) Hva hver del koster (`G.R.skip`: himmel, nordlys, fjell, verden, snø,
+    publikum, lyskjegler, glød, snøfall; skygger) og samme bilde med færre piksler. (3) Ekte bildetakt gjennom et
+    helt hopp, med og uten at 2D-laget tegnes, og en liste over enkeltrykk over 30 ms. (4) Siden lastes på nytt
+    med kantutjevning snudd (`?aa=0|1`, ny i `main.js`) og måler grunnbildet igjen. Resultatet vises som tekst og
+    sendes linje for linje til serveren siden kom fra (`bench-report?i=..&t=..`: filserveren svarer 404 og skriver
+    linja i loggen sin — det er alt som trengs). `&fast=1` driver testen med tidsur der ingen bilder vises (skjult
+    fane). Ingenting lagres.
+  - `core.js`: `G.no2d` (2D-laget røres ikke) og `G.onFrame(ms)` — begge bare for testen.
+  - Bump: `index.html` `?v=5` (laster `js/bench.js` før `main.js`), `sw.js` `luke5v2-v5`.
+  - Tester: de tre node-suitene ALL OK (76 / 50 / 69). I nettleser: et vanlig robothopp til reprise med v5 uten
+    feil; ytelsestesten kjørt to ganger til FERDIG med `&fast=1`, og linjene lest i serverloggen.
+  - Venter på: at Erlend kjører testen på Tab S6. Først da velges tiltak (oppløsning, kantutjevning, tegnerekkefølge
+    for himmelen, 2D-laget eller førstegangsrykk).

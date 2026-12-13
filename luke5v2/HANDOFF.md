@@ -35,7 +35,7 @@ Han spiller på et **Samsung Galaxy Tab S6 i Firefox for Android**. Synlig flate
 | `luke5-skiskyting` | **SKISKYTING** i nye filer (`js/biathlon_*.js`, `skiskyting-dev.html`) | Spillbart: sprint 3 runder, liggende og stående i førsteperson, strafferunder, 29 rivaler, TV-regi. Ingen endringer i motorfilene. To tester var ikke kjørt på nytt etter siste endring (se overleveringen). |
 | `luke5-curling` | **CURLING** i nye filer (`js/curling*.js`) | Se `HANDOFF-curling.md`. Den lister også eventuelle endringer i motorfilene. |
 | `main` | Det som er live: kalenderen, luke 1–5 (gamle `luke5/`) | **Ikke rør før FROSTLEKENE 2 er ferdig.** |
-| `luke5-samlet` | De tre grenene over flettet sammen, med **felles tittelskjerm** | Lokal gren (ikke pushet). `luke5v2/index.html` laster alle tre øvelsene; tittelen velger øvelse, hver øvelse har sin egen meny og TILBAKE hit. Se «samlet» nederst i `../IKKE_KIKK.md`. Økt 22: tilløpet rettet på alle tre bakker, og alle utøvere bygd om med det felles figursettet `js/figure.js` (`G.Fig`). |
+| `luke5-samlet` | De tre grenene over flettet sammen, med **felles tittelskjerm** | Lokal gren (ikke pushet). `luke5v2/index.html` laster alle tre øvelsene; tittelen velger øvelse, hver øvelse har sin egen meny og TILBAKE hit. Se «samlet» nederst i `../IKKE_KIKK.md`. Økt 22: tilløpet rettet på alle tre bakker, og alle utøvere bygd om med det felles figursettet `js/figure.js` (`G.Fig`). Ytelsestest for ekte enhet: `luke5v2/?scene=bench` (`js/bench.js`), resultatet havner i filserverens logg. |
 
 Ingenting av dette er prøvd på en ekte Tab S6 eller lyttet til. Alle ytelsestall kommer fra SwiftShader på 2 kjerner.
 

@@ -209,13 +209,17 @@
     G.frame++;
     if (noRender) { if (G.scene && G.scene.simOnly) G.scene.simOnly(dt); return; }
     if (G.scene && G.scene.render3d) G.scene.render3d(dt);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(G.rsx, 0, 0, G.rsy, 0, 0);
-    if (G.scene && G.scene.render) G.scene.render(ctx);
-    if (G.overlay) G.overlay(ctx);
+    // (G.no2d and G.onFrame belong to the performance test, bench.js: the 2D layer left alone; every frame's interval)
+    if (!G.no2d) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(G.rsx, 0, 0, G.rsy, 0, 0);
+      if (G.scene && G.scene.render) G.scene.render(ctx);
+      if (G.overlay) G.overlay(ctx);
+    }
     G.frameMs.push(performance.now() - t0); if (G.frameMs.length > 300) G.frameMs.shift();
     G.frameDt.push(Math.min(rawMs, 1000)); if (G.frameDt.length > 300) G.frameDt.shift();
+    if (G.onFrame) G.onFrame(rawMs);
   }
   let last = 0;
   function loop(ts) {
