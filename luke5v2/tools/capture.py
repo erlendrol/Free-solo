@@ -1,7 +1,7 @@
 # Capture tool for reviewers: plays scripted jumps deterministically and saves frame sequences, contact sheets per
 # phase (inrun, take-off, flight, landing, replay) and a stats log per jump.
 #   (python3 -m http.server $L5_PORT in the repo root, default 8110)
-#   python3 luke5v2/tools/capture.py [outdir=/tmp/l5v2_capture] [scenarios=good,mediocre,crash,fly] [views=1280x690,412x780] [fps=20]
+#   python3 luke5v2/tools/capture.py [outdir=/tmp/l5v2_capture]   (resumable: finished scenario/view pairs are kept; L5_REDO=1 redoes) [scenarios=good,mediocre,crash,fly] [views=1280x690,412x780] [fps=20]
 # Scenarios (bots driving the same controls as a finger, scheme = the default BALANCE unless noted):
 #   good      an expert on the large hill (HS 140)
 #   mediocre  a novice on the large hill
@@ -68,6 +68,13 @@ async def find_seed(page, sc):
 
 async def run(browser, name, view):
     sc = SCENARIOS[name]
+    done = os.path.join(OUT, f'{name}_{view}', 'log.json')
+    if os.path.exists(done) and not os.environ.get('L5_REDO'):
+        # already captured (the tool can be resumed after an interruption)
+        st = json.load(open(done))['stats']
+        line = f"{name:9s} {view:9s} seed {st['seed']:4d}: {st['dist']} m {st['landing']} (kept), {st['points']} p, air {st['airTime']} s, record {st['record']}, frames {st['frames']}"
+        print(line, flush=True)
+        return line
     w, h = (int(v) for v in view.split('x'))
     ctx = await browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1, has_touch=w < h, is_mobile=w < h)
     page = await ctx.new_page()
@@ -142,7 +149,7 @@ async def main():
             for v in VIEWS:
                 lines.append(await run(b, name, v))
         await b.close()
-    open(os.path.join(OUT, 'stats.txt'), 'w').write('\n'.join(lines) + '\n')
+    open(os.path.join(OUT, 'stats.txt'), 'a').write('\n'.join(lines) + '\n')
     print('contact sheets in', OUT)
 
 asyncio.run(main())
