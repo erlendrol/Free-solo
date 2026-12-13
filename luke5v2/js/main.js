@@ -13,8 +13,10 @@
   try { const q = Q.get('q'); if (q) { G.settings.quality = q; } } catch (e) { /* ignore */ }
   G.toCalendar = function () { G.log('to calendar'); location.href = '../'; };
   G.initScreen();
-  // (?aa=0|1 forces multisampling off or on: the performance test compares the two)
-  let aa = G.q().id !== 'LOWEST' && G.q().id !== 'LOW';
+  // Multisampling is chosen once, here, and cannot change later. Measured on a Tab S6 in Firefox (bench.js): it
+  // alone costs about 11 ms a frame there, as much as the rest of the picture together - so touch devices go
+  // without it unless HIGH is chosen by hand. (?aa=0|1 forces it off or on: the performance test compares the two.)
+  let aa = G.q().id === 'HIGH' || (G.q().id === 'MEDIUM' && G.autoStart() === 0);
   try { const a = Q.get('aa'); if (a != null) aa = a !== '0'; } catch (e) { /* ignore */ }
   if (!G.gl3d.init(G.glCanvas, { antialias: aa }) || !G.R.init()) { document.getElementById('nogl').style.display = 'block'; return; }
   G.input.init();

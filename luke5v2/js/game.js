@@ -46,6 +46,7 @@
       this.fx = new G.FX();
       this.fx.onBoom = (q) => G.audio.sfx('boom', { pan: G.clamp((q[2]) / 60, -1, 1) });
       this.acc = 0; this.evI = 0; this.ts = 1; this.slowT = 0; this.slowK = 1; this.state = 'live'; this.stateT = 0;
+      this.prevF = null; this.prevS = null; this.view = null; this.JV = null;
       this.rag = null; this.ragAcc = 0; this.ragInit = null; this.getUp = 0;
       this.touchT = null; this.result = null; this.cardT = 0; this.banners = []; this.tags = [];
       this.storm = 0; this.stormOn = false; this.stormDone = false; this.record = null;
@@ -199,6 +200,7 @@
         this.acc -= STEP; n++;
         if (this.bot) this.bot.step(STEP);
         this.C.tick();
+        this.prevF = this.liveFrame(); this.prevS = J.s;   // (what the picture blends from: see render3d)
         J.step(STEP);
         this.events();
         if (this.rag) this.stepRagFixed();
@@ -417,7 +419,20 @@
       if (t >= rec[hi][0]) return rec[hi];
       while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rec[m][0] < t) lo = m; else hi = m; }
       const a = rec[lo], b = rec[hi], u = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
-      return a.map((v, i) => (i === 1 || i === 10 || i === 11 ? (u < 0.5 ? v : b[i]) : v + (b[i] - v) * u));
+      return this.mixFrame(a, b, u);
+    },
+    mixFrame(a, b, u) { return a.map((v, i) => (i === 1 || i === 10 || i === 11 ? (u < 0.5 ? v : b[i]) : v + (b[i] - v) * u)); },
+    // the jump as it stands, as a replay frame
+    liveFrame() {
+      const J = this.J;
+      return [J.t, G.JPH[J.phase], J.x, J.y, J.th, J.tr, J.prep, J.alpha, J.speedKmh(), J.cmd, J.landing ? ({ telemark: 1, two: 2, hand: 3, fall: 4 })[J.landing.type] : 0, J.tucked ? 1 : 0];
+    },
+    // the jump as the camera shall see it: where the picture is (frame f, blended by u), the rest as it stands
+    viewOf(J, f, u) {
+      const V = this.JV && Object.getPrototypeOf(this.JV) === J ? this.JV : (this.JV = Object.create(J));
+      V.t = f[0]; V.x = f[2]; V.y = f[3];
+      V.s = typeof J.s === 'number' && typeof this.prevS === 'number' ? this.prevS + (J.s - this.prevS) * u : J.s;
+      return V;
     },
     // pose the model from a frame (shared by live and replay)
     poseModel(M, f, t, isLive) {
@@ -454,7 +469,7 @@
     // ---------- 3D ----------
     render3d(dt) {
       const J = this.J, H = this.hill, M = this.model;
-      let cam, jp, showModel = M;
+      let cam, jp, showModel = M, vf = null, vu = 1;
       if (this.state === 'replay') {
         const seg = this.segs[this.segI], f = this.frameAt(this.rt);
         if (this.ragInit && this.rt >= this.ragInit.t) {
@@ -483,14 +498,18 @@
             for (const key in this.rag.W) if (Array.isArray(this.rag.W[key]) && M.W[key] && key.length > 2) this.rag.W[key] = V3.lerp([], this.rag.W[key], M.W[key], k);
           }
         } else {
-          const f = J.rec.length ? J.rec[J.rec.length - 1] : null;
-          const fr = [J.t, G.JPH[J.phase], J.x, J.y, J.th, J.tr, J.prep, J.alpha, J.speedKmh(), J.cmd, J.landing ? ({ telemark: 1, two: 2, hand: 3, fall: 4 })[J.landing.type] : 0, J.tucked ? 1 : 0];
-          this.poseModel(M, fr, J.t, true);
-          jp = [J.x, J.y, 0];
-          if (f == null) { /* first frame */ }
+          // The simulation goes in steps of 1/120 s, the screen at its own pace: draw the moment between the last
+          // two steps that the clock has reached. Without it a screen that is not exactly 60 Hz (a tablet at 60.2)
+          // gets a frame with half the movement every few seconds, and slow motion stands still every other frame.
+          const fr = this.liveFrame();
+          vu = this.prevF ? G.clamp(this.acc / STEP, 0, 1) : 1;
+          vf = this.prevF ? this.mixFrame(this.prevF, fr, vu) : fr;
+          this.poseModel(M, vf, vf[0], true);
+          jp = [vf[2], vf[3], 0];
         }
+        this.view = vf;
         const fc = this.p.cam || G.settings.flightCam;
-        cam = this.dir.live(J, dt * this.ts, { ragC: this.rag ? this.rag.W.pel : null, storm: G.R.storm, side: fc === 'side' || (fc === 'auto' && H.id === 'fly'), V: this.V });
+        cam = this.dir.live(vf ? this.viewOf(J, vf, vu) : J, dt * this.ts, { ragC: this.rag ? this.rag.W.pel : null, storm: G.R.storm, side: fc === 'side' || (fc === 'auto' && H.id === 'fly'), V: this.V });
         if ((this.dir.shot === 'wire' || this.dir.shot === 'side') && G.R.storm > 0.05) {
           // the storm: the camera pulls back and looks up into the sky
           const s = G.R.storm;
@@ -503,11 +522,12 @@
       // ghost
       let ghostOn = 0;
       if (this.ghost && this.state === 'live' && J.edgeT != null && J.phase === 'air') {
-        const gt = this.ghost.edgeT + (J.t - J.edgeT);
+        const vt = vf ? vf[0] : J.t;
+        const gt = this.ghost.edgeT + (vt - J.edgeT);
         const gf = G.Ghost.at(this.ghost.f, gt);
         if (gf && gf[1] === 2) {
           const GM = this.ghost.model;
-          const o = { airT: J.t - J.edgeT, tPhase: 1 };
+          const o = { airT: vt - J.edgeT, tPhase: 1 };
           GM.solve(G.poseFor(gf, o)); GM.place([gf[2], gf[3], 0.9], gf[4]); GM.worldJoints(); GM.build(GM.W, true);
           ghostOn = 0.6;
         }

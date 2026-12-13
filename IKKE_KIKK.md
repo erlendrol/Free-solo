@@ -1802,3 +1802,39 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
     feil; ytelsestesten kjørt to ganger til FERDIG med `&fast=1`, og linjene lest i serverloggen.
   - Venter på: at Erlend kjører testen på Tab S6. Først da velges tiltak (oppløsning, kantutjevning, tegnerekkefølge
     for himmelen, 2D-laget eller førstegangsrykk).
+- 2026-12-13 (økt 22, forts. 2: laggen i skihoppet — målt på brettet og rettet, lokalt, ikke pushet):
+  - **Første ekte tall fra Tab S6** (Firefox 162, Android 12, Adreno; testen sto i stående format, 800×1144, dpr 2).
+    Et bilde tegnet og ventet på (`readPixels`): MEDIUM 1040×1487 med kantutjevning 22,8 / 25,0 / 28,2 ms (tilløp /
+    svev / landing), LOW 800×1144 16,5 / 19,0 / 20,8, HIGH 1280×1830 28,5 / 34,3 / 35,9. **Uten kantutjevning**,
+    MEDIUM: 11,2 / 16,2 / 13,8 — kantutjevningen alene koster altså rundt 11 ms. Samme bilde med færre piksler
+    (med kantutjevning): 1,0 MP 14–18 ms, 0,66 MP og 0,3 MP ca. 12 ms (gulv). Bildetakten sett fra
+    `requestAnimationFrame` var likevel helt jevn (16,6 ms, ett rykk på 33 ms i et helt hopp): tidsstemplene der
+    følger skjermen, så de avslører ikke om grafikkbrikken henger etter. 2D-laget: 1,0 ms js. Delkostnadene i
+    første versjon av testen var ubrukelige (brikken skifter klokkefart underveis; summen ble 60 ms av 23).
+  - **Hovedfunnet, uavhengig av enhet:** hoppet simuleres i faste steg på 1/120 s og ble tegnet rett fra siste
+    steg. Målt i et robothopp i flyvebakken: 80 av 932 bilder hadde over 20 % feil bevegelse (verst 100 %: bildet
+    sto stille). Mest i sakte film etter en god sats (0,3× fart gir 0,6 steg per bilde, altså stillstand i fire av
+    ti bilder), og ellers et halvt steg for lite hvert tredje sekund på en skjerm som ikke går på nøyaktig 60,0 Hz
+    (brettet: ca. 60,2). Rettet i `game.js`: `prevF`/`prevS` tas før hvert steg, og `render3d` tegner øyeblikket
+    klokka har nådd mellom de to siste stegene (`liveFrame`, `mixFrame` — samme blanding som reprisen bruker —
+    og `viewOf`, et lett utsyn over hoppet som kameraet får, med blandet `t`, `x`, `y`, `s`). Skyggehopperens tid
+    følger med. Etter: 0 bilder over 20 % (verst 12 %, ekte akselerasjon) på 59,9 / 60,0 / 60,2 / 120 Hz og i
+    sakte film. Fysikk, resultater og reprise er urørt (stegene er de samme).
+  - **Kantutjevning av på berøringsskjermer** (`main.js`): velges ved oppstart og kan ikke byttes senere. Nå: HIGH,
+    eller MEDIUM på enheter uten berøring. Brett og telefon (starter på MEDIUM) går uten, med mindre HIGH velges
+    for hånd. Kantene blir noe mer taggete der.
+  - **Ytelsestesten, versjon 2** (`js/bench.js`, `luke5v2/?scene=bench`): starter med ett trykk (åpner fullskjerm
+    og lyd som i spillet), måler «sync» (ett bilde ventet på) og «burst» (ti bilder på rad, én venting) i tre
+    øyeblikk og på seks pikselbudsjett, delkostnader med grunnbilde og variant annenhver gang, et helt hopp i
+    vanlig fart på enhetens startkvalitet, og seks sekunder på HIGH med en venting hvert 30. bilde (viser om
+    nettleseren skjuler overbelastning for AUTO-kvaliteten). Andre sidelasting: kortversjon med kantutjevning
+    snudd. Siste linje er `SLUTT`.
+  - Nytt verktøy `luke5v2/tools/lan_server.py`: filserver for hjemmenettet som også skriver testens linjer (og
+    sider andre enheter åpner) til en tekstfil. Den forrige serveren ble stoppet av appen mens Erlend prøvde.
+  - Bump: `index.html` `?v=6`, `sw.js` `luke5v2-v6`.
+  - Tester: node-suitene ALL OK (76 / 50 / 69), `node --check`, `git diff --check`. I nettleser: tilløp, sats i
+    sakte film, svev, landing og reprise sett etter endringen, uten feil; testen kjørt til `SLUTT` på PC-en, og
+    starten med trykk prøvd med etterlignet berøringsskjerm (MEDIUM uten kantutjevning der).
+  - Ikke gjort: curling har samme mønster (steg på 1/240 s, fire per bilde) — mye mindre synlig, ikke rettet.
+    Filledokka ved fall blandes ikke. Om AUTO-kvaliteten er blind i Firefox, og om brettet tåler flere piksler
+    uten kantutjevning, avgjøres når versjon 2 av testen er kjørt på brettet.
