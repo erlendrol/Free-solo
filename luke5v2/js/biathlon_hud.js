@@ -93,7 +93,10 @@
     },
     // ---------- the lap profile with you and the rivals around you ----------
     profile(ctx, C, o) {
-      const u = G.u, w = Math.min(300 * u, G.W * 0.36), h = 46 * u, x = G.W - G.safe.r - w - 12 * u, y = G.H - G.safe.b - h - 10 * u;
+      // landscape: bottom right; narrow screens: a full-width strip above the vitals
+      const u = G.u, narrow = G.W < 700 * u * 0.75 || G.portrait;
+      const w = narrow ? G.W - G.safe.l - G.safe.r - 24 * u : Math.min(300 * u, G.W * 0.36), h = 46 * u;
+      const x = G.W - G.safe.r - w - 12 * u, y = G.H - G.safe.b - h - 10 * u - (narrow ? 84 * u : 0);
       H.plate(ctx, x, y, w, h, { accent: false, fill: 'rgba(8,14,38,0.72)' });
       const pr = C.profile, L = C.lap.len;
       let ymin = 1e9, ymax = -1e9; for (const q of pr) { ymin = Math.min(ymin, q[1]); ymax = Math.max(ymax, q[1]); }

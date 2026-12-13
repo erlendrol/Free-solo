@@ -19,35 +19,30 @@
 <canvas id="screen"></canvas>
 <div id="nogl">Dette spillet trenger WebGL, som denne nettleseren ikke ga oss.<br><br><a href="../">Tilbake til kalenderen</a></div>
 <noscript>This game needs JavaScript.</noscript>
-<!-- dev launcher for SKISKYTING: the house engine + the event (scene "skiskyting"; ?mode=sprint|range|menu, ?level=lett|middels|vanskelig) -->
-<script src="js/core.js?v=1"></script>
-<script src="js/m4.js?v=1"></script>
-<script src="js/hill.js?v=1"></script>
-<script src="js/jump.js?v=1"></script>
-<script src="js/controls.js?v=1"></script>
-<script src="js/bots.js?v=1"></script>
-<script src="js/gl3d.js?v=1"></script>
-<script src="js/mesh.js?v=1"></script>
-<script src="js/shaders.js?v=1"></script>
-<script src="js/tex.js?v=1"></script>
-<script src="js/venue.js?v=1"></script>
-<script src="js/jumper.js?v=1"></script>
-<script src="js/render.js?v=1"></script>
-<script src="js/input.js?v=1"></script>
-<script src="js/ui.js?v=1"></script>
-<script src="js/scenes.js?v=1"></script>
-<script src="js/fx.js?v=1"></script>
-<script src="js/audio.js?v=1"></script>
-<script src="js/biathlon_course.js?v=1"></script>
-<script src="js/biathlon_sim.js?v=1"></script>
-<script src="js/biathlon_shaders.js?v=1"></script>
-<script src="js/biathlon_venue.js?v=1"></script>
-<script src="js/biathlon_skier.js?v=1"></script>
-<script src="js/biathlon_render.js?v=1"></script>
-<script src="js/biathlon_audio.js?v=1"></script>
-<script src="js/biathlon_hud.js?v=1"></script>
-<script src="js/biathlon.js?v=1"></script>
-<script>try { if (!/[?&]scene=/.test(location.search)) history.replaceState(null, '', location.pathname + (location.search ? location.search + '&' : '?') + 'scene=skiskyting' + location.hash); } catch (e) { /* ignore */ }</script>
-<script src="js/main.js?v=1"></script>
+<!-- Dev launcher for SKISKYTING. It loads the house engine exactly as index.html lists it (so it stays in step with
+     the engine after merges), then the event's files, then main.js, and starts the scene "skiskyting".
+     ?mode=sprint|range|menu  ?level=lett|middels|vanskelig  ?seed=N  ?q=high|medium|low  ?capture=1 (tools)
+     To put the event into the game: add the BI scripts below to index.html before main.js. -->
+<script>
+(function () {
+  var BI_FILES = ['biathlon_course.js', 'biathlon_sim.js', 'biathlon_shaders.js', 'biathlon_venue.js', 'biathlon_skier.js', 'biathlon_render.js', 'biathlon_audio.js', 'biathlon_hud.js', 'biathlon.js'];
+  try { if (!/[?&]scene=/.test(location.search)) history.replaceState(null, '', location.pathname + (location.search ? location.search + '&' : '?') + 'scene=skiskyting' + location.hash); } catch (e) { /* ignore */ }
+  function load(list, done) {
+    if (!list.length) { done(); return; }
+    var s = document.createElement('script');
+    s.src = list[0];
+    s.onload = function () { load(list.slice(1), done); };
+    s.onerror = function () { console.error('could not load ' + list[0]); load(list.slice(1), done); };
+    document.body.appendChild(s);
+  }
+  fetch('index.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
+    var re = /<script src="(js\/[^"]+)"/g, m, engine = [], main = null;
+    while ((m = re.exec(html))) { if (/main\.js/.test(m[1])) main = m[1]; else if (!/biathlon/.test(m[1])) engine.push(m[1]); }
+    // the event needs the particle and sound modules even if index.html does not list them yet
+    ['js/fx.js?v=1', 'js/audio.js?v=1'].forEach(function (f) { if (!engine.some(function (e) { return e.split('?')[0] === f.split('?')[0]; })) engine.push(f); });
+    load(engine.concat(BI_FILES.map(function (f) { return 'js/' + f + '?v=1'; }), main ? [main] : []), function () {});
+  });
+})();
+</script>
 </body>
 </html>

@@ -128,7 +128,7 @@
       E.draw(V.meshes.world);
       E.draw(V.meshes.trees);
       P = this.sceneUniforms(this.P.trail);
-      E.bindTex(0, this.noise); E.u1i(P, 'u_noise', 0); E.u1f(P, 'u_detail', Q.fx > 1 ? 1 : 0.6);
+      E.bindTex(0, this.noise); E.u1i(P, 'u_noise', 0); E.u1f(P, 'u_detail', Q.id === 'HIGH' ? 1 : Q.id === 'MEDIUM' ? 0.8 : 0.3);
       E.draw(V.meshes.snow);
       P = this.sceneUniforms(this.P.crowd);
       E.u1f(P, 'u_cheer', this.cheer);

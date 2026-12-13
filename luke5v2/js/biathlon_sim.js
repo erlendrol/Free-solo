@@ -157,7 +157,7 @@
         } else if (this.mode === 'attack') {
           // between taps you still work; waiting past the ready point loses cadence
           this.e = E_ATTACK;
-          this.eta = (0.5 + 0.5 * this.q) * (this.phase > 1.05 ? 1 / (1 + (this.phase - 1.05) * 1.5) : 1) * 1.0;
+          this.eta = Math.min(1.05, 0.45 + 0.6 * this.q) * (this.phase > 1.05 ? 1 / (1 + (this.phase - 1.05) * 1.5) : 1);
         } else { this.e = 0; this.eta = 1; if (t > this.strideUntil && this.phase > 1) this.phase = 1; }
       }
       this.tuck = this.mode === 'glide' && v > 4.2 && grade < 0.02 ? 1 : 0;
@@ -583,7 +583,7 @@
           const st = leg.stage, prone = st === 0;
           const t0 = t;
           const R = new Range({ pos: prone ? 'prone' : 'standing', hr: B.hr, wf: B.wf, rng: r, wind: st ? this.windB : this.wind });
-          const S = BI.shootSkill((prone ? A.sp : A.ss) * 0.92);
+          const S = BI.shootSkill((prone ? A.sp * 0.9 : A.ss * 0.84));
           const bot = new ShootBot(S, r, A.spd);
           const shots = [];
           while (!R.done && R.t < 200) { bot.act(1 / 30, R); R.step(1 / 30); }
@@ -841,6 +841,6 @@
         race.step(dt, null);
       } else race.step(dt, null);
     }
-    return { race, P, hrIn, ctrl };
+    return { race, P, hrIn, ctrl, game: t };
   };
 })();

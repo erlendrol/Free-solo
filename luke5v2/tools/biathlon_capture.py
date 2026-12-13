@@ -34,6 +34,7 @@ MOMENTS = [
     ('arrive', "S.race.player.state==='mat' && S.race.range && S.race.range.t > 0.6", 4, 0.9, 'the range: arrive, lie down, the zoom'),
     ('prone', "S.race.player.state==='mat' && S.race.range && S.race.range.shots.length>=2 && S.race.range.t - S.race.range.shots[S.race.range.shots.length-1].t > 0.35", 3, 0.4, 'prone: hits and a forced miss (shot 2)'),
     ('prone5', "S.race.player.state==='mat' && S.race.range && S.race.range.shots.length>=4 && !S.race.range.holding && S.race.range.t - S.race.range.shots[3].t > 0.8", 2, 0.5, 'prone: before the last shot'),
+    ('replay', "S.race.player.state==='up' && S.rangeView && S.rangeView.replay && S.gt > S.rangeView.replay.start + 1.4", 3, 0.25, 'the replay of the decisive shot (slow motion)'),
     ('loop', "S.race.player.state==='ski' && S.race.legNow.kind==='loop'", 3, 0.6, 'penalty loop'),
     ('elk', "S.elk && S.elk.state==='show' && S.elk.t > 0.8", 3, 0.5, 'surprise: the elk by the trail'),
     ('standing', "S.race.player.state==='mat' && S.race.rangeStage===1 && S.race.range && S.race.range.shots.length>=1 && S.race.range.t - S.race.range.shots[0].t > 0.35", 3, 0.5, 'standing: in the sight'),
@@ -54,7 +55,7 @@ async def capture(b, sz):
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and '404' not in m.text else None)
     await page.goto(URL + f'?capture=1&fresh=1&q={qual}&mode=sprint&seed=1994')
-    await page.wait_for_timeout(700)
+    await page.wait_for_function("window.G && G.scene && window.BI && BI.dev", timeout=30000)
     await page.evaluate("G.stepFrames(3, 1/30)")
     await page.evaluate("BI.dev.auto({ski:'good', shoot:'expert', miss:[1, 7]})")
     sheets = []
@@ -74,7 +75,7 @@ async def capture(b, sz):
     # range practice + menu
     if not only or 'practice' in only:
         await page.goto(URL + f'?capture=1&q={qual}&mode=range')
-        await page.wait_for_timeout(600)
+        await page.wait_for_function("window.G && G.scene && window.BI && BI.dev", timeout=30000)
         await page.evaluate("G.stepFrames(3, 1/30); BI.dev.auto({shoot:'good'})")
         await page.evaluate("(() => { const S = BI.dev.ev; BI.dev.until(() => S.prac && S.prac.R.shots.length >= 3, 60, 1/30); })()")
         fr = []
@@ -84,7 +85,7 @@ async def capture(b, sz):
         sheets.append(('practice', 'range practice: the sight and the analysis', fr, {}))
     if not only or 'menu' in only:
         await page.goto(URL + f'?capture=1&q={qual}')
-        await page.wait_for_timeout(600)
+        await page.wait_for_function("window.G && G.scene && window.BI && BI.dev", timeout=30000)
         sheets.append(('menu', 'menu', [await grab(page, w, h, 40)], {}))
     if errs: print('  ERRORS:', errs[:8])
     await ctx.close()

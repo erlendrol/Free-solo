@@ -80,6 +80,25 @@
       const az = V3.cross([], ax, ay);
       this.box([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], ax, ay, az, L / 2, d, w, col);
     }
+    // a tapered limb: cross-section (w0, d0) at a, (w1, d1) at b
+    frustum(a, b, w0, d0, w1, d1, col, side) {
+      const ax = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const L = Math.hypot(ax[0], ax[1], ax[2]) || 1e-3;
+      ax[0] /= L; ax[1] /= L; ax[2] /= L;
+      let ay = V3.cross([], side || [0, 0, 1], ax);
+      if (Math.hypot(ay[0], ay[1], ay[2]) < 1e-3) ay = V3.cross([], [0, 1, 0.01], ax);
+      V3.norm(ay, ay);
+      const az = V3.cross([], ax, ay);
+      const P = (c, sy, sz, w, d) => [c[0] + ay[0] * sy * d + az[0] * sz * w, c[1] + ay[1] * sy * d + az[1] * sz * w, c[2] + ay[2] * sy * d + az[2] * sz * w];
+      const a0 = P(a, -1, -1, w0, d0), a1 = P(a, 1, -1, w0, d0), a2 = P(a, 1, 1, w0, d0), a3 = P(a, -1, 1, w0, d0);
+      const b0 = P(b, -1, -1, w1, d1), b1 = P(b, 1, -1, w1, d1), b2 = P(b, 1, 1, w1, d1), b3 = P(b, -1, 1, w1, d1);
+      const nz = [-az[0], -az[1], -az[2]], ny = [-ay[0], -ay[1], -ay[2]];
+      this.quad(a0, b0, b1, a1, nz, col);
+      this.quad(a1, b1, b2, a2, ay, col);
+      this.quad(a2, b2, b3, a3, az, col);
+      this.quad(a3, b3, b0, a0, ny, col);
+      this.quad(b0, b3, b2, b1, ax, col);
+    }
     upload() { if (this.n) G.gl3d.updateMesh(this.mesh, new Uint8Array(this.buf, 0, this.n * this.S)); }
     draw() { if (this.n) G.gl3d.draw(this.mesh, null, (this.n / 4) * 6); }
   }
@@ -246,43 +265,47 @@
       }
       D.seg(V3.madd([], fw, d, -0.12), V3.madd([], fw, d, 0.15), 0.055, 0.06, BOOT, side);
     }
-    // legs (suit colour, a stripe on the thigh)
+    // legs: tapered, the suit's main colour with a darker knee panel
     for (const k of ['l', 'r']) {
       const hip = W(J[k + 'hip']), knee = W(J[k + 'knee']), foot = W(J[k + 'foot']);
-      D.seg(foot, knee, 0.05, 0.055, C0, side);
-      D.seg(knee, hip, 0.07, 0.075, lod > 0.5 ? C1 : C0, side);
+      D.frustum(foot, knee, 0.042, 0.05, 0.055, 0.062, C0, side);
+      D.frustum(knee, hip, 0.058, 0.066, 0.078, 0.085, lod > 0.5 ? C0 : C0, side);
+      if (lod > 0.5) D.box(knee, [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.05, 0.05, 0.05, C2);
     }
-    // body: pelvis, torso, bib front and back, the rifle on the back
+    // body: hips, a torso wider at the shoulders, the bib front and back, the rifle on the back
     const pel = W(J.pelvis), ch = W(J.chest), hd = W(J.head);
-    D.seg(pel, ch, 0.17, 0.11, C0, side);
+    const ax0 = V3.norm([], V3.sub([], ch, pel)), fw0 = V3.norm([], V3.cross([], side, ax0));
+    D.frustum(V3.madd([], pel, ax0, -0.08), ch, 0.15, 0.1, 0.2, 0.115, C0, side);
     if (lod > 0.5) {
-      const ax = V3.norm([], V3.sub([], ch, pel)), fw = V3.norm([], V3.cross([], side, ax));
-      const mid = V3.lerp([], pel, ch, 0.55);
-      D.box(V3.madd([], mid, fw, 0.105), side, ax, fw, 0.15, 0.15, 0.012, BIB);
-      D.box(V3.madd([], mid, fw, -0.105), side, ax, fw, 0.15, 0.15, 0.012, BIB);
+      const ax = ax0, fw = fw0;
+      const mid = V3.lerp([], pel, ch, 0.5);
+      D.box(V3.madd([], mid, fw, 0.105), side, ax, fw, 0.155, 0.17, 0.008, BIB);
+      D.box(V3.madd([], mid, fw, -0.112), side, ax, fw, 0.155, 0.17, 0.008, BIB);
+      // a stripe in the second colour across the chest
+      D.box(V3.madd([], V3.lerp([], pel, ch, 0.88), fw, 0.0), side, ax, fw, 0.205, 0.035, 0.118, C1);
       if (J.rifle === 'back') {
-        const a = V3.madd([], V3.madd([], pel, fw, -0.16), side, -0.12), b = V3.madd([], V3.madd([], ch, fw, -0.17), side, 0.15);
+        const a = V3.madd([], V3.madd([], pel, fw, -0.17), side, -0.12), b = V3.madd([], V3.madd([], ch, fw, -0.18), side, 0.15);
         b[1] += 0.18;
-        D.seg(a, b, 0.03, 0.045, RIFLE, fw);
-        D.seg(a, V3.lerp([], a, b, 0.4), 0.035, 0.06, STOCK, fw);
+        D.seg(a, b, 0.025, 0.04, RIFLE, fw);
+        D.seg(a, V3.lerp([], a, b, 0.38), 0.032, 0.06, STOCK, fw);
       }
     }
-    // head, hat (with a pompom? biathletes wear thin hats: a band in a second colour)
-    const nk = V3.lerp([], ch, hd, 0.35);
-    D.seg(nk, hd, 0.075, 0.08, SKIN, side);
+    // neck, head (face front), the hat with a band in the third colour
+    const nk = V3.lerp([], ch, hd, 0.3);
+    D.frustum(nk, hd, 0.05, 0.05, 0.075, 0.085, SKIN, side);
     const up = V3.norm([], V3.sub([], hd, ch));
-    D.seg(V3.madd([], hd, up, 0.02), V3.madd([], hd, up, 0.14), 0.095, 0.1, look.hat || C1, side);
-    if (lod > 0.5) D.seg(V3.madd([], hd, up, -0.005), V3.madd([], hd, up, 0.04), 0.1, 0.105, C2, side);
-    // arms, gloves, poles
+    D.frustum(V3.madd([], hd, up, 0.03), V3.madd([], hd, up, 0.16), 0.088, 0.098, 0.06, 0.07, look.hat || C1, side);
+    if (lod > 0.5) D.frustum(V3.madd([], hd, up, 0.0), V3.madd([], hd, up, 0.045), 0.09, 0.1, 0.09, 0.1, C2, side);
+    // arms (sleeves in the second colour), gloves, poles
     for (const k of ['l', 'r']) {
       const sh = W(J[k + 'sh']), el = W(J[k + 'elb']), hn = W(J[k + 'hand']);
-      D.seg(sh, el, 0.05, 0.05, C0, side);
-      D.seg(el, hn, 0.042, 0.042, C1, side);
-      D.box(hn, [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.05, 0.05, 0.05, GLOVE);
+      D.frustum(sh, el, 0.052, 0.055, 0.04, 0.042, C0, side);
+      D.frustum(el, hn, 0.04, 0.04, 0.032, 0.034, C1, side);
+      D.box(hn, [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.042, 0.048, 0.042, GLOVE);
       if (lod > 0.5 && J[k + 'tip']) {
         const tip = W(J[k + 'tip']);
-        D.seg(hn, tip, 0.012, 0.012, POLE, side);
-        D.box(V3.lerp([], hn, tip, 0.93), [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.05, 0.008, 0.05, POLE);
+        D.seg(hn, tip, 0.01, 0.01, POLE, side);
+        D.box(V3.lerp([], hn, tip, 0.93), [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.045, 0.006, 0.045, POLE);
       }
     }
     if (J.rifle === 'aim') {
@@ -322,29 +345,38 @@
     const hx = place.hx, hz = place.hz, rx = -hz, rz = hx;
     const W = (p) => [place.x + hx * p[0] + rx * p[2], place.y + p[1], place.z + hz * p[0] + rz * p[2]];
     const side = [rx, 0, rz];
-    const BR = [0.22, 0.15, 0.1, 0], BRD = [0.12, 0.08, 0.06, 0], LEG = [0.3, 0.24, 0.2, 0], ANT = [0.62, 0.56, 0.46, 0];
+    const BR = [0.17, 0.11, 0.075, 0], BRD = [0.09, 0.06, 0.045, 0], LEG = [0.36, 0.3, 0.25, 0], ANT = [0.66, 0.6, 0.5, 0], NOSE = [0.12, 0.08, 0.06, 0];
     const w = st.walk || 0, t = st.t || 0;
-    D.box(W([0, 1.75, 0]), [hx, 0, hz], [0, 1, 0], side, 1.05, 0.42, 0.34, BR);
-    D.box(W([0.75, 2.05, 0]), [hx, 0, hz], [0, 1, 0], side, 0.35, 0.3, 0.28, BRD);    // the hump
-    for (const [fx, sd, ph] of [[0.75, -1, 0], [0.75, 1, Math.PI], [-0.8, -1, Math.PI], [-0.8, 1, 0]]) {
-      const sw = Math.sin(t * 5 + ph) * 0.25 * w;
-      const top = W([fx, 1.5, sd * 0.22]), knee = W([fx + sw * 0.5, 0.75, sd * 0.24]), hoof = W([fx + sw, 0.05, sd * 0.24]);
-      D.seg(top, knee, 0.07, 0.09, BRD, side);
-      D.seg(knee, hoof, 0.05, 0.05, LEG, side);
+    const fwd0 = [hx, 0, hz];
+    // the body: deep chest, a hump over the shoulders, a lighter belly, short tail
+    D.frustum(W([-1.05, 1.62, 0]), W([0.75, 1.78, 0]), 0.33, 0.38, 0.38, 0.5, BR, [0, 1, 0]);
+    D.frustum(W([0.35, 1.95, 0]), W([0.95, 2.18, 0]), 0.26, 0.2, 0.22, 0.14, BRD, [0, 1, 0]);
+    for (const [fx, sd, ph] of [[0.62, -1, 0], [0.62, 1, Math.PI], [-0.85, -1, Math.PI], [-0.85, 1, 0]]) {
+      const sw = Math.sin(t * 4.5 + ph) * 0.28 * w;
+      const top = W([fx, 1.45, sd * 0.2]), knee = W([fx + sw * 0.45 + (fx < 0 ? -0.08 : 0.04), 0.78, sd * 0.22]), hoof = W([fx + sw, 0.06, sd * 0.22]);
+      D.frustum(top, knee, 0.085, 0.11, 0.05, 0.06, BRD, fwd0);
+      D.frustum(knee, hoof, 0.045, 0.05, 0.035, 0.045, LEG, fwd0);
     }
-    const look = st.look || 0;   // head turn (rad)
-    const nb = W([1.0, 1.95, 0]);
-    const hp = W([1.55, 2.25 + Math.sin(t * 0.7) * 0.03, Math.sin(look) * 0.5]);
-    D.seg(nb, hp, 0.17, 0.2, BRD, side);
-    const fwd = V3.norm([], [hx * Math.cos(look) + rx * Math.sin(look), -0.55, hz * Math.cos(look) + rz * Math.sin(look)]);
-    const muz = V3.madd([], hp, fwd, 0.62);
-    D.seg(hp, muz, 0.11, 0.14, BR, side);
-    // antlers: two flat palms
+    const look = st.look || 0;
+    const nb = W([0.85, 1.95, 0]);
+    const hp = W([1.45, 2.15 + Math.sin(t * 0.7) * 0.03, Math.sin(look) * 0.45]);
+    D.frustum(nb, hp, 0.22, 0.28, 0.14, 0.17, BRD, side);
+    const fwd = V3.norm([], [hx * Math.cos(look) + rx * Math.sin(look), -0.62, hz * Math.cos(look) + rz * Math.sin(look)]);
+    const muz = V3.madd([], hp, fwd, 0.7);
+    D.frustum(hp, muz, 0.13, 0.15, 0.09, 0.12, BR, side);
+    D.box(muz, side, [0, 1, 0], fwd, 0.08, 0.07, 0.05, NOSE);
+    // the bell under the throat
+    const bell = V3.madd([], hp, [0, -1, 0], 0.38);
+    D.seg(V3.madd([], hp, [0, -1, 0], 0.12), bell, 0.03, 0.05, BRD, side);
+    // ears and palmate antlers
     for (const sd of [-1, 1]) {
-      const base = V3.madd([], hp, side, sd * 0.12); base[1] += 0.12;
-      const palm = V3.madd([], base, side, sd * 0.55); palm[1] += 0.35;
-      D.seg(base, palm, 0.03, 0.03, ANT, fwd);
-      D.box(palm, V3.norm([], [side[0] * sd, 0.4, side[2] * sd]), fwd, [0, 1, 0], 0.32, 0.2, 0.025, ANT);
+      const ear = V3.madd([], hp, side, sd * 0.13); ear[1] += 0.1;
+      D.seg(ear, V3.madd([], V3.madd([], ear, side, sd * 0.14), [0, 1, 0], 0.08), 0.025, 0.04, BR, fwd);
+      const base = V3.madd([], hp, side, sd * 0.1); base[1] += 0.16;
+      const palm = V3.madd([], base, side, sd * 0.5); palm[1] += 0.28;
+      D.seg(base, palm, 0.028, 0.028, ANT, fwd);
+      D.box(V3.madd([], palm, side, sd * 0.12), V3.norm([], [side[0] * sd, 0.35, side[2] * sd]), fwd, [0, 1, 0], 0.34, 0.2, 0.022, ANT);
+      for (let i = 0; i < 4; i++) { const tip = V3.madd([], V3.madd([], palm, side, sd * (0.05 + i * 0.1)), fwd, -0.12); tip[1] += 0.18; D.seg(V3.madd([], palm, side, sd * (0.05 + i * 0.1)), tip, 0.015, 0.015, ANT, fwd); }
     }
   };
 })();

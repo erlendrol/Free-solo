@@ -305,6 +305,12 @@
         }
         case 'stageDone': {
           const R = race.range;
+          // the replay: the first miss (else the last shot) again through the sight, in slow motion
+          const RV = this.rangeView;
+          if (RV && RV.rec && R.shots.length) {
+            const i = Math.max(0, R.shots.findIndex((q) => !q.hit)), sh = R.shots[i >= 0 && !R.shots[i].hit ? i : R.shots.length - 1];
+            RV.replay = { shot: sh, t0: sh.t - 1.05, t1: sh.t + 0.35, start: this.gt + 0.35, speed: 0.5 };
+          }
           this.analysis = { R, t0: this.gt, stage: e.stage, misses: e.misses };
           const clean = e.misses === 0;
           if (clean) {
@@ -359,6 +365,8 @@
         else if (e.type === 'cancel') { BI.A.breath(0.08, 0.6, true); }
       }
       R.events.length = 0;
+      // record the sight for the replay
+      if (!R.done && R.t > R.setup - 0.6) { (RV.rec = RV.rec || []).push([R.t, R.target, R.view[0], R.view[1]]); if (RV.rec.length > 9000) RV.rec.shift(); }
       // breathing you can hear, in step with the sway
       if (!R.holding && !R.done) {
         const ph = R.breathPh % TAU;
@@ -370,7 +378,11 @@
       // zoom into the sight when the shooter is in position; back out when done
       const tIn = R.t - (R.setup - 1.45);
       if (!R.done) RV.zoom = clamp(tIn / 1.35, 0, 1);
-      else RV.zoom = clamp(1 - (R.t - R.doneT - 0.15) / 0.7, 0, 1);
+      else {
+        if (RV.doneGt == null) RV.doneGt = this.gt;
+        const out = RV.replay ? RV.replay.start + (RV.replay.t1 - RV.replay.t0) / RV.replay.speed : RV.doneGt + 0.95;
+        RV.zoom = clamp(1 - (this.gt - out) / 0.7, 0, 1);
+      }
       if (practice && R.done && !this.analysis) { this.analysis = { R, t0: this.gt, stage: RV.stage, misses: R.shots.filter((s) => !s.hit).length, practice: true }; this.prac.series.push(R.shots.filter((s) => s.hit).length); this.buttons = this.hudButtons().concat(this.practiceButtons()); }
     },
     later(dt, fn) { (this.timers = this.timers || []).push({ t: this.gt + dt, fn }); },
@@ -473,13 +485,13 @@
         return;
       }
       const race = this.race, P = race.player;
-      if (P.state === 'ski') {
+      if (P.state === 'ski' && !D.noSki) {
         if (!D.skibot) D.skibot = new BI.SkiBot(D.ski || 'good', G.RNG(9));
         const g = race.playerGeom(), lg = g.leg, L = race.LEN;
         const toStop = lg.kind === 'in' ? lg.real - P.sr : lg.kind === 'lap' && lg.lap < 3 ? lg.real - P.sr + L.in : lg.kind === 'finish' ? lg.real - P.sr : lg.kind === 'lap' ? lg.real - P.sr + L.finish : 1e9;
         const fin = lg.kind === 'finish' || (lg.kind === 'lap' && lg.lap === 3);
         D.skibot.act(this.gt, dtG, this.ctrl, P.body, { grade: g.grade, ahead: g.ahead, toStop, finish: fin, last: fin });
-      } else if (P.state === 'mat' && race.range) {
+      } else if (P.state === 'mat' && race.range && !D.noShoot) {
         const R = race.range;
         if (!D.shooter || D.shooterR !== R) { D.shooter = new BI.ShootBot(D.shoot || 'good', G.RNG(3 + race.rangeStage), 0.5); D.shooterR = R; }
         this.botShoot(R, dtG);
@@ -533,6 +545,7 @@
     pointerCancel() { if (this.ptr) { const P = this.ptr; this.ptr = null; this.fingerUp(true, P); } },
     curRange() { return this.st === 'practice' ? this.prac && this.prac.R : this.race && this.race.range; },
     inSight() { const R = this.curRange(); return !!(R && this.rangeView && R.t >= R.setup - 0.4 && !R.done); },
+    // during a replay the input does nothing
     fingerDown(x, y) {
       const R = this.curRange();
       if (R && this.rangeView) { if (R.ready || R.t > R.setup - 0.4) { R.hold(true); this.sightGrab = true; } return; }
@@ -552,9 +565,9 @@
         if (cancel) { R.cancel(); return; }
         // a quick swipe down = lower the rifle (no shot); else fire with the finger's speed at the lift
         const h = P.hist, now = performance.now();
-        const old = h.find((q) => q[0] >= now - 160) || h[0];
+        const old = h.find((q) => q[0] >= now - 230) || h[0];
         const sw = (P.y - old[2]) / Math.max(0.03, (now - old[0]) / 1000);
-        if (P.y - old[2] > 46 * G.u && sw > 520) { R.cancel(); return; }
+        if (P.y - old[2] > 34 * G.u && sw > 380) { R.cancel(); return; }
         const a = h.filter((q) => q[0] >= now - 140 && q[0] <= now - 30);
         let vx = 0, vy = 0;
         if (a.length >= 2) { const q0 = a[0], q1 = a[a.length - 1], dt = Math.max(0.02, (q1[0] - q0[0]) / 1000); vx = (q1[1] - q0[1]) / dt; vy = (q1[2] - q0[2]) / dt; }
@@ -663,7 +676,7 @@
       const g = P.state === 'ski' || P.state === 'pre' || P.state === 'done' ? race.playerGeom() : null;
       if (P.state === 'pre') want = 'start';
       else if (this.finishT >= 0 || P.state === 'done') want = 'finish';
-      else if (P.state === 'mat' || P.state === 'up') want = 'range';
+      else if (P.state === 'mat' || P.state === 'up' || (this.replayNow() && P.state === 'ski')) want = 'range';
       else {
         const leg = race.legNow;
         if (this.elk && this.elk.state === 'show' && this.elk.t < 3.4) want = 'elk';
@@ -689,7 +702,12 @@
       const hx = C.hd ? C.hd[0] : 1, hz = C.hd ? C.hd[1] : 0, rx = -hz, rz = hx;
       const p = g ? [g.x, g.y, g.z] : [0, 0, 0];
       switch (want) {
-        case 'start': { const k2 = ease(C.shotT / 6); eye = [p[0] - hx * 2.2 + rx * (2.6 - k2), p[1] + 1.45, p[2] - hz * 2.2 + rz * (2.6 - k2)]; at = [p[0] + hx * 0.4, p[1] + 1.1, p[2] + hz * 0.4]; fov = 40 - k2 * 6; break; }
+        case 'start': {
+          // in front of the start, on the range side: the athlete, the start hut and the stands behind
+          const k2 = ease(C.shotT / 7);
+          eye = [p[0] + hx * (5.5 - k2 * 1.2) + rx * 2.6, p[1] + 1.35, p[2] + hz * (5.5 - k2 * 1.2) + rz * 2.6];
+          at = [p[0] - hx * 0.6, p[1] + 1.05, p[2] - hz * 0.6]; fov = 40 - k2 * 5; break;
+        }
         case 'chase': eye = [p[0] - hx * 6.5, p[1] + 2.7, p[2] - hz * 6.5]; at = [p[0] + hx * 9, p[1] + 0.8, p[2] + hz * 9]; fov = 58 + Math.min(10, P.body.v * 0.6); break;
         case 'side': { const s = o ? o.side : 1; eye = [p[0] + rx * 5.6 * s - hx * 1.2, p[1] + 1.7, p[2] + rz * 5.6 * s - hz * 1.2]; at = [p[0] + hx * 2.6, p[1] + 0.95, p[2] + hz * 2.6]; fov = 47; break; }
         case 'front': eye = [p[0] + hx * 7.5 + rx * 1.4, p[1] + 2.1, p[2] + hz * 7.5 + rz * 1.4]; at = [p[0] - hx * 1.5, p[1] + 0.95, p[2] - hz * 1.5]; fov = 44; break;
@@ -698,7 +716,7 @@
         case 'elk': {
           // from the far side of the trail, a little beyond the elk, looking back at the skier coming: the elk big in
           // the foreground in the floodlight
-          const E = this.elk, q = BI.course.lap.at(E.s + 10), off = -E.side * 2.2;
+          const E = this.elk, q = BI.course.lap.at(E.s + 10), off = -E.side * 4.4;
           eye = [q.x - q.hz * off, q.y + 1.3, q.z + q.hx * off];
           const k4 = ease(C.shotT / 3.4) * 0.25;
           at = [lerp(E.p[0], p[0], 0.18 + k4), lerp(E.p[1] + 1.5, p[1] + 1, 0.4), lerp(E.p[2], p[2], 0.18 + k4)];
@@ -708,8 +726,8 @@
         case 'loop': { const LC = BI.course.loopC; eye = [LC[0] + 16, 8.5, LC[1] + 17]; at = [lerp(LC[0], p[0], 0.5), 0.5, lerp(LC[1], p[2], 0.5)]; fov = 46; break; }
         case 'finish': {
           // low beyond the line, looking back at the skier coming in; after the line it follows
-          const fx = this.finishT >= 0 ? -8 : -12;
-          eye = [fx, 0.65, 16.4]; at = [p[0] + 1, p[1] + 0.9, p[2]]; fov = clamp(2 * Math.atan(2.4 / Math.max(2, Math.abs(p[0] - fx))) * 180 / Math.PI, 14, 58);
+          const fx = this.finishT >= 0 ? -15 : -17;
+          eye = [fx, 0.5, 19.4]; at = [p[0] + 1, p[1] + 0.9, p[2]]; fov = clamp(2 * Math.atan(2.4 / Math.max(2, Math.abs(p[0] - fx))) * 180 / Math.PI, 14, 58);
           if (P.state === 'done' && this.finishT > 1.6) { const k3 = ease((this.finishT - 1.6) / 2); eye = [lerp(fx, p[0] - 3.5, k3), lerp(0.55, 1.6, k3), lerp(20.8, p[2] + 3.2, k3)]; at = [p[0], p[1] + 1.0, p[2]]; fov = lerp(fov, 38, k3); }
           break;
         }
@@ -733,24 +751,41 @@
       const fovS = 2 * Math.atan((G.H / k / 1000) / 2 / 50) * 180 / Math.PI;
       const tgt = (i) => [lx + (G.clamp(i, 0, 4) - 2) * BI.TGT.spacing / 1000, this.V.targetY, BI.TARGET_Z];
       let view = R ? R.view : [0, 0];
-      const ti = R ? (R.done ? 4 : R.target) : 2;
+      let ti = R ? (R.done ? 4 : R.target) : 2;
+      const rp = this.replayNow();
+      if (rp) { view = [rp.v[0], rp.v[1]]; ti = rp.i; }
       const T = tgt(ti);
       const aim = [T[0] + view[0] / 1000, T[1] - view[1] / 1000, T[2]];
       // the wide shot: behind and beside the mat, the range beyond
       // the TV camera behind the mat: the shooter, the neighbours, the lit targets far down the range
       const wideEye = [lx + 0.7, prone ? 1.75 : 2.3, BI.MAT_Z + (prone ? 4.4 : 3.6)], wideAt = [lx - 0.1, prone ? 0.2 : 1.0, BI.MAT_Z - 2.5];
-      const z = RV ? RV.zoom : 1, ze = ease(z);
+      const z = rp ? 1 : RV ? RV.zoom : 1, ze = ease(z);
       const eye = V3.lerp([], wideEye, fp, ze), at = V3.lerp([], wideAt, aim, Math.pow(ze, 0.6));
       // log-interpolated zoom feels like a lens
       const fov = Math.exp(lerp(Math.log(46), Math.log(fovS), Math.pow(ze, 1.6)));
       this.cam.eye = eye; this.cam.at = at; this.cam.fov = fov;
       return { eye, at, fov, near: z > 0.9 ? 3 : 0.25, sight: z };
     },
+    // the replay's sample now: { rt (stage time), v (view), i (target) } or null
+    replayNow() {
+      const RV = this.rangeView;
+      if (!RV || !RV.replay || !RV.rec) return null;
+      const P = RV.replay, rt = P.t0 + (this.gt - P.start) * P.speed;
+      if (this.gt < P.start || rt > P.t1) return null;
+      const rec = RV.rec;
+      let lo = 0, hi = rec.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rec[m][0] <= rt) lo = m; else hi = m; }
+      const a = rec[lo];
+      // after the shot: hold the picture at the moment of the release (the impact shows)
+      const q = rt > P.shot.t ? rec[Math.max(0, rec.findIndex((e) => e[0] >= P.shot.t) - 1)] || a : a;
+      return { rt, v: [q[2], q[3]], i: q[1], shot: P.shot };
+    },
     menuCam() {
       // over the range from behind the targets: the lit plates, the mats, the stands; drifting slowly
-      const t = this.gt * 0.06;
-      const eye = [Math.sin(t) * 26, 7.5 + Math.sin(t * 0.7) * 1.2, -62 + Math.cos(t * 0.8) * 3];
-      return { eye, at: [Math.sin(t) * 10, 1.2, 8], fov: 50 };
+      // high over the stands: the lit range, the forest and the aurora to the north; drifting slowly
+      const t = this.gt * 0.05;
+      const eye = [-92 + Math.sin(t) * 6, 11 + Math.sin(t * 0.7) * 1.5, -4 + Math.cos(t) * 12];
+      return { eye, at: [0, 2.5, -14 + Math.sin(t * 0.6) * 8], fov: 50 };
     },
     // ======================================================================== render (3D)
     render3d(dt) {
@@ -762,6 +797,9 @@
       else if (this.st === 'practice') { cam = this.rangeCam(dt); sight = cam.sight; }
       else if (this.st === 'results') cam = this.resultCam();
       else { cam = this.director(dt); if (cam.sight != null) sight = cam.sight; }
+      // narrow screens (portrait): widen the vertical field so the horizontal framing survives
+      const asp = G.W / G.H;
+      if (asp < 1.3 && !(sight > 0.02)) cam = Object.assign({}, cam, { fov: 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.pow(1.3 / asp, 0.72)) * 180 / Math.PI });
       this.drawDynamics(D, cam);
       const o = { dyn: D, parts: this.fx, wind: this.curWind(), snow: 1 };
       if (sight != null && sight > 0.02) {
@@ -811,7 +849,8 @@
       const flaps = [];
       const addFlaps = (lane, hits) => { const x = BI.laneX(lane); hits.forEach((h, i) => { if (h) flaps.push([x + (i - 2) * BI.TGT.spacing / 1000, V.targetY, BI.TARGET_Z + 0.012]); }); };
       const myR = this.curRange();
-      if (myR && this.rangeView) addFlaps(this.rangeView.lane, myR.shots.map((s) => s.hit && myR.t - s.t > 0.15));
+      const rpl = this.replayNow();
+      if (myR && this.rangeView) addFlaps(this.rangeView.lane, myR.shots.map((s) => s.hit && (rpl ? rpl.rt : myR.t) - s.t > 0.15));
       if (race) {
         for (const A of race.field) if (!A.player && A.ranges) for (const rr of A.ranges) {
           if (race.clock < rr.t0 || race.clock > rr.t1 + 12) continue;
@@ -976,6 +1015,7 @@
     renderRace(ctx) {
       const race = this.race, P = race.player, u = G.u, C = BI.course;
       const inSight = this.rangeView && race.range && this.lastCam && this.lastCam.sight > 0.6;
+      const rpl = this.replayNow();
       // name tags (not in the sight)
       if (!inSight && this.visible) {
         let n = 0;
@@ -985,7 +1025,7 @@
           if (d > 55 || n > 5) continue;
           const sp = BI.R.toScreen([it.pl.x, it.pl.y + 2.05, it.pl.z]);
           if (!sp || sp.x < 0 || sp.x > G.W || sp.y < 0 || sp.y > G.H) continue;
-          if (sp.y < G.safe.t + 80 * u && (sp.x < 260 * u || sp.x > G.W - 260 * u)) continue;
+          if (sp.y < G.safe.t + 104 * u && (sp.x < 270 * u || sp.x > G.W - 270 * u)) continue;
           if (sp.y > G.H - G.safe.b - 90 * u) continue;
           H.tag(ctx, sp.x, sp.y, it.bib, it.A.name.split(' ').slice(-1)[0], it.A.nat, it.me, clamp(1.4 - d / 45, 0.3, 1));
           n++;
@@ -1002,7 +1042,8 @@
       const right = this.buttons[0] ? this.buttons[0].x - 8 * u : G.W - 60 * u;
       H.clock(ctx, P.state === 'pre' ? '−' + Math.max(0, Math.ceil(P.start - race.clock)) : BI.fmtTime(tRace), P.state === 'pre' ? 'START OM' : null, right);
       this.drawBtns(ctx, this.buttons, -1);
-      if (inSight) { this.renderSightHud(ctx, race.range, false); }
+      if (rpl) this.renderReplayHud(ctx, rpl, race.range);
+      else if (inSight) { this.renderSightHud(ctx, race.range, false); }
       else if (P.state !== 'done') {
         // vitals and the profile
         const Cc = this.ctrl;
@@ -1067,6 +1108,21 @@
       // first time: the gestures
       if (this.set.hints && (BI.records().shots < 10) && !R.done) H.hint(ctx, [['HOLD', '= hold pusten'], ['DRA', '= sikt (fint)'], ['SLIPP', '= skudd'], ['SVEIP NED', '= senk og pust']], 0.85, G.portrait ? G.H - G.safe.b - 200 * u : G.safe.t + 96 * u, G.portrait ? null : G.safe.l + 10 * u);
       void practice;
+    },
+    renderReplayHud(ctx, rp, R) {
+      const u = G.u, S = this.sightGeom();
+      const lab = 'REPRISE · SKUDD ' + (rp.shot.i + 1) + (rp.shot.hit ? ' · TREFF' : ' · BOM');
+      H.plate(ctx, S.cx - 120 * u, S.cy - S.ap + 8 * u, 240 * u, 28 * u, { fill: H.NAVY2, accent: rp.shot.hit ? H.GREEN : H.RED });
+      H.t(ctx, lab, S.cx + 4 * u, S.cy - S.ap + 22.5 * u, 13 * u, { a: 'center', w: 900 });
+      // where the bullet went (after the release)
+      if (rp.rt > rp.shot.t + 0.15) {
+        const k = this.pxPerMm(), x = S.cx + (rp.shot.x - rp.v[0]) * k, y = S.cy + (rp.shot.y - rp.v[1]) * k;
+        ctx.strokeStyle = rp.shot.hit ? H.GREEN : H.RED; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, 6 * u, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x - 10 * u, y); ctx.lineTo(x + 10 * u, y); ctx.moveTo(x, y - 10 * u); ctx.lineTo(x, y + 10 * u); ctx.stroke();
+      }
+      H.t(ctx, 'puls ' + Math.round(rp.shot.hr) + '  ·  pusten holdt ' + G.fmt1(rp.shot.hold) + ' s  ·  vind ' + G.fmt1(Math.abs(rp.shot.wind)) + ' m/s', S.cx, S.cy + S.ap - 18 * u, 12 * u, { a: 'center', c: H.DIM, w: 800, sh: true });
+      void R;
     },
     renderPractice(ctx) {
       const P = this.prac, R = P.R, u = G.u;
