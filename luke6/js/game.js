@@ -19,6 +19,7 @@
     saveGhost(id, g) { G.store.set('ghost_' + id, g); },
   });
 
+  const cap = (C) => { const n = (C && G.DEFN[C.kind]) || 'lasten'; return n[0].toUpperCase() + n.slice(1); };
   class Run {
     constructor(id, o) {
       o = o || {};
@@ -82,14 +83,14 @@
         case 'hook': {
           A.sfx('hook', { pan }); if (me) G.vibrate(20);
           const C = F.cargo.find((c) => c.id === e.id);
-          if (me && C) this.msg(C.sp.name + ' er hektet på', { life: 1.6, key: 'hook', col: G.css(G.TAG[C.tag] || [1, 1, 1]) });
+          if (me && C) this.msg(cap(C) + ' er hektet på', { life: 1.6, key: 'hook', col: G.css(G.TAG[C.tag] || [1, 1, 1]) });
           break;
         }
         case 'cargoHit': A.sfx('cargo', { k: e.v / 4, pan }); break;
         case 'lost': {
           const C = F.cargo.find((c) => c.id === e.id);
-          if (e.why === 'broke') { A.sfx('broke', { pan }); this.fx.sparks(e.x, e.y, 30, 0, 2); if (me) this.msg(C.sp.name + ' knuste!', { col: '#ff9a7a', sub: 'Du får en ny der den lå', life: 2.2 }); }
-          else if (e.why === 'water') { A.sfx('splash', { pan }); this.fx.splash(e.x, this.W.waterY(e.x) || e.y); if (me) this.msg('Plask! ' + (C ? C.sp.name.toLowerCase() : 'lasten') + ' havnet i elva', { col: '#9ec8ff', life: 2 }); }
+          if (e.why === 'broke') { A.sfx('broke', { pan }); this.fx.sparks(e.x, e.y, 30, 0, 2); if (me) this.msg(cap(C) + ' knuste!', { col: '#ff9a7a', sub: 'Du får en ny der den lå', life: 2.2 }); }
+          else if (e.why === 'water') { A.sfx('splash', { pan }); this.fx.splash(e.x, this.W.waterY(e.x) || e.y); if (me) this.msg('Plask! ' + ((C && G.DEFN[C.kind]) || 'lasten') + ' havnet i elva', { col: '#9ec8ff', life: 2 }); }
           break;
         }
         case 'back': { const C = F.cargo.find((c) => c.id === e.id); if (C) this.fx.deliver(C.x, C.y, [1, 1, 1]); A.sfx('back'); break; }

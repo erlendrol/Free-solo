@@ -13,17 +13,19 @@
   G.css = css;
   G.fmtT = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1).replace('.', ','); };
 
+  // the loads by name, definite form ("pakken", "kassa" ...)
+  G.DEFN = { gift: 'pakken', star: 'stjerna', tree: 'juletreet', crate: 'kassa', pot: 'gryta' };
   const H = (G.HUD = {
     taskText(run) {
       const M = run.M, T = M.task(), W = run.W;
       if (T.kind === 'deliver') {
         const Z = T.Z;
-        if (Z.kind === 'chimney') return { t: 'Senk ' + (T.C.kind === 'gift' ? 'pakken' : T.C.sp.name.toLowerCase()) + ' ned i pipa med ' + (BAND[T.C.tag] || 'bånd'), col: G.TAG[T.C.tag] };
+        if (Z.kind === 'chimney') return { t: 'Senk ' + (G.DEFN[T.C.kind] || 'lasten') + ' ned i pipa med ' + (BAND[T.C.tag] || 'bånd'), col: G.TAG[T.C.tag] };
         if (Z.kind === 'top') return { t: 'Sett stjerna på toppen av juletreet', col: G.TAG.gold };
         if (T.C.kind === 'tree') return { t: 'Sett juletreet ned i foten på torget', col: G.TAG.green };
         if (T.C.kind === 'pot') return { t: 'Sett gryta på kanten ved restauranten', col: G.TAG.gold };
         if (T.C.kind === 'crate') return { t: 'Sett kassa ned i det ' + DEF[T.C.tag] + ' feltet på lagertaket', col: G.TAG[T.C.tag] };
-        return { t: 'Sett ' + T.C.sp.name.toLowerCase() + ' ned i det ' + DEF[T.C.tag] + ' feltet', col: G.TAG[T.C.tag] };
+        return { t: 'Sett ' + (G.DEFN[T.C.kind] || 'lasten') + ' ned i det ' + DEF[T.C.tag] + ' feltet', col: G.TAG[T.C.tag] };
       }
       if (T.kind === 'pickup') {
         const kinds = {}; for (const c of T.list) kinds[c.kind] = (kinds[c.kind] || 0) + 1;
