@@ -24,9 +24,11 @@
     // snow; plan: attack-angle plan; gain: how hard they correct an angle error; gust: reacts to gusts; wait: picks
     // the wind at the gate; motor: finger noise (px)
     random: { random: true },
-    novice: { tBias: -0.04, tSd: 0.075, retouch: [0.42, 0.14], react: 0.38, aNoise: 6, prep: [0.75, 0.4], plan: null, gain: 0, gust: false, wait: false, motor: 6 },
-    good: { tBias: -0.012, tSd: 0.034, retouch: [0.24, 0.06], react: 0.26, aNoise: 3, prep: [0.48, 0.16], plan: 'good', gain: 0.5, gust: true, wait: false, motor: 3 },
-    expert: { tBias: -0.002, tSd: 0.016, retouch: [0.16, 0.03], react: 0.19, aNoise: 1.5, prep: [0.4, 0.07], plan: 'expert', gain: 0.8, gust: true, wait: true, motor: 1.5 },
+    // (balance scheme: corr = seconds between corrections, bgain = share of the error corrected, antic = how much of
+    // the drift they anticipate, over = random over/undershoot of a correction)
+    novice: { tBias: -0.04, tSd: 0.075, retouch: [0.42, 0.14], react: 0.38, aNoise: 6, prep: [0.75, 0.4], plan: null, gain: 0, gust: false, wait: false, motor: 6, corr: 0.36, bgain: 0.6, antic: 0, over: 0.4, two: 0 },
+    good: { tBias: -0.012, tSd: 0.034, retouch: [0.24, 0.06], react: 0.26, aNoise: 3, prep: [0.48, 0.16], plan: 'good', gain: 0.5, gust: true, wait: false, motor: 3, corr: 0.24, bgain: 0.75, antic: 0.5, over: 0.25, two: 0.5 },
+    expert: { tBias: -0.002, tSd: 0.016, retouch: [0.16, 0.03], react: 0.19, aNoise: 1.5, prep: [0.4, 0.07], plan: 'expert', gain: 0.8, gust: true, wait: true, motor: 1.5, corr: 0.14, bgain: 0.85, antic: 1, over: 0.12, two: 1 },
   };
   // a skill between two levels (0 = a, 1 = b)
   G.blendSkill = function (a, b, f) {
@@ -55,7 +57,7 @@
       this.prepAt = S.random ? 0 : Math.max(0.05, S.prep[0] + gauss(r) * S.prep[1]);
       this.startAt = 0.2 + r() * 1.2;
       this.nextToggle = 0.3 + r();
-      this.lastPulse = 0; this.tapLen = 0.1;
+      this.lastPulse = 0; this.tapLen = 0.1; this.moves = [];
     }
     plan(u) {
       const S = this.S;
@@ -67,7 +69,8 @@
     step(dt) {
       const J = this.J, C = this.C, S = this.S, r = this.rng;
       if (S.random) return this.stepRandom(dt);
-      this.hist.push([J.t, J.alpha, J.timeToTouch(), J.timeToEdge()]);
+      // (what a player sees of the flight: the body's attitude; in the balance scheme that is what they steer)
+      this.hist.push([J.t, C.scheme === 'balance' && J.bal != null ? J.bal : J.alpha, J.timeToTouch(), J.timeToEdge()]);
       if (this.hist.length > 120) this.hist.shift();
       const seen = this.seen(S.react);
       switch (J.phase) {
@@ -94,9 +97,14 @@
           const e = G.JP.T_OPT + this.tErr;
           // (a release planned a hair before the edge that fell between two steps goes now)
           if (C.down && J.jumpT == null && J.edgeT != null && this.relT == null && J.t - J.edgeT >= Math.max(0, e)) { C.release(); this.relT = J.t; break; }
-          if (J.landT != null) { if (C.down && C.scheme === 'glide') C.release(); break; }
+          if (J.landT != null) {
+            if (C.down && C.scheme !== 'pulse') C.release();
+            else if (this.twoTap && !C.down) { this.twoTap = false; C.press(this.fy); C.release(); }
+            break;
+          }
           const sinceRel = this.relT == null ? J.airT : J.t - this.relT;
           if (C.scheme === 'glide') this.flyGlide(sinceRel, seen, dt);
+          else if (C.scheme === 'balance') this.flyBalance(sinceRel, seen, dt);
           else this.flyPulse(sinceRel, seen, dt);
           break;
         }
@@ -116,13 +124,14 @@
     flyGlide(sinceRel, seen, dt) {
       const J = this.J, C = this.C, S = this.S, r = this.rng;
       if (!C.down) {
-        if (sinceRel >= this.retouch) { this.fy = 300; C.press(this.fy); this.ref = this.fy; }
+        if (this.twoTap && J.landT != null) { this.twoTap = false; C.press(this.fy); C.release(); return; }
+        if (sinceRel >= this.retouch && J.landT == null) { this.fy = 300; C.press(this.fy); this.ref = this.fy; }
         return;
       }
       if (this.ref == null) this.ref = this.fy;
       // landing: lift the finger when the snow is prepAt away (as seen, with the reaction delay)
       const ttt = seen[2] - S.react * 0.6;
-      if (J.airT > 0.8 && ttt < this.prepAt) { C.release(); return; }
+      if (J.airT > 0.8 && ttt < this.prepAt) { this.twoTap = J.x > J.hill.hsX * (1 - 0.02 * (S.two || 0)) && r() < (S.two || 0); C.release(); return; }
       const want = this.want(J);
       let lean = 0;
       if (want != null) {
@@ -136,6 +145,37 @@
       const maxStep = 600 * dt;
       this.fy += G.clamp(target - this.fy, -maxStep, maxStep);
       C.move(this.fy);
+    }
+    // balance: discrete nudges of the finger (a human corrects in small steps), reaction delay, perception noise
+    flyBalance(sinceRel, seen, dt) {
+      const J = this.J, C = this.C, S = this.S, r = this.rng;
+      if (!C.down) {
+        if (this.twoTap && J.landT != null) { this.twoTap = false; C.press(this.fy); C.release(); return; }
+        if (sinceRel >= this.retouch && J.landT == null) { this.fy = 300; C.press(this.fy); this.nextCorr = J.t + S.corr * 0.5; this.moveTo = null; }
+        return;
+      }
+      const ttt = seen[2] - S.react * 0.6;
+      if (J.airT > 0.8 && ttt < this.prepAt) {
+        // far past HS a careful jumper chooses the safe two-footed landing (lift + quick tap)
+        this.twoTap = J.x > J.hill.hsX * (1 - 0.02 * (S.two || 0)) && r() < (S.two || 0);
+        C.release(); return;
+      }
+      // the finger glides towards where the last decision put it (every move is remembered: a human knows what
+      // they just did, so corrections still on their way through the reaction delay are not repeated)
+      if (this.moveTo != null) { const st = 700 * dt, d = G.clamp(this.moveTo - this.fy, -st, st); this.fy += d; C.move(this.fy); this.moves.push([J.t, d * C.sens]); if (Math.abs(this.moveTo - this.fy) < 0.5) this.moveTo = null; }
+      if (J.t < (this.nextCorr || 0) || this.moveTo != null) return;
+      this.nextCorr = J.t + S.corr * (0.7 + r() * 0.6);
+      if (J.bal == null) return;
+      const want = this.want(J) == null ? G.JP.NEUTRAL - 2 + gauss(r) * 3 : this.want(J);
+      const pending = this.moves.reduce((a, m) => a + (m[0] > J.t - S.react ? m[1] : 0), 0);
+      this.moves = this.moves.filter((m) => m[0] > J.t - 1);
+      const perceived = seen[1] + pending + gauss(r) * S.aNoise;
+      const older = this.seen(S.react + 0.15);
+      const rate = J.bal != null && older ? (seen[1] - older[1]) / 0.15 : 0;
+      const err = want - (perceived + rate * S.antic * S.corr);
+      if (Math.abs(err) < 1) return;
+      const deg = err * S.bgain * (1 + gauss(r) * S.over);
+      this.moveTo = this.fy + deg / C.sens + gauss(r) * S.motor;
     }
     flyPulse(sinceRel, seen, dt) {
       const J = this.J, C = this.C, S = this.S, r = this.rng;

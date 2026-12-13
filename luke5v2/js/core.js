@@ -42,12 +42,17 @@
   };
 
   // ---------- settings ----------
-  const DEFAULTS = { music: 6, sfx: 8, haptics: true, quality: 'auto', fps: false, fullscreen: true, scheme: 'glide', aids: true, hill: 'stor', replays: true };
+  const DEFAULTS = { music: 6, sfx: 8, haptics: true, quality: 'auto', fps: false, fullscreen: true, scheme: 'balance', balance: 'normal', sens: 'mid', aids: true, hill: 'fly', replays: true, flightCam: 'auto' };
+  G.BALANCE_D = { calm: 0.42, normal: 0.6, wild: 0.9 };
+  G.SENS = { low: 0.12, mid: 0.2, high: 0.3 };
   G.defaultSettings = () => JSON.parse(JSON.stringify(DEFAULTS));
   G.loadSettings = function () {
     const s = Object.assign(G.defaultSettings(), G.store.get('settings', {}));
     s.music = G.clamp(Math.round(+s.music || 0), 0, 10); s.sfx = G.clamp(Math.round(+s.sfx || 0), 0, 10);
-    if (['glide', 'pulse'].indexOf(s.scheme) < 0) s.scheme = 'glide';
+    if (['balance', 'glide', 'pulse'].indexOf(s.scheme) < 0) s.scheme = 'balance';
+    if (!(s.balance in G.BALANCE_D)) s.balance = 'normal';
+    if (!(s.sens in G.SENS)) s.sens = 'mid';
+    if (['auto', 'tv', 'side'].indexOf(s.flightCam) < 0) s.flightCam = 'auto';
     if (['auto', 'high', 'medium', 'low'].indexOf(s.quality) < 0) s.quality = 'auto';
     return s;
   };

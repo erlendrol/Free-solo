@@ -35,8 +35,9 @@
         if (this.practiceGate == null) this.practiceGate = p.gate ? +p.gate : G.juryGate(H, { wind: 0, gust: 0.3, temp: -10 }, 5);
         this.gate = this.practiceGate;
       }
-      const J = (this.J = new G.Jump({ hill: H, gate: this.gate, seed: this.seed, cond: this.cond, scheme: G.settings.scheme, greenAt: p.greenAt != null ? +p.greenAt : 2.0 }));
-      this.C = new G.Controls(J, G.settings.scheme, { range: 64 * G.u });
+      const scheme = p.scheme || G.settings.scheme;
+      const J = (this.J = new G.Jump({ hill: H, gate: this.gate, seed: this.seed, cond: this.cond, scheme, balD: G.BALANCE_D[G.settings.balance], greenAt: p.greenAt != null ? +p.greenAt : 2.0 }));
+      this.C = new G.Controls(J, scheme, { range: 64 * G.u, sens: G.SENS[G.settings.sens] });
       this.bot = null;
       if (this.mode === 'demo') this.bot = new G.Bot(J, this.C, p.skill && G.BOT_SKILLS[p.skill] ? p.skill : (p.skillObj || 'expert'), this.seed);
       this.dir = new G.Director(H, this.V);
@@ -84,6 +85,8 @@
       if (this.state === 'replay') { this.skipReplay = true; return; }
       if (this.state !== 'live' || this.bot) return;
       G.maybeFullscreen();
+      // a second finger in the air = the safe two-footed landing
+      if (this.C.down) { this.C.second(); return; }
       ptr.finger = true;
       this.C.press(ptr.y);
       if (this.C.hint === 'red') { this.flashHint('VENT PÅ GRØNT LYS'); this.C.hint = ''; }
@@ -99,6 +102,7 @@
       if (this.state === 'replay') { if (down) this.skipReplay = true; return; }
       if (this.bot) return;
       if (code === 'Space' || code === 'Enter' || code === 'GpA' || code === 'NumpadEnter') { if (down) this.C.press(300); else this.C.release(); }
+      if (down && (code === 'KeyX' || code === 'ShiftLeft' || code === 'ShiftRight' || code === 'GpB')) this.C.second();
       if (code === 'ArrowUp' || code === 'KeyW' || code === 'ArrowDown' || code === 'KeyS') {
         const k = G.input.keys;
         this.C.setKeyLean(((k.has('ArrowUp') || k.has('KeyW')) ? 1 : 0) - ((k.has('ArrowDown') || k.has('KeyS')) ? 1 : 0));
@@ -543,10 +547,10 @@
         if (J.phase === 'air' && !this.bot) {
           if (G.settings.aids && J.landT == null) {
             const sp = G.R.toScreen([J.x, J.y + 1.2, 0]);
-            if (sp) HUD.angleGauge(ctx, sp.x - 60 * u, sp.y - 30 * u, J.alpha, G.planAt(G.PLAN_EXPERT, J.x / H.K), J.alpha < G.JP.A_DIVE);
+            if (sp) HUD.angleGauge(ctx, sp.x - 60 * u, sp.y - 30 * u, J.scheme === 'balance' && J.bal != null ? J.bal : J.alpha, G.planAt(G.PLAN_EXPERT, J.x / H.K), J.alpha < G.JP.A_DIVE);
           }
-          if (!J.engaged && J.airT > 0.25 && J.airT < 2 && this.jumpN <= 3) HUD.tag(ctx, 'TRYKK IGJEN – FLY!', 'hold, og skyv opp for å lene deg fram', '#56c8ff', G.W / 2, G.H * 0.3, 1);
-          else if (G.settings.aids && J.landT == null && J.airT > 1 && J.timeToTouch() < 0.85) HUD.tag(ctx, 'SLIPP = LANDING', null, '#ffd36a', G.W / 2, G.H * 0.3, 1);
+          if (!J.engaged && J.airT > 0.25 && J.airT < 2 && this.jumpN <= 3) HUD.tag(ctx, 'TRYKK IGJEN – FLY!', J.scheme === 'balance' ? 'hold, og balanser med små bevegelser opp/ned' : 'hold, og skyv opp for å lene deg fram', '#56c8ff', G.W / 2, G.H * 0.3, 1);
+          else if (G.settings.aids && J.landT == null && J.airT > 1 && J.timeToTouch() < 0.85) HUD.tag(ctx, 'SLIPP = TELEMARK', 'slipp + trykk = to bein (tryggere)', '#ffd36a', G.W / 2, G.H * 0.3, 1);
         }
         if (this.toBeat && J.phase === 'air' && G.R.lineA[1] > 0) {
           const bx = H.xAt(this.toBeat.d), sp = G.R.toScreen([bx, H.groundY(bx) + 0.5, H.halfWidth(bx) * 0.7]);

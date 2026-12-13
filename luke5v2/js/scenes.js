@@ -91,7 +91,10 @@
 
   // ---------- settings ----------
   const OPTS = [
-    { k: 'scheme', label: 'KONTROLL', vals: ['glide', 'pulse'], names: { glide: 'GLI (hold, skyv, slipp)', pulse: 'PULS (trykk for å lene)' } },
+    { k: 'scheme', label: 'KONTROLL', vals: ['balance', 'glide', 'pulse'], names: { balance: 'BALANSE (ekspert)', glide: 'GLI (lett)', pulse: 'PULS (klassisk)' } },
+    { k: 'balance', label: 'BALANSE', vals: ['calm', 'normal', 'wild'], names: { calm: 'ROLIG', normal: 'NORMAL', wild: 'VILL' } },
+    { k: 'sens', label: 'FØLSOMHET', vals: ['low', 'mid', 'high'], names: { low: 'LAV', mid: 'MIDDELS', high: 'HØY' } },
+    { k: 'flightCam', label: 'KAMERA I LUFTA', vals: ['auto', 'tv', 'side'], names: { auto: 'AUTO', tv: 'TV (wire-cam)', side: 'SIDE (klassisk)' } },
     { k: 'aids', label: 'HJELPELINJER', vals: [true, false], names: { true: 'PÅ', false: 'AV' } },
     { k: 'replays', label: 'REPRISER', vals: [true, false], names: { true: 'PÅ', false: 'AV' } },
     { k: 'quality', label: 'GRAFIKK', vals: ['auto', 'high', 'medium', 'low'], names: { auto: 'AUTO', high: 'HØY', medium: 'MIDDELS', low: 'LAV' } },
@@ -148,7 +151,12 @@
       const u = G.u;
       UI.dim(ctx, 0.62);
       UI.text(ctx, 'SLIK HOPPER DU – ÉN FINGER, FIRE TAKTER', G.W / 2, G.safe.t + 34 * u, { size: Math.min(22 * u, G.W / 26), weight: 900, align: 'center' });
-      const beats = G.settings.scheme === 'pulse' ? [
+      const beats = G.settings.scheme === 'balance' ? [
+        ['1', 'TRYKK OG HOLD', 'på grønt lys: ut fra porten, sitt i hukken (du velger når – vent på motvind!)'],
+        ['2', 'SLIPP VED KANTEN', 'satsen – tidspunktet er alt (beste: et øyeblikk før kanten)'],
+        ['3', 'TRYKK IGJEN – OG BALANSER', 'små bevegelser: litt opp = len deg fram, litt ned = sitt i lufta. Kroppen glir av seg selv – flytt litt, vent, se, rett opp igjen. For mye, og du tipper.'],
+        ['4', 'SLIPP = TELEMARK', 'slipp et øyeblikk før snøen. Slipp + et raskt trykk (eller to fingre) = trygg landing på to bein.'],
+      ] : G.settings.scheme === 'pulse' ? [
         ['1', 'TRYKK OG HOLD', 'på grønt lys: ut fra porten, sitt i hukken'],
         ['2', 'SLIPP VED KANTEN', 'satsen – tidspunktet er alt'],
         ['3', 'TRYKK = LEN DEG FRAM', 'slipp, så skyver lufta deg tilbake'],

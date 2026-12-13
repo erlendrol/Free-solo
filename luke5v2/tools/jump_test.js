@@ -138,7 +138,7 @@ for (const id of ['stor', 'fly']) {
   ok(dives >= 4 && dives <= 36, `full forward lean in strong gusts sometimes ends in a dive (${dives}/40): risk, not certain death`);
 }
 
-console.log(`skill gradient (glide, ${N} jumps per level, wind 0.2 m/s, gusts 0.45)`);
+console.log(`skill gradient (glide = the easy scheme, ${N} jumps per level, wind 0.2 m/s, gusts 0.45)`);
 const grad = {};
 for (const id of ['normal', 'stor', 'fly']) {
   const H = G.HILLS[id];
@@ -164,24 +164,46 @@ for (const id of ['normal', 'stor', 'fly']) {
   ok(F.good.p50 < 235, `... but a real achievement (good players' median ${F.good.p50} m)`);
 }
 
-console.log('control schemes (same human models)');
+console.log('control schemes (same human models; balance = the default, DSJ-like)');
 for (const id of ['stor', 'fly']) {
   const rows = {};
-  for (const scheme of ['glide', 'pulse']) {
+  for (const scheme of ['balance', 'glide', 'pulse']) {
     rows[scheme] = {};
     for (const sk of ['novice', 'good', 'expert']) {
-      const d = []; let presses = 0, falls = 0;
-      for (let i = 0; i < Math.min(N, 100); i++) {
+      const d = []; let presses = 0, falls = 0, rot = 0;
+      const M = Math.min(N, 100);
+      for (let i = 0; i < M; i++) {
         const J = G.botJump({ hill: G.HILLS[id], seed: 9000 + i, skill: sk, scheme, cond: { wind: 0.2, gust: 0.45 } });
-        d.push(J.result.dist); presses += J.ctl.pressN; if (J.result.fall) falls++;
+        d.push(J.result.dist); presses += J.ctl.pressN; if (J.result.fall) falls++; rot += J.nudges || 0;
       }
-      rows[scheme][sk] = { p50: q(d, 0.5), presses: presses / Math.min(N, 100), falls: falls / Math.min(N, 100) };
+      rows[scheme][sk] = { p50: q(d, 0.5), p90: q(d, 0.9), presses: presses / M, falls: falls / M, rot: rot / M };
     }
     const r = rows[scheme];
-    console.log(`  ${id} ${scheme.padEnd(5)} novice ${r.novice.p50} / good ${r.good.p50} / expert ${r.expert.p50} m; presses per jump ${r.novice.presses.toFixed(1)} / ${r.good.presses.toFixed(1)} / ${r.expert.presses.toFixed(1)}; falls ${(r.novice.falls * 100).toFixed(0)}/${(r.good.falls * 100).toFixed(0)}/${(r.expert.falls * 100).toFixed(0)}%`);
+    console.log(`  ${id} ${scheme.padEnd(7)} novice ${r.novice.p50} / good ${r.good.p50} / expert ${r.expert.p50} m (expert p90 ${r.expert.p90}); touches ${r.novice.presses.toFixed(1)} / ${r.good.presses.toFixed(1)} / ${r.expert.presses.toFixed(1)}; falls ${(r.novice.falls * 100).toFixed(0)}/${(r.good.falls * 100).toFixed(0)}/${(r.expert.falls * 100).toFixed(0)}%` + (scheme === 'balance' ? `; body rotated ${r.novice.rot.toFixed(0)}/${r.good.rot.toFixed(0)}/${r.expert.rot.toFixed(0)} deg per jump` : ''));
   }
-  ok(rows.glide.expert.p50 > rows.pulse.expert.p50 && rows.glide.expert.p50 - rows.glide.novice.p50 > rows.pulse.expert.p50 - rows.pulse.novice.p50, `${id}: glide has the higher ceiling and the wider skill spread`);
-  ok(rows.glide.good.presses < rows.pulse.good.presses / 3, `${id}: glide needs far fewer touches (${rows.glide.good.presses.toFixed(1)} vs ${rows.pulse.good.presses.toFixed(1)})`);
+  const B = rows.balance, Gl = rows.glide, Pu = rows.pulse;
+  ok(B.expert.p50 >= Gl.expert.p50 - H_TOL(id) && B.expert.p50 > Pu.expert.p50, `${id}: balance reaches the same ceiling as glide (${B.expert.p50} vs ${Gl.expert.p50}) and beats pulse (${Pu.expert.p50})`);
+  ok(B.expert.p50 - B.novice.p50 > Gl.expert.p50 - Gl.novice.p50, `${id}: balance has the widest skill spread (${(B.expert.p50 - B.novice.p50).toFixed(1)} m vs glide ${(Gl.expert.p50 - Gl.novice.p50).toFixed(1)} m)`);
+  ok(B.novice.falls < 0.3 && B.good.falls < 0.08 && B.expert.falls < 0.06, `${id}: balance is hard but fair: falls novice ${(B.novice.falls * 100).toFixed(0)}%, good ${(B.good.falls * 100).toFixed(0)}%, expert ${(B.expert.falls * 100).toFixed(0)}%`);
+  ok(Gl.expert.p50 > Pu.expert.p50 && Gl.good.presses < Pu.good.presses / 3, `${id}: glide beats pulse with far fewer touches (${Gl.good.presses.toFixed(1)} vs ${Pu.good.presses.toFixed(1)})`);
+}
+function H_TOL(id) { return id === 'fly' ? 6 : 4; }
+{
+  // landing choice: far beyond HS a telemark is a gamble, two-footed is the safe call
+  const H = G.HILLS.fly;
+  const out = { tele: { fall: 0, hand: 0, n: 0 }, two: { fall: 0, hand: 0, n: 0 } };
+  for (const kind of ['tele', 'two']) for (let i = 0; i < 40; i++) {
+    const J = new G.Jump({ hill: H, gate: H.refGate + 1, seed: 400 + i, cond: { wind: 0.25, gust: 0.3 }, greenAt: 0 });
+    J.go();
+    while (J.phase !== 'done') {
+      if (J.phase === 'inrun' && J.jumpT == null && J.timeToEdge() < 0.03) J.jump();
+      if (J.phase === 'air') { if (!J.engaged && J.airT > 0.15) J.engage(true); J.lean((G.JP.NEUTRAL - G.planAt(G.PLAN_EXPERT, J.x / H.K)) / G.JP.LEAN_RANGE); if (J.landT == null && J.timeToTouch() < 0.45) J.land(kind); }
+      J.step(G.Jump.STEP);
+    }
+    if (J.result.dist > H.HS) { out[kind].n++; if (J.result.fall) out[kind].fall++; if (J.result.landing === 'hand') out[kind].hand++; }
+  }
+  const bad = (o) => (o.fall + o.hand) / Math.max(1, o.n);
+  ok(out.tele.n > 10 && bad(out.tele) > bad(out.two) + 0.15, `beyond HS a telemark goes wrong more often (${(bad(out.tele) * 100).toFixed(0)}% hand/fall in ${out.tele.n}) than two feet (${(bad(out.two) * 100).toFixed(0)}% in ${out.two.n})`);
 }
 
 console.log('compensation calibration (good bots, 60 jumps per setting): metres per gate and per m/s, as points');

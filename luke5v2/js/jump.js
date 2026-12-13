@@ -61,6 +61,8 @@
     GE_H: 1.6, GE_L: 0.07, GE_D: 0.03, // ground effect: scale height, extra lift, less drag
     WIND_TILT: 0.62,                  // the wind near the snow follows the terrain partly (a head wind lifts)
     VT: 5.6, V2: 7.0, VH: 8.2,        // landing: telemark / two-footed / hand-touch limits on the normal speed (m/s)
+    BAL_D: 0.6,                       // balance scheme: how fast the body drifts away from its balance point (1/s)
+    BAL_EQ: 1.5,                      // the balance point sits this much above the record holder's line (deg)
   });
 
   // ---------- wind: precomputed time series (20 Hz) so the same seed gives the same air ----------
@@ -104,6 +106,7 @@
       this.gate = G.clamp(o.gate == null ? this.hill.refGate : o.gate, 1, this.hill.gates);
       this.seed = o.seed || 1;
       this.scheme = o.scheme || 'glide';
+      this.balD = o.balD == null ? null : o.balD;       // balance scheme difficulty (drift rate), null = default
       const c = (this.cond = Object.assign({ wind: 0.3, gust: 0.4, temp: -8 }, o.cond || {}));
       this.rho = P.RHO0 * (273.15 - 8) / (273.15 + c.temp);
       this.mass = (o.jumper && o.jumper.mass) || P.MASS;
@@ -162,10 +165,16 @@
       if (on && !this.engaged) { this.engaged = true; this.engageT = this.airT; this.ev('engage'); }
     }
     lean(v) { this.leanV = isFinite(v) ? G.clamp(v, -1, 1) : 0; }
+    // balance scheme: rotate the body by d degrees (+ = sit back, - = lean forward)
+    nudge(d) { if (this.phase !== 'air' || !this.engaged || this.landT != null || !isFinite(d)) return; this.bal = G.clamp((this.bal == null ? this.alpha : this.bal) + d, -15, 85); this.nudges = (this.nudges || 0) + Math.abs(d); }
     push(on) { this.pushing = !!on; if (on) this.engage(true); }
-    land() {
-      if (this.phase !== 'air' || this.landT != null) return;
-      this.landT = this.airT; this.ev('land');
+    // kind: 'tele' (telemark: style, but risky when the landing is hard) or 'two' (two-footed: safe, fewer points).
+    // A telemark preparation can still be turned into a two-footed one in the first 0.3 s (lift + quick tap).
+    land(kind) {
+      if (this.phase !== 'air') return;
+      kind = kind || 'tele';
+      if (this.landT != null) { if (kind === 'two' && this.landKind === 'tele' && this.airT - this.landT < 0.3) { this.landKind = 'two'; this.ev('land2'); } return; }
+      this.landT = this.airT; this.landKind = kind; this.ev('land', { kind });
     }
     ev(name, data) { this.events.push({ t: this.t, name, data }); }
 
@@ -296,9 +305,9 @@
       if (this.engaged) this.tr = Math.min(1, this.tr + P.TR_ENGAGED * tq * dt);
       else this.tr = Math.min(1, this.tr + P.TR_PASSIVE * tq * dt);
       if (S.trT == null && this.tr >= 0.9) S.trT = this.airT;
-      if (this.landT != null) this.prep = Math.min(1, this.prep + P.PREP_RATE * dt);
-      // reflex: nobody prepared the landing and the snow is right there
-      if (this.landT == null && this.airT > 0.6 && this.timeToTouch() < 0.12) { this.land(); this.reflex = true; }
+      if (this.landT != null) this.prep = Math.min(1, this.prep + P.PREP_RATE * (this.landKind === 'two' ? 1.6 : 1) * dt);
+      // reflex: nobody prepared the landing and the snow is right there (a rushed two-footed landing)
+      if (this.landT == null && this.airT > 0.6 && this.timeToTouch() < 0.12) { this.land('two'); this.reflex = true; }
       // the air
       // the wind follows the terrain: a head wind blows up the slope (so it lifts), a tail wind down it
       const wh = this.windAt(this.t, this.x) + wAt(this.wind.turb, this.wind, this.t);
@@ -330,6 +339,13 @@
         if (this.pushing) this.cmdP = Math.max(10, this.cmdP - 36 * dt);
         else this.cmdP = Math.min(P.PASSIVE + 4, this.cmdP + 24 * dt);
         cmd = this.cmdP;
+      } else if (this.scheme === 'balance') {
+        // the body's attitude drifts away from its balance point (which moves along the record holder's line as the
+        // flight goes on); the player keeps it there with small rotations of the finger, overdoing it flips you
+        if (this.bal == null) this.bal = Math.max(this.alpha, P.NEUTRAL - 4);
+        const eq = G.planAt(G.PLAN_EXPERT, G.clamp(this.x / this.hill.K, 0, 1.1)) + P.BAL_EQ;
+        this.bal += (this.balD == null ? P.BAL_D : this.balD) * (this.bal - eq) * G.clamp(q / P.Q0, 0.6, 1.6) * this.tr * dt;
+        cmd = this.bal;
       } else cmd = P.NEUTRAL - P.LEAN_RANGE * this.leanV;
       if (this.landT == null) this.cmd = cmd;
       const auth = 0.45 + 0.55 * this.tr;
@@ -342,7 +358,7 @@
       aero *= G.clamp(q / P.Q0, 0.3, 2.2) * (0.15 + 0.85 * this.tr);
       let kick = 0;
       const K = this.wind.kicks;
-      while (this.kickI < K.length && K[this.kickI][0] <= this.t) { this.om += K[this.kickI][1]; this.kickI++; this.ev('gust'); }
+      while (this.kickI < K.length && K[this.kickI][0] <= this.t) { this.om += K[this.kickI][1]; if (this.bal != null) this.bal += K[this.kickI][1] * 0.06; this.kickI++; this.ev('gust'); }
       const omPrev = this.om;
       this.om += (mus + aero + kick) * dt;
       this.th += this.om * dt;
@@ -375,13 +391,17 @@
       const prepT = this.landT == null ? -1 : this.airT - this.landT;
       const p = this.prep;
       let type;
+      const kind = this.landKind || 'none';
       if (this.alpha < 6) type = 'fall';                                   // tips first
-      else if (p >= 0.85 && prepT >= 0.28 && vn <= P.VT) type = 'telemark';
+      else if (kind === 'tele' && p >= 0.85 && prepT >= 0.28) {
+        // a telemark on a hard landing is a gamble: saved on two feet, a hand down, or worse
+        type = vn <= P.VT ? 'telemark' : vn <= P.VT + 1.0 ? 'two' : vn <= P.VH ? 'hand' : 'fall';
+      } else if (kind === 'two' && p >= 0.3) type = vn <= P.V2 + 0.6 ? 'two' : vn <= P.VH + 0.8 ? 'hand' : 'fall';
       else if (p >= 0.45 && vn <= P.V2) type = 'two';
       else if (p >= 0.15 && vn <= P.VH) type = 'hand';
       else if (p < 0.15 && vn <= 3.2) type = 'two';
       else type = 'fall';
-      const L = (this.landing = { type, vn, vt, prepT, prep: p, dist, x: this.x, b: b * R2D, reflex: this.reflex, h: vn * vn / (2 * GRAV), airT: this.airT });
+      const L = (this.landing = { type, kind, vn, vt, prepT, prep: p, dist, x: this.x, b: b * R2D, reflex: this.reflex, h: vn * vn / (2 * GRAV), airT: this.airT });
       this.distance = dist;
       this.ev('touch', L);
       if (type === 'fall') { this.fallWhy = 'landing'; this.toFall(vt, vn); return; }
