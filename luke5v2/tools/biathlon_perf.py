@@ -11,7 +11,7 @@ args = sys.argv[1:]
 qs = ['high', 'medium', 'low']; N = 12
 if '--q' in args: i = args.index('--q'); qs = args[i + 1].split(','); del args[i:i + 2]
 if '--n' in args: i = args.index('--n'); N = int(args[i + 1]); del args[i:i + 2]
-SIZES = [a for a in args if 'x' in a] or ['1280x690@2']
+SIZES = [a for a in args if a[0].isdigit() and 'x' in a] or ['1280x690@2']
 SCENES = [
     ('menu', None),
     ('climb', "S.race.player.state==='ski' && S.race.legNow.kind==='lap' && S.race.playerGeom().s > 70"),

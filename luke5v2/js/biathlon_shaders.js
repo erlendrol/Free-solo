@@ -221,7 +221,9 @@ varying vec2 v_uv; varying vec4 v_col; varying float v_edge;
 void main() {
   vec3 v = normalize(u_cam - a_pos);
   v_edge = abs(dot(normalize(a_aux.xyz), v));
-  v_uv = a_uv; v_col = vec4(a_col.rgb * a_aux.w * u_flood, 1.0);
+  // a cone seen from inside (or right next to it) would fill the screen: fade what is close to the camera
+  float near = smoothstep(2.0, 9.0, distance(u_cam, a_pos));
+  v_uv = a_uv; v_col = vec4(a_col.rgb * a_aux.w * u_flood * near, 1.0);
   gl_Position = u_vp * vec4(a_pos, 1.0);
 }`,
     fs: `uniform sampler2D u_noise; uniform float u_time;

@@ -4,7 +4,7 @@
 # Moments: start, climb, descent, fans, elk, arrive (wide -> zoom -> sight), prone (hits + a miss), loop, standing,
 # finish (slow motion at the line, the close-up), results; plus the range practice and the menu.
 # usage: (python3 -m http.server 8112 in the repo root) python3 luke5v2/tools/biathlon_capture.py [outdir] [WxH[@dpr] ...] [--only a,b] [--q high]
-import asyncio, sys, os, io, base64, json
+import asyncio, sys, os, io, base64, json, re
 from playwright.async_api import async_playwright
 from PIL import Image, ImageDraw, ImageFont
 
@@ -15,8 +15,9 @@ only = None
 qual = 'high'
 if '--only' in args: i = args.index('--only'); only = args[i + 1].split(','); del args[i:i + 2]
 if '--q' in args: i = args.index('--q'); qual = args[i + 1]; del args[i:i + 2]
-OUT = args[0] if args and 'x' not in args[0] else '/tmp/bi_capture'
-SIZES = [a for a in args if 'x' in a] or ['1280x690', '412x780']
+isz = lambda a: re.match(r'^\d+x\d+(@[\d.]+)?$', a)
+OUT = args[0] if args and not isz(args[0]) else '/tmp/bi_capture'
+SIZES = [a for a in args if isz(a)] or ['1280x690', '412x780']
 os.makedirs(OUT, exist_ok=True)
 
 def parse(sz):

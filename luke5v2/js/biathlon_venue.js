@@ -555,12 +555,12 @@
         if (dc > 150 && r() < 0.35) continue;
         const gy = this.terrainY(px, pz);
         const h = (near ? 7 + r() * 8 : 8 + r() * 10) * (1 - 0.2 * G.smooth((dc - 150) / 120));
-        this.tree([px, gy - 0.2, pz], h, r, T.d < 34 || dc < 95);
+        this.tree([px, gy - 0.2, pz], h, r, T.d < 34 || dc < 95, T.d - BI.TRAIL_HW - 0.9);
         n++;
       }
       this.treeN = n;
     }
-    tree(p, h, r, near) {
+    tree(p, h, r, near, maxR) {
       const mb = this.trees;
       const tiers = near ? (h > 11 ? 4 : 3) : 2, n = near ? 6 : 5;
       const rot = r() * 3, lean = (r() - 0.5) * 0.04;
@@ -568,7 +568,7 @@
       const bk = (x, y, z, nx, ny, nz, sv) => this.bake(x, y, z, nx, ny, nz, sv);
       for (let t = 0; t < tiers; t++) {
         const f0 = 0.05 + t * (0.82 / tiers), f1 = Math.min(1.04, f0 + (t === tiers - 1 ? 0.42 : 0.33));
-        const rad = h * 0.24 * (1 - t / (tiers + 0.7)) * (0.88 + r() * 0.24);
+        const rad = Math.min(maxR || 99, h * 0.24 * (1 - t / (tiers + 0.7)) * (0.88 + r() * 0.24));
         const top = t === tiers - 1;
         const ax = p[0] + lean * h * f1, az = p[2], ay = p[1] + h * f1;
         const apex = mb.vWorld(ax, ay, az, 0, 1, 0, COL.spruceSnow, bk(ax, ay, az, 0, 1, 0, 1));

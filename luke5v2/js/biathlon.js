@@ -184,9 +184,11 @@
         else if (g < -0.025) type = cmax > 0.03 ? 'post' : 'heli';
         else type = k % 2 ? 'side' : 'chase';
         const sm = Math.min(L.len - 1, s + len * 0.6), p = L.at(sm), cs = Math.sign(L.at(sm).curv) || 1;
-        const post = [p.x + -p.hz * cs * -9.5, 0, p.z + p.hx * cs * -9.5];
-        post[1] = V.groundY(post[0], post[2]) + 3.2;
-        plan.push({ s0: s, s1: s + len, type, post, side: k % 2 ? 1 : -1 });
+        // fixed corner cameras stand on the inside of the bend, on the trail's edge (no trees there)
+        const post = [p.x - p.hz * cs * 3.4, p.y + 2.6, p.z + p.hx * cs * 3.4];
+        // the side camera stays on the trail side away from the fans (they stand in the snow on the other side)
+        const fan = V.fanSpots.find((f) => s + len > f.s0 && s < f.s1);
+        plan.push({ s0: s, s1: s + len, type, post, side: fan ? -fan.side : k % 2 ? 1 : -1 });
         s += len; k++;
       }
       return plan;
@@ -709,9 +711,9 @@
           at = [p[0] - hx * 0.6, p[1] + 1.05, p[2] - hz * 0.6]; fov = 40 - k2 * 5; break;
         }
         case 'chase': eye = [p[0] - hx * 6.5, p[1] + 2.7, p[2] - hz * 6.5]; at = [p[0] + hx * 9, p[1] + 0.8, p[2] + hz * 9]; fov = 58 + Math.min(10, P.body.v * 0.6); break;
-        case 'side': { const s = o ? o.side : 1; eye = [p[0] + rx * 5.6 * s - hx * 1.2, p[1] + 1.7, p[2] + rz * 5.6 * s - hz * 1.2]; at = [p[0] + hx * 2.6, p[1] + 0.95, p[2] + hz * 2.6]; fov = 47; break; }
+        case 'side': { const s = o ? o.side : 1; eye = [p[0] + rx * 4.2 * s - hx * 1.6, p[1] + 1.8, p[2] + rz * 4.2 * s - hz * 1.6]; at = [p[0] + hx * 3 - rx * s * 0.8, p[1] + 1.0, p[2] + hz * 3 - rz * s * 0.8]; fov = 52; break; }
         case 'front': eye = [p[0] + hx * 7.5 + rx * 1.4, p[1] + 2.1, p[2] + hz * 7.5 + rz * 1.4]; at = [p[0] - hx * 1.5, p[1] + 0.95, p[2] - hz * 1.5]; fov = 44; break;
-        case 'heli': eye = [p[0] - hx * 13 + rx * 7, p[1] + 11, p[2] - hz * 13 + rz * 7]; at = [p[0] + hx * 16, p[1] - 1.5, p[2] + hz * 16]; fov = 52; break;
+        case 'heli': eye = [p[0] - hx * 11 + rx * 2, p[1] + 13, p[2] - hz * 11 + rz * 2]; at = [p[0] + hx * 16, p[1] - 1.5, p[2] + hz * 16]; fov = 54; break;
         case 'post': { eye = o.post.slice(); at = [p[0], p[1] + 0.9, p[2]]; const d = V3.dist(eye, at); fov = clamp(2 * Math.atan(3.2 / d) * 180 / Math.PI, 16, 52); break; }
         case 'elk': {
           // from the far side of the trail, a little beyond the elk, looking back at the skier coming: the elk big in
