@@ -2,8 +2,10 @@
 /* SKISKYTING — the event: menu, the sprint (start, three laps, two range stages, penalty loops, the finish, the
    results), range practice, the TV director, input (one finger; keyboard/gamepad too), the surprises, records.
    Entry point for the tour: G.events.skiskyting.enter({ mode: 'menu'|'sprint'|'range', level, seed, onDone(result) });
-   it is also registered as the scene 'skiskyting' (dev launcher: skiskyting-dev.html, or index.html?scene=skiskyting
-   once the scripts are included there). Pure race logic lives in biathlon_sim.js. */
+   it is also registered as the scene 'skiskyting' (dev launcher: skiskyting-dev.html, or index.html?scene=skiskyting).
+   Leaving: onDone(result) is for a tour that runs the event once and wants the result back; onExit(result) is for a
+   menu above this one (the FROSTLEKENE title): only the event's own menu leaves through it, the results go back to
+   that menu. With neither, the menu's last button goes to the calendar. Pure race logic lives in biathlon_sim.js. */
 (function () {
   const G = window.G;
   const BI = G.BI;
@@ -45,6 +47,7 @@
       this.set = BI.loadSet();
       if (p.level && BI.LEVELS[p.level]) this.set.level = p.level;
       this.onDone = typeof p.onDone === 'function' ? p.onDone : null;
+      this.onExit = typeof p.onExit === 'function' ? p.onExit : null;
       this.st = 'load'; this.loadFrames = 0;
       this.want = p.mode || p.event_mode || 'menu';
       this.buttons = []; this.focus = 0;
@@ -76,7 +79,7 @@
         { label: () => 'NIVÅ: ' + LEVEL_NAME[this.set.level], action: () => { const L = ['lett', 'middels', 'vanskelig']; this.set.level = L[(L.indexOf(this.set.level) + 1) % 3]; BI.saveSet(this.set); } },
         { label: () => 'STYRING: ' + (this.set.scheme === 'stav' ? 'STAV (TAKT)' : 'SKYV (DRA)'), action: () => { this.set.scheme = this.set.scheme === 'stav' ? 'drag' : 'stav'; BI.saveSet(this.set); } },
         { label: () => 'HJELPELINJER: ' + (this.set.aids ? 'PÅ' : 'AV'), action: () => { this.set.aids = !this.set.aids; BI.saveSet(this.set); } },
-        { label: this.onDone ? 'TILBAKE' : 'KALENDER', icon: 'back', action: () => this.leave() },
+        { label: this.onDone || this.onExit ? 'TILBAKE' : 'KALENDER', icon: 'back', action: () => this.leave() },
       ];
       const total = list.length * (bh + gap);
       let y = Math.max(G.safe.t + 112 * u, (G.H - total) / 2 + 46 * u);
@@ -86,6 +89,7 @@
     },
     leave() {
       if (this.onDone) { const f = this.onDone; this.onDone = null; f(this.lastResult || null); return; }
+      if (this.onExit) { this.onExit(this.lastResult || null); return; }
       if (G.toCalendar) G.toCalendar(); else location.href = '../';
     },
     startRace(seed) {

@@ -35,6 +35,7 @@ Han spiller på et **Samsung Galaxy Tab S6 i Firefox for Android**. Synlig flate
 | `luke5-skiskyting` | **SKISKYTING** i nye filer (`js/biathlon_*.js`, `skiskyting-dev.html`) | Spillbart: sprint 3 runder, liggende og stående i førsteperson, strafferunder, 29 rivaler, TV-regi. Ingen endringer i motorfilene. To tester var ikke kjørt på nytt etter siste endring (se overleveringen). |
 | `luke5-curling` | **CURLING** i nye filer (`js/curling*.js`) | Se `HANDOFF-curling.md`. Den lister også eventuelle endringer i motorfilene. |
 | `main` | Det som er live: kalenderen, luke 1–5 (gamle `luke5/`) | **Ikke rør før FROSTLEKENE 2 er ferdig.** |
+| `luke5-samlet` | De tre grenene over flettet sammen, med **felles tittelskjerm** | Lokal gren (ikke pushet). `luke5v2/index.html` laster alle tre øvelsene; tittelen velger øvelse, hver øvelse har sin egen meny og TILBAKE hit. Se «samlet» nederst i `../IKKE_KIKK.md`. |
 
 Ingenting av dette er prøvd på en ekte Tab S6 eller lyttet til. Alle ytelsestall kommer fra SwiftShader på 2 kjerner.
 
@@ -62,7 +63,7 @@ Ingenting av dette er prøvd på en ekte Tab S6 eller lyttet til. Alle ytelsesta
    - Bruk `?fps=1` for ytelse.
    - Juster balansestyringen etter følelsen: drift, følsomhet og satsvinduet.
    - Prioriter det han sier over bot-tallene.
-3. **Slå sammen øvelsene til `luke5`**
+3. **Slå sammen øvelsene til `luke5`** — *gjort på grenen `luke5-samlet` (13.12), se tabellen over*
    - Ta inn `luke5-skiskyting` og `luke5-curling` med `git merge`. Ved konflikt i `IKKE_KIKK.md`: behold begge sider.
    - Legg skriptene inn i `luke5v2/index.html` før `main.js`, og i SW-cachen.
    - Koble inngangene (`G.events.skiskyting.enter(...)`, `G.events.curling…`) til menyene.
@@ -81,8 +82,9 @@ Ingenting av dette er prøvd på en ekte Tab S6 eller lyttet til. Alle ytelsesta
 6. **Skiskyting:** Tab S6-test av rytme og sikting, lydbalanse, bedre modeller av utøvere og elg, ekte forbikjøring,
    vanskelighetsgrad.
 7. **Curling:** se `HANDOFF-curling.md`.
-8. **Sesong og meny:** én tittelskjerm for alle tre øvelsene, sesong og tour, totalstilling, rekorder og
-   turnering der flere tar tur.
+8. **Sesong og meny:** tittelskjermen for alle tre øvelsene er på plass (`scenes.js`: `title` velger øvelse, `hopp`
+   er skihoppets meny; skiskyting og curling kommer tilbake hit med `onExit`). Gjenstår: sesong og tour,
+   totalstilling, felles rekordside og turnering der flere tar tur.
 9. **Ferdigstilling**
    - Erstatt den gamle mappa slik at adressen `/luke5/` og installerte apper fortsetter å virke:
      `git rm -r luke5 && git mv luke5v2 luke5`.

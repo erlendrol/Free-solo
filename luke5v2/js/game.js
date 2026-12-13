@@ -118,7 +118,7 @@
       this.layout();
     },
     flashHint(s) { this.hint = s; this.hintT = 1.8; },
-    toMenu() { G.setScene('title'); },
+    toMenu() { G.setScene('hopp'); },
     // ---------- buttons ----------
     layout() {
       const u = G.u, b = [];

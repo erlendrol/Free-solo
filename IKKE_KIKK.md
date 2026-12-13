@@ -1699,8 +1699,8 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
 
 # 🎁 Luke 5 v2 — samlet (branch `luke5-samlet`, mappe `luke5v2/`)
 
-> De tre øvelsene i FROSTLEKENE 2 på én gren. Menyen er fortsatt skihoppets egen: skiskyting og curling nås med
-> `?scene=skiskyting` / `?scene=curling` (eller dev-sidene) til tittelskjermen får plass til alle tre.
+> De tre øvelsene i FROSTLEKENE 2 på én gren, bak én felles tittelskjerm: `title` velger øvelse, hver øvelse har
+> sin egen meny og TILBAKE hit. (`?scene=hopp|skiskyting|curling` og dev-sidene virker som før.)
 
 ## Logg
 - 2026-12-13 (økt 20, sammenslåing, lokalt på Erlends PC — ikke pushet): `luke5` (9de8c74), `luke5-skiskyting`
@@ -1719,3 +1719,28 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Ikke gjort: Playwright-suitene (`browser_test.py`, `biathlon_browser.py`) er ikke kjørt (Playwright er ikke
     installert her); inngangene er ikke koblet til menyene; fortsatt ikke prøvd på Tab S6/Firefox eller lyttet på.
   - Fra Erlend: kalenderen får **ikke** 24 luker — antallet er ikke bestemt ennå.
+- 2026-12-13 (økt 21, felles tittelskjerm, lokalt på Erlends PC — ikke pushet): Erlend vil ha det ferdig bygd,
+  kvalitetssikret og finpusset før han prøver, uten spørsmål om det opplagte neste steget.
+  - `scenes.js`: ny `title` = logoen og tre øvelseskort (SKIHOPP, SKISKYTING, CURLING: ikon, farge og én linje som
+    viser det du har gjort der, ellers hva øvelsen er) pluss INNSTILLINGER og KALENDER. Den gamle tittelen heter nå
+    `hopp` (skihoppets meny, siste knapp TILBAKE). De to deler kranklokke, så kameraet ikke hopper mellom dem.
+    Skiskyting og curling åpnes via to bilder med øvelsens navn (arenaene bygges synkront) og får `onExit` hit.
+  - Tilbake går ett nivå opp overalt (TILBAKE, Escape, GpB, Android-tilbake): øvelsens meny → tittel → kalender.
+    `settings` husker hvor den ble åpnet fra, og viser fra tittelen bare det felles (grafikk, lyd, vibrasjon,
+    fullskjerm). `help`/`final` går til `hopp`, nå også med Escape. Curling: tilbake-tasten på resultatskjermen går
+    til oppsettet (før: en pausemeny), `afterMatch()`. `biathlon.js`: `onExit` (bare øvelsens egen meny går ut der).
+  - Lyd: `G.audio.quiet()` demper skihoppets løkker når en annen øvelse tar over, og `G.curlAudio.silence()` kalles
+    i curlingens `exit()` (vinden og faklene ble før hengende igjen etter at scenen var forlatt).
+  - `ui.js`: ikonene `jump`, `target`, `stone`; `UI.logoRatio()` — logoen måles og holdes innenfor plassen den har
+    (den ble kuttet i venstre kant på 1920×1080).
+  - Bump: `index.html` `?v=3`, `sw.js` `luke5v2-v3`. `tools/browser_test.py` følger den nye veien (tittel → SKIHOPP).
+  - Tester: `jump_test.js 80` ALL OK (76), `biathlon_test.js 80` ALL OK (50), `curling_test.js` ALL OK (69, uten
+    `match`). I nettleser (Chromium i appen, `?capture=1`, ekte pointer- og tastaturhendelser fra en midlertidig
+    testsele): alle veier inn og ut med trykk, taster og tilbake-tast; et helt renn (`BI.dev.auto`) og to hele
+    curlingkamper kastet med sprettert-drag, startet fra tittelen, og videre til MENY og tilbake; oppsett uten
+    overlapp på 640×360, 915×412, 1280×690, 1920×1080, 412×780 og 800×1180. Bildesammenligning (byte-like bilder):
+    hoppbakken er lik før og etter besøk i skiskyting og curling, og de to er like enten de åpnes direkte eller
+    etter de andre. Lydnivåene lest av gain-nodene. Ekte bildeløkke med ekte klikk og `history.back()`
+    (øvelsens meny → tittel → kalender). Ingen JS- eller WebGL-feil.
+  - Ikke gjort: fortsatt ikke prøvd på Tab S6/Firefox og ikke lyttet på; Playwright-suitene er ikke kjørt (Playwright
+    er ikke installert her); sesong, tour og felles rekordside gjenstår (punkt 8 i `luke5v2/HANDOFF.md`).

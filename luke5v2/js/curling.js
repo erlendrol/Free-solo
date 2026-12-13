@@ -5,6 +5,8 @@
      G.setScene('curling', { setup: true })             -> the setup menu
      G.setScene('curling', { seats: [{ name, team, human }], ends, stones, level, assist, onDone(result) })
    result = { winner, score, endPts, seats: [{ name, team, human, shots, pct }], level, ends, stones, buttons }.
+   onExit(result) is where the setup menu's back button goes (the FROSTLEKENE title; without it: the calendar). After
+   a match it is only used together with onDone (a tour): otherwise MENY goes back to the setup menu.
    CONTROLS (chosen after comparing schemes, see IKKE_KIKK.md):
    - SIKTE (aim): touch anywhere and pull back like a slingshot. Pulling down sends the stone further (the length
      of the pull is WHERE it stops, ~19 px per metre on a tablet, then hit weights); pulling sideways moves the
@@ -71,7 +73,7 @@
       else this.setState('setup');
       G.wakeLock.acquire();
     },
-    exit() { G.wakeLock.release(); this.think = null; },
+    exit() { G.wakeLock.release(); this.think = null; if (G.curlAudio) G.curlAudio.silence(); },
     setState(s) { this.st = s; this.stT = 0; this.buttons = []; this.layout(); },
 
     // ---------- setup ----------
@@ -827,9 +829,12 @@
       if (!down) return;
       if (code === 'Space' || code === 'Enter' || code === 'GpA') this.onPointerDown({ x: -1, y: -1, id: -1 });
     },
+    // after a match (MENY, or the back key): a tour (onDone + onExit) gets the result, otherwise the setup menu again
+    afterMatch() { if (this.p.onDone && this.p.onExit) this.p.onExit(this.result); else { this.m = null; this.setState('setup'); } },
     onBack() {
       if (this.st === 'pause') { this.resume(); return; }
       if (this.st === 'setup') { if (this.p.onExit) this.p.onExit(); else G.toCalendar(); return; }
+      if (this.st === 'result') { this.afterMatch(); return; }
       this.paused = { st: this.st, stT: this.stT };
       this.setState('pause');
     },

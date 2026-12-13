@@ -76,6 +76,13 @@
       this.musicBus.gain.setTargetAtTime((s.music / 10) * 0.55, t, 0.05);
     },
     set(node, v, k) { node.setTargetAtTime(v, this.ctx.currentTime, k || 0.06); },
+    // another event takes the stage and brings its own soundscape: every loop of the ski-jump one fades out
+    // (update() brings them back when a ski-jump scene runs again)
+    quiet() {
+      if (!this.ctx) return;
+      for (const n of [this.wind, this.wind2, this.whistle, this.rough, this.ski, this.rumble, this.flutter, this.crowdL, this.crowdR, this.cheerL, this.cheerR]) this.set(n.g.gain, 0, 0.1);
+      this.set(this.flutterLfo.gain, 0); this.set(this.chatG.gain, 0);
+    },
     // per frame: st = { phase, v (m/s), alpha, airT, slow (time scale), pan (-1..1 camera side), crowd (0..1), cheer (0..1), dive (0..1) }
     update(st, dt) {
       if (!this.ok()) return;

@@ -1,4 +1,4 @@
-# Smoke test with real input (CDP touch on phones/tablets, mouse/keyboard on PC): title -> practice -> a hand-played
+# Smoke test with real input (CDP touch on phones/tablets, mouse/keyboard on PC): title -> SKIHOPP -> practice -> a hand-played
 # jump (hold at the gate, release at the edge, re-touch and balance, lift to land) -> results -> contest round ->
 # settings -> calendar link; layouts (buttons on screen, no overlaps), pause/Android back, console errors.
 # usage: (server on $L5_PORT, default 8110) python3 luke5v2/tools/browser_test.py [views: ff tab php pc]
@@ -47,6 +47,10 @@ async def run(b, name):
     print(name, await ev("({W:G.W,H:G.H,q:G.q().id,scene:G.sceneName,scheme:G.settings.scheme,hill:G.settings.hill})"))
     check(await ev("G.sceneName") == 'title', f'{name}: title scene')
     await layout_ok('title')
+    # the title lists the three events; the ski-jump menu is one tap in
+    check(await tap_btn(lambda l: l == 'SKIHOPP'), f'{name}: tap SKIHOPP')
+    check(await ev("G.sceneName") == 'hopp', f'{name}: the ski-jump menu')
+    await layout_ok('hopp')
     # practice
     check(await tap_btn(lambda l: l == 'TRENING'), f'{name}: tap TRENING')
     await page.wait_for_timeout(1500)
@@ -99,7 +103,7 @@ async def run(b, name):
     check(sch == 'glide', f'{name}: scheme now {sch}')
     await tap_btn(lambda l: l.startswith('KONTROLL')); await tap_btn(lambda l: l.startswith('KONTROLL'))
     check(await ev("G.settings.scheme") == 'balance', f'{name}: back to balance')
-    check(await tap_btn(lambda l: l == 'TILBAKE'), f'{name}: back to title')
+    check(await tap_btn(lambda l: l == 'TILBAKE'), f'{name}: back to the ski-jump menu')
     await page.wait_for_timeout(1000)
     # contest: first jump screen with rivals on the board
     check(await tap_btn(lambda l: l == 'KONKURRANSE'), f'{name}: KONKURRANSE')
@@ -108,6 +112,8 @@ async def run(b, name):
     check(st['m'] == 'contest' and st['n'] >= 5 and st['beat'], f'{name}: contest with rivals jumped before you and a line to beat {st}')
     await page.go_back(); await page.wait_for_timeout(300)
     await tap_btn(lambda l: l == 'MENY'); await page.wait_for_timeout(1200)
+    check(await ev("G.sceneName") == 'hopp', f'{name}: back on the ski-jump menu')
+    check(await tap_btn(lambda l: l == 'TILBAKE'), f'{name}: TILBAKE')
     check(await ev("G.sceneName") == 'title', f'{name}: back on the title')
     check(len(errs) == 0, f'{name}: no console errors {errs[:3]}')
     await ctx.close()

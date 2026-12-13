@@ -26,7 +26,7 @@
       } else if (S === 'result') {
         const bw = Math.min(220 * u, (W - 60) / 2), bh = 50 * u, y = H - sf.b - bh - 16 * u;
         B.push({ x: W / 2 - bw - 8 * u, y, w: bw, h: bh, label: 'NY KAMP', icon: 'restart', primary: true, action: () => this.start(this.lastStart || { seats: this.seatsFromCfg(), ends: this.cfg.ends, stones: this.cfg.stones, level: this.cfg.level, assist: this.cfg.assist, sweep: this.cfg.sweep }) });
-        B.push({ x: W / 2 + 8 * u, y, w: bw, h: bh, label: this.p.onDone ? 'FERDIG' : 'MENY', icon: 'list', action: () => { if (this.p.onExit) this.p.onExit(this.result); else { this.m = null; this.setState('setup'); } } });
+        B.push({ x: W / 2 + 8 * u, y, w: bw, h: bh, label: this.p.onDone ? 'FERDIG' : 'MENY', icon: 'list', action: () => this.afterMatch() });
       } else if (S !== 'intro') {
         B.push(pauseBtn());
         if (S === 'run' || S === 'deliver' || S === 'think') B.push({ x: W - sf.r - 54 * u, y: sf.t + 62 * u, w: 44 * u, h: 44 * u, label: '»', round: true, fs: 22 * u, action: () => { this.ff = !this.ff; } });

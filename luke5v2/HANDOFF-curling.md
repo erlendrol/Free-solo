@@ -121,7 +121,9 @@ crowdBus, crowdL/R, cheerL/R, clap, sfx}`, `G.ui`, `G.Menu`, `G.store`, `G.q()/Q
 
 ## TODO (prioritised)
 
-1. Wire into `index.html` / the shared menus and the tour (`onDone` result), load `camera.js fx.js audio.js`.
+1. Wire into the tour (`onDone` result). (Done on the branch `luke5-samlet`: `index.html` loads the event and the
+   title opens the setup menu with `{ onExit }`; the setup's back button, Escape and the back key return there. After a
+   match MENY goes to the setup menu; with `onDone` + `onExit` (a tour) it leaves with the result.)
 2. Perf: `curling_perf.py` (SwiftShader 1280×690@2 per quality step + JS-only mode), then real Tab S6/Firefox with
    `?fps=1`; cut forest triangles, throttle `predict()`, measure CPU think time; quality steps for reflections/glints.
 3. Browser test suite at 1280×690, 1280×800, 800×1180, 412×780: touch throw + sweep rub, 2–4 player hot-seat, a full

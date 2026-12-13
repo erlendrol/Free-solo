@@ -171,6 +171,15 @@
           ctx.fillRect(-0.05 * s, -0.55 * s, 0.1 * s, 0.25 * s); ctx.fillRect(-0.06 * s, -0.1 * s, 0.12 * s, 0.3 * s); ctx.fillRect(-0.07 * s, 0.42 * s, 0.14 * s, 0.32 * s); break;
         case 'continue': L([[-0.6, 0], [0.5, 0]]); L([[0.05, -0.5], [0.6, 0], [0.05, 0.5]]); break;
         case 'info': ctx.beginPath(); ctx.arc(0, 0, 0.75 * s, 0, TAU); ctx.stroke(); L([[0, -0.05], [0, 0.42]]); ctx.beginPath(); ctx.arc(0, -0.35 * s, 0.09 * s, 0, TAU); ctx.fill(); break;
+        // the three events: a jumper lying over the skis, a biathlon target, a curling stone
+        case 'jump':
+          L([[-0.88, 0.56], [0.88, 0.2]]);
+          ctx.lineWidth = s * 0.3; L([[-0.36, 0.32], [0.3, -0.2]]);
+          ctx.beginPath(); ctx.arc(0.56 * s, -0.42 * s, 0.2 * s, 0, TAU); ctx.fill(); break;
+        case 'target': ctx.beginPath(); ctx.arc(0, 0, 0.78 * s, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 0.36 * s, 0, TAU); ctx.fill(); break;
+        case 'stone':
+          L([[-0.32, -0.12], [-0.32, -0.56], [0.46, -0.56]]);
+          UI.rr(ctx, -0.82 * s, -0.12 * s, 1.64 * s, 0.82 * s, 0.34 * s); ctx.fill(); break;
         default: break;
       }
       ctx.restore();
@@ -182,6 +191,15 @@
       if (!L || L.key !== key) L = UI.logoC = UI.buildLogo(size, k, key);
       ctx.drawImage(L.c, cx - L.ox, cy - L.oy, L.w, L.h);
       return L.tw;
+    },
+    // how wide the logo's letters are, in units of its size (the font differs between devices, so it is measured)
+    logoRatio() {
+      if (!UI.logoR) {
+        const m = document.createElement('canvas').getContext('2d');
+        m.font = `900 italic 100px ${FAMILY}`; if ('letterSpacing' in m) m.letterSpacing = '3px';
+        UI.logoR = m.measureText('FROSTLEKENE').width / 100;
+      }
+      return UI.logoR;
     },
     buildLogo(size, k, key) {
       const txt = 'FROSTLEKENE';

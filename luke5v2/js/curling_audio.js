@@ -50,6 +50,12 @@
       return true;
     },
     set(node, v, k) { node.setTargetAtTime(v, this.c.currentTime, k || 0.05); },
+    // leaving the event: the loops fade out (the stones' rumble, the wind over the lake, the torches)
+    silence() {
+      if (!this.ready) return;
+      for (const V of this.voices) { for (const n of [V.body, V.low, V.crack]) this.set(n.g.gain, 0, 0.06); this.set(V.lg.gain, 0, 0.06); }
+      for (const n of [this.wind, this.wind2, this.fire]) this.set(n.g.gain, 0, 0.1);
+    },
     // st: { stones: [{ v, pan, near (0..1) }], crowd 0..1, cheer 0..1, slow (time scale), fire 0..1 (torches near the camera), wind }
     update(dt, st) {
       if (!this.init()) return;

@@ -28,6 +28,8 @@ exists); no "nisse"/other extra secrets.
   biathlon_venue.js, biathlon_skier.js, biathlon_render.js, biathlon_audio.js, biathlon_hud.js, biathlon.js`
   (also needs `fx.js` and `audio.js`, which the current `index.html` already lists). Then call
   `G.events.skiskyting.enter({ mode: 'sprint'|'range'|'menu', level, seed, onDone(result) })` or `G.setScene('skiskyting', {...})`.
+  (Done on the branch `luke5-samlet`: the title opens it with `{ mode: 'menu', onExit }`. `onExit(result)` is where the
+  event's own menu goes back to — TILBAKE, Escape, the back key; with `onDone` the results leave instead.)
   Result: `G.events.skiskyting.lastResult` = { rank, of, time, misses:[p,s], hits, shootPct, rangeT, level, seed, newBest }.
 - Tools (`luke5v2/tools/`, port env `BI_PORT`, default 8112):
   - `node biathlon_test.js [n=80]` — 50 checks: course/time scaling, body, sway vs pulse, shooting gradient,

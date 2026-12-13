@@ -14,7 +14,7 @@ Design and rationale: `DESIGN.md`. Work log: `../IKKE_KIKK.md`, section «Luke 5
 - Modes:
   - TRENING: gate −/+, your best jump as a ghost, top-5 records.
   - KONKURRANSE: two rounds against 10 rivals, jury gate, green line to beat, the leader's ghost in round 2, final
-    standings. The contest is saved after every jump, and the title offers FORTSETT.
+    standings. The contest is saved after every jump, and the ski-jump menu offers FORTSETT.
   - demo: a bot jumps; used by the tools.
 - Physics with real depth (`jump.js`). Three control schemes: **BALANSE** (default, the DSJ2-like one), GLI and PULS.
 - Landing choice: telemark or two-footed.
@@ -54,7 +54,7 @@ Design and rationale: `DESIGN.md`. Work log: `../IKKE_KIKK.md`, section «Luke 5
 | `?fresh=1` | Wipe saved data |
 | `?fps=1` | FPS meter |
 | `?q=high\|medium\|low` | Graphics step |
-| `?scene=title\|jump\|settings\|help\|view` | Start scene |
+| `?scene=title\|hopp\|jump\|settings\|help\|view` | Start scene (`title` = the three events, `hopp` = the ski-jump menu) |
 | `mode=practice\|contest\|demo` | Jump-scene mode |
 | `hill=normal\|stor\|fly` | Hill |
 | `skill=novice\|good\|expert\|random` | Demo bot level |
@@ -88,7 +88,7 @@ Design and rationale: `DESIGN.md`. Work log: `../IKKE_KIKK.md`, section «Luke 5
 | Engine | `gl3d.js`, `mesh.js`, `shaders.js`, `tex.js`, `render.js` |
 | World | `venue.js`, `jumper.js` |
 | Direction | `camera.js`, `fx.js`, `audio.js`, `hud.js` |
-| Game | `game.js` (jump scene), `scenes.js` (title, settings, help, final, view) |
+| Game | `game.js` (jump scene), `scenes.js` (title = the three events, hopp = the ski-jump menu, settings, help, final, view) |
 | Shell | `core.js`, `input.js`, `ui.js`, `main.js` |
 
 ## Physics in brief
