@@ -1439,3 +1439,8 @@ medaljer, pall, rekorder, innstillinger, `view` for verktøy), `main.js`.
 - 2026-12-12 (økt 18, samlet deploy): `luke4` (retting av resultatskjermen + Firefox-tilpasninger) og `luke5`
   (FROSTLEKENE, luke 5 åpnet i kalenderen) slått sammen til `main` og pushet i **én** push for å spare Netlify-bygg
   (kvoten nullstilles 19.12). Arbeidsgrener pushes med `[skip netlify]` i første linje på siste commit.
+- 2026-12-13 (luke 5 v2, curling, branch `luke5-curling`): CURLING for FROSTLEKENE 2 bygget i egne filer
+  (`luke5v2/js/curling_*.js`, `curling-dev.html`, `tools/curling_test.js`, `tools/curling_capture.py`), ingen
+  motorfiler endret. Fysikk, regler, CPU (tre nivåer), 3D-bane på islagt vann, kontroller, sveiping, lyd, hot-seat,
+  reprise og en hemmelighet. `curling_test.js` ALL OK (69). Arbeidet flyttes til Erlends egen PC: status, kjøring,
+  avhengigheter og TODO står i `luke5v2/HANDOFF-curling.md`.
