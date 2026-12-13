@@ -1681,3 +1681,16 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   Ingen motorfiler endret; virker også mot nyeste `luke5` (prøvd i egen arbeidsmappe). Kjent/videre: utøverne er
   kantete lavpoly-figurer; ikke prøvd på ekte Tab S6/Firefox; lyden er ikke lyttet på (bare feilfri); rivaler som
   passerer hverandre glir bare sidelengs; touren/menyene må kalle inngangen.
+
+---
+
+# 🎁 Luke 5 v2 — CURLING (FROSTLEKENE 2, branch `luke5-curling`, mappe `luke5v2/`)
+
+> Den tredje øvelsen i ombyggingen. Status, kjøring, avhengigheter og TODO står i `luke5v2/HANDOFF-curling.md`.
+
+## Logg
+- 2026-12-13 (luke 5 v2, curling, branch `luke5-curling`): CURLING for FROSTLEKENE 2 bygget i egne filer
+  (`luke5v2/js/curling_*.js`, `curling-dev.html`, `tools/curling_test.js`, `tools/curling_capture.py`), ingen
+  motorfiler endret. Fysikk, regler, CPU (tre nivåer), 3D-bane på islagt vann, kontroller, sveiping, lyd, hot-seat,
+  reprise og en hemmelighet. `curling_test.js` ALL OK (69). Arbeidet flyttes til Erlends egen PC: status, kjøring,
+  avhengigheter og TODO står i `luke5v2/HANDOFF-curling.md`.
