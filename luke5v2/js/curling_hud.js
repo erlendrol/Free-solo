@@ -43,10 +43,12 @@
       // landscape: a column on the left (the scene shows on the right); portrait: centred
       const colW = port ? Math.min(W - 24, 520 * u) : Math.min(W * 0.56, 560 * u);
       const x0 = port ? (W - colW) / 2 : sf.l + Math.max(16, W * 0.035);
-      const top = sf.t + (port ? 108 : 86) * u, startH = Math.max(40 * u, 44), desc = 22 * u;
+      // a low screen (a phone on its side): a smaller heading and lower rows, so START stays on the screen
+      const low = !port && H < 430 * u;
+      const top = sf.t + (port ? 108 : low ? 68 : 86) * u, startH = Math.max(40 * u, 44), desc = 22 * u;
       const avail = H - top - sf.b - startH - desc - 18 * u;
-      const rowH = G.clamp(avail / (7 * 1.26), 26, 44 * u), gap = rowH * 0.26;
-      this.setupBox = { x: x0 - 12 * u, y: top - 14 * u, w: colW + 24 * u, h: 7 * (rowH + gap) + startH + desc + 22 * u, port };
+      const rowH = G.clamp(avail / (7 * 1.26), 18, 44 * u), gap = rowH * 0.26;
+      this.setupBox = { x: x0 - 12 * u, y: top - 14 * u, w: colW + 24 * u, h: 7 * (rowH + gap) + startH + desc + 22 * u, port, low };
       let y = top;
       const lab = Math.min(118 * u, colW * 0.26);
       const fs = Math.min(15 * u, rowH * 0.42);
@@ -119,13 +121,19 @@
       if (!bx) return;
       UI.panel(ctx, bx.x, bx.y, bx.w, bx.h, 16 * u, 0.62);
       const tx = bx.port ? W / 2 : bx.x + 12 * u, al = bx.port ? 'center' : 'left';
-      const ty = sf.t + (bx.port ? 44 : 34) * u;
-      T(ctx, 'CURLING', tx, ty, { size: (bx.port ? 34 : 34) * u, weight: 900, align: al, spacing: 6, color: '#ffffff' });
-      T(ctx, 'FROSTHEIM CURLINGKLUBB · ISEN PÅ VATNET', tx, ty + 27 * u, { size: 11 * u, weight: 700, align: al, spacing: 2, color: '#a8ffd8' });
+      const ty = sf.t + (bx.port ? 44 : bx.low ? 25 : 34) * u, ts = (bx.low ? 26 : 34) * u;
+      T(ctx, 'CURLING', tx, ty, { size: ts, weight: 900, align: al, spacing: 6, color: '#ffffff' });
+      T(ctx, 'FROSTHEIM CURLINGKLUBB · ISEN PÅ VATNET', tx, ty + (bx.low ? 21 : 27) * u, { size: (bx.low ? 10 : 11) * u, weight: 700, align: al, spacing: 2, color: '#a8ffd8' });
       const R = G.store.get('curl_records', {});
       if (R.played) {
         const s = `KAMPER ${R.played} · SEIRE L ${(R.won || {}).lett || 0} / M ${(R.won || {}).middels || 0} / V ${(R.won || {}).vanskelig || 0}` + (R.bestPct ? ` · BESTE ${R.bestPct} %` : '') + (R.buttons ? ` · KNAPPER ${R.buttons}` : '');
-        T(ctx, s, bx.port ? W / 2 : bx.x + bx.w / 2, Math.min(H - sf.b - 6 * u, bx.y + bx.h + 14 * u), { size: 10 * u, weight: 700, align: 'center', color: '#9fb0d8' });
+        // under the panel where there is room for a line; on a low screen beside the heading instead
+        const under = bx.y + bx.h + 14 * u;
+        if (under <= H - sf.b - 7 * u) T(ctx, s, bx.port ? W / 2 : bx.x + bx.w / 2, under, { size: 10 * u, weight: 700, align: 'center', color: '#9fb0d8' });
+        else if (!bx.port) {
+          const lx = tx + UI.measure(ctx, 'CURLING', ts, 900) + 7 * 6 + 18 * u, rx = bx.x + bx.w - 6 * u;
+          if (rx - lx > 120 * u) T(ctx, s, rx, ty + 2 * u, { size: UI.fitSize(ctx, s, 10 * u, rx - lx, 700), weight: 700, align: 'right', color: '#9fb0d8' });
+        }
       }
       // who plays whom
       const seats = this.seatsFromCfg();
@@ -160,7 +168,11 @@
       if ((S === 'aim' || S === 'think' || S === 'deliver' || S === 'run') && this.seat) {
         const t = m.team();
         const who = this.seat.human ? this.seat.name : 'CPU · ' + LEVELN[this.level];
-        T(ctx, `${TEAMS[t].name} · ${who} · STEIN ${m.stoneNo() + 1}/${m.per}`, x + 4 * u, y + h + 14 * u, { size: 11 * u, weight: 800, color: TEAMS[t].col, spacing: 0.6 });
+        // on its own small plate: the team's colour alone is hard to read against the stands
+        const s = `${TEAMS[t].name} · ${who} · STEIN ${m.stoneNo() + 1}/${m.per}`;
+        const tw = UI.measure(ctx, s, 11 * u, 800) + s.length * 0.6;
+        UI.panel(ctx, x, y + h + 4 * u, Math.max(w, tw + 20 * u), 22 * u, 9 * u, 0.62);
+        T(ctx, s, x + 10 * u, y + h + 15.5 * u, { size: 11 * u, weight: 800, color: TEAMS[t].col, spacing: 0.6 });
       }
     },
     drawAim(ctx) {
@@ -332,9 +344,12 @@
       const u = G.u, W = G.W, H = G.H, m = this.m, R = this.result, sf = G.safe;
       if (!R) return;
       const pw = Math.min(560 * u, W - 20), bottom = this.buttons.length ? this.buttons[0].y - 10 * u : H - 20;
-      const y = sf.t + 12 * u, ph = Math.max(200 * u, bottom - y);
+      // as tall as what it holds (the score, the ends, a line per player, the records), in the middle over the buttons
+      const top = sf.t + 12 * u, need = (206 + 22 * R.seats.length) * u;
+      const ph = Math.min(Math.max(200 * u, bottom - top), need);
+      const y = top + Math.max(0, (bottom - top - ph) / 2);
       const x = (W - pw) / 2;
-      UI.panel(ctx, x, y, pw, ph, 16 * u, 0.72);
+      UI.panel(ctx, x, y, pw, ph, 16 * u, 0.86);
       const w = R.winner;
       T(ctx, `${TEAMS[w].name} VINNER`, W / 2, y + 34 * u, { size: 28 * u, weight: 900, align: 'center', color: TEAMS[w].col, spacing: 3 });
       T(ctx, `${m.score[0]} – ${m.score[1]}`, W / 2, y + 70 * u, { size: 30 * u, weight: 900, align: 'center' });

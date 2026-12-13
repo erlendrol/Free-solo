@@ -101,9 +101,12 @@
       const ch = 62 * u * k, sh = 42 * u * k, gap = 10 * u * k;
       let y = port ? top : top + (room - 258 * u * k) / 2;
       for (const E of EVENTS) { b.push({ x, y, w: bw, h: ch, label: E.label, card: E, note: eventNote(E), action: () => this.open(E) }); y += ch + gap; }
-      const hw = (bw - gap) / 2;
-      b.push({ x, y, w: hw, h: sh, label: 'INNSTILLINGER', icon: 'gear', action: () => G.setScene('settings', { from: 'title' }) });
-      b.push({ x: x + hw + gap, y, w: hw, h: sh, label: 'KALENDER', icon: 'cal', action: () => G.toCalendar() });
+      // the long word gets the larger share of the row, and the two share one text size
+      const w1 = (bw - gap) * 0.58, w2 = bw - gap - w1;
+      const s1 = { x, y, w: w1, h: sh, label: 'INNSTILLINGER', icon: 'gear', action: () => G.setScene('settings', { from: 'title' }) };
+      const s2 = { x: x + w1 + gap, y, w: w2, h: sh, label: 'KALENDER', icon: 'cal', action: () => G.toCalendar() };
+      s1.mates = [s2]; s2.mates = [s1];
+      b.push(s1, s2);
       this.focus = this.buttons.length === b.length ? this.focus : 0;
       this.buttons = b;
     },
@@ -182,9 +185,12 @@
       b.push({ x, y, w: bw, h: bh, label: 'KONKURRANSE', primary: !this.saved, icon: 'trophy', action: () => { G.contest = new G.Contest({ hill: this.hill.id }); G.store.set('contest', G.contest.save()); G.setScene('jump', { mode: 'contest' }); } }); y += bh + gap;
       b.push({ x, y, w: bw, h: bh, label: 'TRENING', icon: 'play', action: () => G.setScene('jump', { mode: 'practice' }) }); y += bh + gap;
       b.push({ x, y, w: bw, h: bh, label: () => 'BAKKE: ' + this.hill.name, icon: 'flag', action: () => this.nextHill() }); y += bh + gap;
-      const hw = (bw - gap) / 2;
-      b.push({ x, y, w: hw, h: bh, label: 'SLIK HOPPER DU', icon: 'help', action: () => G.setScene('help') });
-      b.push({ x: x + hw + gap, y, w: hw, h: bh, label: 'INNSTILLINGER', icon: 'gear', action: () => G.setScene('settings', { from: 'hopp' }) }); y += bh + gap;
+      // a short word and a long one: the row is shared after their lengths, and the two share one text size
+      const w1 = (bw - gap) * 0.37, w2 = bw - gap - w1;
+      const s1 = { x, y, w: w1, h: bh, label: 'HJELP', icon: 'help', action: () => G.setScene('help') };
+      const s2 = { x: x + w1 + gap, y, w: w2, h: bh, label: 'INNSTILLINGER', icon: 'gear', action: () => G.setScene('settings', { from: 'hopp' }) };
+      s1.mates = [s2]; s2.mates = [s1];
+      b.push(s1, s2); y += bh + gap;
       b.push({ x, y, w: bw, h: bh, label: 'TILBAKE', icon: 'back', action: () => G.setScene('title') });
       // the same number of buttons = the same menu (a new hill, a turned screen): the keyboard focus stays where it was
       this.focus = this.buttons.length === b.length ? this.focus : 0;
@@ -240,20 +246,25 @@
       this.taps = 0; this.layout();
     },
     layout() {
-      const u = G.u, W = G.W, H = G.H, b = [];
-      const n = this.opts.length + 1, bh = Math.min(44 * u, (H - G.safe.t - G.safe.b - 90 * u) / n - 8 * u), bw = Math.min(W - 40 * u, 460 * u), x = W / 2 - bw / 2;
+      const u = G.u, W = G.W, H = G.H, b = [], sf = G.safe, gap = 8 * u;
+      // a long list on a wide screen goes in two columns: the buttons keep a finger's height on a phone too
+      const cnt = this.opts.length, wide = W - sf.l - sf.r - 40 * u;
+      const cols = cnt > 6 && wide >= 520 * u ? 2 : 1, per = Math.ceil(cnt / cols), cg = 12 * u;
+      const n = per + 1, bh = Math.min(44 * u, (H - sf.t - sf.b - 90 * u) / n - gap);
+      const bw = cols === 2 ? Math.min((wide - cg) / 2, 330 * u) : Math.min(W - 40 * u, 460 * u);
+      const x0 = W / 2 - (bw * cols + cg * (cols - 1)) / 2;
       // a short list sits in the middle of the screen, a long one starts under the heading
-      let y = Math.max(G.safe.t + 64 * u, (H - n * (bh + 8 * u)) / 2);
-      this.headY = y - 30 * u;
-      for (const o of this.opts) {
-        b.push({ x, y, w: bw, h: bh, label: () => o.label + ': ' + (o.names ? o.names[String(G.settings[o.k])] : String(G.settings[o.k])), action: () => {
+      const y0 = Math.max(sf.t + 64 * u, (H - n * (bh + gap)) / 2 + 12 * u);
+      this.headY = y0 - 32 * u;
+      this.opts.forEach((o, i) => {
+        b.push({ x: x0 + Math.floor(i / per) * (bw + cg), y: y0 + (i % per) * (bh + gap), w: bw, h: bh, label: () => o.label + ': ' + (o.names ? o.names[String(G.settings[o.k])] : String(G.settings[o.k])), action: () => {
           const i = o.vals.indexOf(G.settings[o.k]); G.settings[o.k] = o.vals[(i + 1) % o.vals.length]; G.saveSettings();
           if (o.k === 'quality') G.applyQuality(true);
           if (o.k === 'sfx') G.audio.applyVolumes();
         } });
-        y += bh + 8 * u;
-      }
-      b.push({ x, y, w: bw, h: bh, label: 'TILBAKE', primary: true, icon: 'back', action: () => G.setScene(this.from) });
+      });
+      const tw = cols === 2 ? Math.min(bw, 300 * u) : bw;
+      b.push({ x: W / 2 - tw / 2, y: y0 + per * (bh + gap), w: tw, h: bh, label: 'TILBAKE', primary: true, icon: 'back', action: () => G.setScene(this.from) });
       this.buttons = b; this.focus = 0;
       this.verRect = { x: W - 120 * u, y: H - 40 * u, w: 120 * u, h: 40 * u };
     },
@@ -332,22 +343,29 @@
       this.layout();
     },
     layout() {
-      const u = G.u, w = Math.min((G.W - 60 * u) / 2, 260 * u), y = G.H - G.safe.b - 60 * u;
+      // the long label gets the larger share of the row, and the two share one text size
+      const u = G.u, tot = Math.min(G.W - 40 * u, 540 * u), g = 20 * u, w1 = (tot - g) * 0.38, w2 = tot - g - w1, x = G.W / 2 - tot / 2, y = G.H - G.safe.b - 60 * u;
       this.buttons = [
-        { x: G.W / 2 + 10 * u, y, w, h: 46 * u, label: 'NY KONKURRANSE', primary: true, icon: 'trophy', action: () => { G.contest = new G.Contest({ hill: this.C.hillId }); G.store.set('contest', G.contest.save()); G.setScene('jump', { mode: 'contest' }); } },
-        { x: G.W / 2 - w - 10 * u, y, w, h: 46 * u, label: 'MENY', icon: 'back', action: () => G.setScene('hopp') },
+        { x: x + w1 + g, y, w: w2, h: 46 * u, label: 'NY KONKURRANSE', primary: true, icon: 'trophy', action: () => { G.contest = new G.Contest({ hill: this.C.hillId }); G.store.set('contest', G.contest.save()); G.setScene('jump', { mode: 'contest' }); } },
+        { x, y, w: w1, h: 46 * u, label: 'MENY', icon: 'back', action: () => G.setScene('hopp') },
       ];
+      for (const q of this.buttons) q.mates = this.buttons;
     },
     onResize() { this.layout(); },
     onPointerDown(p) { this.menuDown(p); }, onPointerUp(p, c) { this.menuUp(p, c); }, onKey(c, d) { if (d && (c === 'Escape' || c === 'GpB')) { G.setScene('hopp'); return; } this.menuKey(c, d); }, onBack() { G.setScene('hopp'); },
     update(dt) { this.t += dt; G.R.t += dt; G.R.cheer = 0.8; G.audio.update({ phase: 'none', v: 0, crowd: 0.7, cheer: 0.6 }, dt); },
     render3d() { const H = G.R.V.H; G.R.frame(CAMS.outrun(H, G.R.V), { snow: 0.6 }); },
     render(ctx) {
-      const u = G.u;
+      const u = G.u, sf = G.safe;
       UI.dim(ctx, 0.3);
       const me = this.me;
-      G.hud.banner(ctx, me && me.rank === 1 ? 'DU VANT!' : me ? me.rank + '. PLASS' : 'RESULTATER', this.C.hill.name + ' · ' + G.fmt1(me ? me.total : 0) + ' poeng', me && me.rank === 1 ? '#ffd36a' : '#56c8ff', this.t);
-      G.hud.board(ctx, this.st, { n: Math.min(11, Math.floor((G.H * 0.5) / (22 * u))), x: G.W / 2 - Math.min(G.W - 24 * u, 380 * u) / 2, y: G.H * 0.38 + 50 * u, title: 'SLUTTRESULTAT' });
+      // the placing on its banner, the list under it with as many rows as fit over the buttons, the two in the middle
+      const top = sf.t + 12 * u, bot = this.buttons[0].y - 12 * u, bannerH = 76 * u, g = 10 * u;
+      const rows = Math.min(this.st.length, G.clamp(Math.floor((bot - top - bannerH - g - 30 * u) / (22 * u)), 3, 11));
+      const y = top + Math.max(0, (bot - top - bannerH - g - G.hud.boardH(rows)) / 2);
+      const w = Math.min(G.W - 24 * u, 420 * u);
+      G.hud.banner(ctx, me && me.rank === 1 ? 'DU VANT!' : me ? me.rank + '. PLASS' : 'RESULTATER', this.C.hill.name + ' · ' + G.fmt1(me ? me.total : 0) + ' poeng', me && me.rank === 1 ? '#ffd36a' : '#56c8ff', this.t, y + 30 * u);
+      G.hud.board(ctx, this.st, { n: rows, x: G.W / 2 - w / 2, y: y + bannerH + g, w, title: 'SLUTTRESULTAT' });
       this.drawButtons(ctx);
     },
   });

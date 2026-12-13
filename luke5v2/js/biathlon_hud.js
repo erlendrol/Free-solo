@@ -128,7 +128,12 @@
       const fs = UI.fitSize(ctx, o.text, 17 * u, w - (tx - x) - (o.right ? UI.measure(ctx, o.right, 17 * u, 900) + 40 * u : 20 * u), 900);
       H.t(ctx, o.text, tx, y + h / 2 + 1, fs, { w: 900 });
       if (o.right) H.t(ctx, o.right, x + w - 18 * u, y + h / 2 + 1, 17 * u, { w: 900, a: 'right', c: o.rightCol || GOLD });
-      if (o.sub) H.t(ctx, o.sub, x + 24 * u, y + h + 12 * u, 11.5 * u, { c: DIM, sh: true });
+      // the second line on a strip of its own: plain text was lost against the snow
+      if (o.sub) {
+        const sw = Math.min(w - 16 * u, UI.measure(ctx, o.sub, 11.5 * u, 800) + 36 * u);
+        H.plate(ctx, x + 8 * u, y + h + 2 * u, sw, 20 * u, { accent: false });
+        H.t(ctx, o.sub, x + 24 * u, y + h + 12.5 * u, UI.fitSize(ctx, o.sub, 11.5 * u, sw - 30 * u, 800), { c: DIM });
+      }
       ctx.globalAlpha = 1;
     },
     // ---------- name tags over the athletes ----------

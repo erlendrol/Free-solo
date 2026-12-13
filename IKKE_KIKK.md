@@ -1838,3 +1838,38 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Ikke gjort: curling har samme mønster (steg på 1/240 s, fire per bilde) — mye mindre synlig, ikke rettet.
     Filledokka ved fall blandes ikke. Om AUTO-kvaliteten er blind i Firefox, og om brettet tåler flere piksler
     uten kantutjevning, avgjøres når versjon 2 av testen er kjørt på brettet.
+- 2026-12-13 (økt 22, forts. 3: finpuss av menyene før push, lokalt, ikke pushet):
+  - Erlend på brettet etter forrige runde: «Det lagger ikke, og er blitt veldig bra.» Han sendte et skjermbilde av
+    resultatkortet i trening (1280×800): teksten lå under og utenfor de skrå kantene.
+  - **Årsaken:** `G.hud.plate` lot skråkanten og fargestripa vokse med høyden (28 % og 12 %). Greit på en linje,
+    men på det 196 u høye kortet ble kanten 55 u og stripa 23 u, mens teksten sto 22 u inn. Nå stopper begge ved
+    en banners størrelse (`skew(h)`: høyst 17 u, stripa høyst 7,5 u), og kort og tavle har faste marger innenfor.
+  - **Resultatskjermen i hopp** (`game.js` `resultsLayout`, `hud.js` `card`/`board`/`distance`): lengdeplata står
+    over kortet (glir dit fra der den sto etter landingen), kortet har landingen i overskriften (TELEMARK / TO BEIN
+    / HÅNDNEDSETTING / FALL — sto før skjult bak kortet), analyselinja tilpasses bredden, og i konkurranse står
+    tavla ved siden av kortet i samme høyde. Før ble tavla kuttet av høyre kant på brettet. På en lav skjerm
+    (telefon på siden) er det ikke plass til plata: den toner ut, og kortet viser lengden selv.
+  - **Gammel feil funnet underveis:** `this.standings` ble aldri nullstilt, så et treningshopp etter en konkurranse
+    viste konkurransens tavle. Nullstilles nå i `newJump`.
+  - **Ved porten i konkurranse:** tavla henger under vinden (smalere, 300 u), og hintet i midten flytter seg til
+    venstre for den (eller under, på smal skjerm) via `avoid` i `hud.start`. Før lå de oppå hverandre. I stående
+    format henger vinden under tittelen i stedet for oppå den (`hud.wind` returnerer hvor den slutter).
+  - **Sluttresultatet** (`scenes.js` `final`): plasseringen øverst, lista under med så mange rader som får plass
+    over knappene (3–11). Før lå de nederste radene bak knappene.
+  - **Knapper i samme rad** (`ui.js`): `b.mates` gir felles tekststørrelse (den minste noen av dem trenger).
+    Brukt på INNSTILLINGER/KALENDER (58/42), HJELP/INNSTILLINGER i hoppmenyen (37/63 — «SLIK HOPPER DU» heter nå
+    «HJELP» på knappen), de tre knappene under resultatkortet (uten ikoner når de er smale) og de to under
+    sluttresultatet (38/62).
+  - **Innstillinger:** to kolonner når lista er lang og skjermen bred (hoppmenyens ti valg): knappene er
+    fingerhøye også på telefon. **Pause i hopp** har fått overskriften PAUSE, som de to andre øvelsene.
+  - **Curling:** oppsettet får plass på en telefon på siden (START lå delvis utenfor skjermen; mindre overskrift og
+    lavere rader der), linja om hvem sin stein det er står på en egen liten plate, og resultatpanelet er så høyt
+    som innholdet og tettere (0,86). **Skiskyting:** andre linje under navneskiltet står på en egen stripe.
+  - Bump: `index.html` `?v=7`, `sw.js` `luke5v2-v7`.
+  - Sett i nettleser etter endringen, på 1280×800, 800×360 og 390×760: tittel, hoppmeny, innstillinger (begge),
+    porten i trening og konkurranse, pause, resultat i trening og konkurranse, fall, sluttresultat, curling oppsett
+    / sikting / pause / resultat, skiskyting meny / start / pause / resultat. Ingen feil i konsollen. Node-suitene
+    ALL OK (76 / 50 / 69), `node --check`, `git diff --check`.
+  - Ikke gjort: hopperen står fortsatt bak kortet på resultatskjermen (kameraet er urørt). Lyd ikke prøvd.
+    Playwright-suitene er ikke kjørt (ikke installert her); `browser_test.py` trykker på «INNSTILLINGER», som
+    fortsatt finnes.

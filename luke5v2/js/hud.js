@@ -7,13 +7,15 @@
   const UI = G.ui;
   const NAVY = 'rgba(8,14,38,0.86)', NAVY2 = 'rgba(14,24,62,0.92)', ICE = '#56c8ff', GOLD = '#ffd36a', GREEN = '#46f08a', RED = '#ff4d4d', WHITE = '#ffffff', DIM = '#a9b8e0';
   const H = (G.hud = {
-    // a skewed plate (parallelogram) with an accent bar on the left
+    // a skewed plate (parallelogram) with an accent bar on the left. The slant follows the height up to a banner's
+    // size and stops there: a tall panel (the score card, the standings) keeps a narrow edge that the text clears
+    skew(h) { return Math.min(h * 0.28, 17 * G.u); },
     plate(ctx, x, y, w, h, o) {
       o = o || {};
-      const sk = h * 0.28;
+      const sk = H.skew(h), ac = Math.min(h * 0.12, 7.5 * G.u);
       ctx.fillStyle = o.fill || NAVY;
       ctx.beginPath(); ctx.moveTo(x + sk, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w - sk, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
-      if (o.accent !== false) { ctx.fillStyle = o.accent || ICE; ctx.beginPath(); ctx.moveTo(x + sk, y); ctx.lineTo(x + sk + h * 0.12, y); ctx.lineTo(x + h * 0.12, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill(); }
+      if (o.accent !== false) { ctx.fillStyle = o.accent || ICE; ctx.beginPath(); ctx.moveTo(x + sk, y); ctx.lineTo(x + sk + ac, y); ctx.lineTo(x + ac, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill(); }
     },
     t(ctx, s, x, y, size, o) { o = o || {}; UI.text(ctx, s, x, y, { size, weight: o.w || 800, align: o.a || 'left', color: o.c || WHITE, shadow: o.sh === true, spacing: o.sp, alpha: o.alpha }); },
     // ---------- always-on bug: event + hill, top left ----------
@@ -21,13 +23,17 @@
       const u = G.u, x = G.safe.l + 10 * u, y = G.safe.t + 10 * u;
       UI.text(ctx, 'FROSTLEKENE', x + 2 * u, y + 9 * u, { size: 11 * u, weight: 900, color: ICE, spacing: 2, shadow: false });
       const w = Math.max(UI.measure(ctx, title, 14 * u, 900) + 30 * u, 150 * u);
+      H.bugR = x + w;
       H.plate(ctx, x, y + 18 * u, w, 26 * u);
       H.t(ctx, title, x + 14 * u, y + 31 * u, 14 * u, { w: 900 });
       if (sub) H.t(ctx, sub, x + 6 * u, y + 56 * u, 11 * u, { c: DIM, w: 700, sh: true });
     },
     // ---------- wind + gate, top right ----------
+    // (on a narrow screen, where it would reach in over the title in the other corner, it hangs under the title
+    // instead.) Returns where it ends, for whatever comes under it
     wind(ctx, w, gate, sensors, x0) {
-      const u = G.u, W = 186 * u, x = (x0 == null ? G.W - G.safe.r - 10 * u - 46 * u : x0) - W, y = G.safe.t + 10 * u;
+      const u = G.u, W = 186 * u, x = (x0 == null ? G.W - G.safe.r - 10 * u - 46 * u : x0) - W;
+      const y = G.safe.t + (x < (H.bugR || 0) + 8 * u ? 72 : 10) * u;
       H.plate(ctx, x, y, W, 30 * u, { accent: w >= 0 ? GREEN : RED });
       // arrow: head wind points up the hill (towards the jumper), tail wind down
       const ax = x + 26 * u, ay = y + 15 * u, len = 9 * u + Math.min(10, Math.abs(w) * 5) * u, dir = w >= 0 ? -1 : 1;
@@ -42,6 +48,7 @@
         sensors.forEach((s, i) => { const h = G.clamp(Math.abs(s) * 6, 1, 14) * u; ctx.fillStyle = s >= 0 ? 'rgba(70,240,138,0.85)' : 'rgba(255,77,77,0.85)'; ctx.fillRect(bx + i * 9 * u, by + (s >= 0 ? 14 * u - h : 14 * u), 6 * u, h); });
         ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(bx - 2 * u, by + 14 * u, 47 * u, 1);
       }
+      return y + 52 * u;
     },
     // ---------- start: lower third with name, gate, the line to beat, the start light ----------
     start(ctx, o) {
@@ -61,11 +68,17 @@
       ctx.beginPath(); ctx.arc(lx, ly, 11 * u, 0, Math.PI * 2); ctx.fill();
       if (o.green && o.left != null) H.t(ctx, Math.ceil(o.left) + ' s', lx - 22 * u, ly + 1, 12 * u, { a: 'right', c: o.left < 3.5 ? GOLD : WHITE });
       if (o.hint) {
-        const hy = G.H * 0.36;
-        const s = o.hint, fs = 17 * u;
+        let hy = G.H * 0.36, cx = G.W / 2;
+        const s = o.hint, fs = UI.fitSize(ctx, o.hint, 17 * u, G.W - G.safe.l - G.safe.r - 64 * u, 900);
         const tw = UI.measure(ctx, s, fs, 900) + 40 * u;
-        H.plate(ctx, G.W / 2 - tw / 2, hy - 18 * u, tw, 36 * u, { accent: o.green ? GREEN : GOLD });
-        H.t(ctx, s, G.W / 2 + 4 * u, hy, fs, { a: 'center', w: 900 });
+        // a panel in the way (the standings at the gate): the hint moves left of it, or under it on a narrow screen
+        const av = o.avoid;
+        if (av && hy + 18 * u > av.y && hy - 18 * u < av.y + av.h && cx + tw / 2 > av.x - 10 * u) {
+          if (av.x - 10 * u - tw >= G.safe.l + 8 * u) cx = av.x - 10 * u - tw / 2;
+          else hy = av.y + av.h + 28 * u;
+        }
+        H.plate(ctx, cx - tw / 2, hy - 18 * u, tw, 36 * u, { accent: o.green ? GREEN : GOLD });
+        H.t(ctx, s, cx + 4 * u, hy, fs, { a: 'center', w: 900 });
       }
     },
     speed(ctx, kmh, label) {
@@ -118,67 +131,90 @@
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(k) * (R + 4 * u), cy + Math.sin(k) * (R + 4 * u)); ctx.stroke();
     },
     // ---------- after the landing ----------
-    distance(ctx, d, type, alpha, rec) {
-      const u = G.u, cx = G.W / 2, y = G.H * 0.2;
+    LANDING: { telemark: 'TELEMARK', two: 'TO BEIN', hand: 'HÅNDNEDSETTING', fall: 'FALL' },
+    landingCol(type) { return type === 'fall' || type === 'hand' ? RED : type === 'telemark' ? GREEN : DIM; },
+    // the length on a big plate. p (optional): { cx, y } = the plate's centre, label: false = without the landing under it
+    distance(ctx, d, type, alpha, rec, p) {
+      p = p || {};
+      const u = G.u, cx = p.cx == null ? G.W / 2 : p.cx, y = p.y == null ? G.H * 0.2 : p.y;
       const s = G.fmt1(d).replace(',0', '') + ' m';
-      const label = { telemark: 'TELEMARK', two: 'TO BEIN', hand: 'HÅNDNEDSETTING', fall: 'FALL' }[type] || '';
+      const label = p.label === false ? '' : H.LANDING[type] || '';
       ctx.globalAlpha = alpha == null ? 1 : alpha;
       const fs = 44 * u, tw = UI.measure(ctx, s, fs, 900) + 60 * u;
       H.plate(ctx, cx - tw / 2, y - 30 * u, tw, 60 * u, { fill: NAVY2, accent: rec ? GOLD : ICE });
       H.t(ctx, s, cx + 6 * u, y + 2 * u, fs, { a: 'center', w: 900, c: rec ? GOLD : WHITE });
-      if (label) H.t(ctx, label, cx, y + 44 * u, 14 * u, { a: 'center', w: 900, c: type === 'fall' ? RED : type === 'telemark' ? GREEN : DIM, sh: true, sp: 2 });
+      if (label) H.t(ctx, label, cx, y + 44 * u, 14 * u, { a: 'center', w: 900, c: H.landingCol(type), sh: true, sp: 2 });
       ctx.globalAlpha = 1;
     },
-    // the full score card: judges, points, compensation, analysis
+    // the full score card: judges, points, compensation, analysis. o: x, y, w = where (default: the middle of the
+    // screen), dist: true = the length in the heading too (when the big plate is not on screen)
+    CARD_H: 196,
     card(ctx, r, o) {
       const u = G.u;
-      const w = Math.min(G.W - 24 * u, 460 * u), hgt = 196 * u;
-      const x = G.W / 2 - w / 2, y = Math.max(G.safe.t + 70 * u, G.H * 0.5 - hgt / 2 - (G.portrait ? 0 : 10 * u));
+      const w = o.w || Math.min(G.W - 24 * u, 460 * u), hgt = H.CARD_H * u;
+      const x = o.x == null ? G.W / 2 - w / 2 : o.x, y = o.y == null ? Math.max(G.safe.t + 70 * u, G.H * 0.5 - hgt / 2 - (G.portrait ? 0 : 10 * u)) : o.y;
+      // everything sits between the same two margins, clear of the slanted edges at both ends
+      const L = x + 34 * u, R = x + w - 28 * u, cw = R - L;
       H.plate(ctx, x, y, w, hgt, { fill: NAVY2 });
-      H.t(ctx, o.name || 'DU', x + 22 * u, y + 20 * u, 16 * u, { w: 900 });
-      H.t(ctx, G.fmt1(r.dist).replace(',0', '') + ' m', x + w - 20 * u, y + 20 * u, 18 * u, { w: 900, a: 'right', c: GOLD });
-      H.t(ctx, r.speed ? G.fmt1(r.speed) + ' km/t' : '', x + w - 110 * u, y + 21 * u, 11 * u, { a: 'right', c: DIM });
+      const name = o.name || 'DU', land = H.LANDING[r.landing] || '';
+      H.t(ctx, name, L, y + 21 * u, 16 * u, { w: 900 });
+      let rx = R;
+      if (o.dist) { const ds = G.fmt1(r.dist).replace(',0', '') + ' m'; H.t(ctx, ds, rx, y + 21 * u, 18 * u, { w: 900, a: 'right', c: GOLD }); rx -= UI.measure(ctx, ds, 18 * u, 900) + 12 * u; }
+      const sp = r.speed ? G.fmt1(r.speed) + ' km/t' : '';
+      if (sp) { H.t(ctx, sp, rx, y + 22 * u, 11 * u, { a: 'right', c: DIM }); rx -= UI.measure(ctx, sp, 11 * u, 800) + 12 * u; }
+      const lx = L + UI.measure(ctx, name, 16 * u, 900) + 12 * u;
+      if (land && rx - lx > 40 * u) H.t(ctx, land, lx, y + 22 * u, UI.fitSize(ctx, land, 11 * u, rx - lx - land.length * u, 900), { w: 900, c: H.landingCol(r.landing), sp: 1 });
       // judges
-      const jw = (w - 60 * u) / 5;
+      const jg = 6 * u, jw = (cw + jg) / 5;
       r.marks.forEach((m, i) => {
-        const jx = x + 26 * u + i * jw, jy = y + 40 * u;
+        const jx = L + i * jw, jy = y + 38 * u;
         const off = r.drop.indexOf(i) >= 0;
-        ctx.fillStyle = off ? 'rgba(255,255,255,0.06)' : 'rgba(86,200,255,0.16)'; ctx.fillRect(jx, jy, jw - 6 * u, 34 * u);
+        ctx.fillStyle = off ? 'rgba(255,255,255,0.06)' : 'rgba(86,200,255,0.16)'; ctx.fillRect(jx, jy, jw - jg, 34 * u);
         H.t(ctx, G.JUDGES[i], jx + 6 * u, jy + 9 * u, 9 * u, { c: DIM, w: 700 });
-        H.t(ctx, G.fmt1(m), jx + (jw - 6 * u) / 2, jy + 21 * u, 16 * u, { a: 'center', w: 900, c: off ? '#6f7ba3' : WHITE });
-        if (off) { ctx.fillStyle = '#6f7ba3'; ctx.fillRect(jx + 8 * u, jy + 21 * u, jw - 22 * u, 1.5 * u); }
+        H.t(ctx, G.fmt1(m), jx + (jw - jg) / 2, jy + 21 * u, 16 * u, { a: 'center', w: 900, c: off ? '#6f7ba3' : WHITE });
+        if (off) { const sw = UI.measure(ctx, G.fmt1(m), 16 * u, 900) + 8 * u; ctx.fillStyle = '#6f7ba3'; ctx.fillRect(jx + (jw - jg - sw) / 2, jy + 21 * u, sw, 1.5 * u); }
       });
-      const row = (lbl, val, yy, col) => { H.t(ctx, lbl, x + 26 * u, yy, 12 * u, { c: DIM, w: 700 }); H.t(ctx, val, x + w - 24 * u, yy, 13 * u, { a: 'right', w: 900, c: col || WHITE }); };
+      const row = (lbl, val, yy, col) => { H.t(ctx, lbl, L, yy, 12 * u, { c: DIM, w: 700 }); H.t(ctx, val, R, yy, 13 * u, { a: 'right', w: 900, c: col || WHITE }); };
       const sg = (v) => (v >= 0 ? '+' : '−') + G.fmt1(Math.abs(v));
-      row('LENGDE', G.fmt1(r.distPts), y + 92 * u);
-      row('STIL', G.fmt1(r.style), y + 108 * u);
-      row('PORT ' + r.gate + ' · VIND ' + (r.wind >= 0 ? '+' : '−') + G.fmt1(Math.abs(r.wind)), sg(r.gateComp) + '  ' + sg(r.windComp), y + 124 * u, DIM);
-      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x + 22 * u, y + 135 * u, w - 44 * u, 1);
-      H.t(ctx, 'POENG', x + 26 * u, y + 150 * u, 14 * u, { w: 900 });
-      H.t(ctx, G.fmt1(r.total), x + w - 24 * u, y + 150 * u, 22 * u, { a: 'right', w: 900, c: GOLD });
-      if (o.rank) H.t(ctx, o.rank, x + w * 0.5, y + 150 * u, 13 * u, { a: 'center', w: 900, c: GREEN });
-      // analysis
-      if (o.analysis) H.t(ctx, o.analysis, x + 22 * u, y + 178 * u, Math.min(11 * u, (w - 40 * u) / (o.analysis.length * 0.56)), { c: ICE, w: 700 });
+      row('LENGDE', G.fmt1(r.distPts), y + 90 * u);
+      row('STIL', G.fmt1(r.style), y + 106 * u);
+      row('PORT ' + r.gate + ' · VIND ' + (r.wind >= 0 ? '+' : '−') + G.fmt1(Math.abs(r.wind)), sg(r.gateComp) + '  ' + sg(r.windComp), y + 122 * u, DIM);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(L, y + 134 * u, cw, 1);
+      H.t(ctx, 'POENG', L, y + 151 * u, 14 * u, { w: 900 });
+      H.t(ctx, G.fmt1(r.total), R, y + 151 * u, 22 * u, { a: 'right', w: 900, c: GOLD });
+      if (o.rank) {
+        const a = L + UI.measure(ctx, 'POENG', 14 * u, 900) + 12 * u, b = R - UI.measure(ctx, G.fmt1(r.total), 22 * u, 900) - 12 * u;
+        H.t(ctx, o.rank, (a + b) / 2, y + 151 * u, UI.fitSize(ctx, o.rank, 13 * u, b - a, 900), { a: 'center', w: 900, c: GREEN });
+      }
+      // analysis: one line, as large as the card allows
+      if (o.analysis) H.t(ctx, o.analysis, L, y + 177 * u, UI.fitSize(ctx, o.analysis, 11 * u, cw, 700), { c: ICE, w: 700 });
     },
-    // standings (top n + the player)
+    // standings (top n + the player). o: x, y, w, n, title, h = the whole board's height (the rows share it)
+    boardH(n) { return (30 + n * 22) * G.u; },
     board(ctx, rows, o) {
       const u = G.u;
       o = o || {};
-      const n = Math.min(rows.length, o.n || 6), lh = 22 * u, w = Math.min(G.W - 24 * u, 380 * u);
+      const n = Math.min(rows.length, o.n || 6), w = o.w || Math.min(G.W - 24 * u, 380 * u);
       const x = o.x == null ? G.W - G.safe.r - w - 12 * u : o.x, y = o.y == null ? G.safe.t + 64 * u : o.y;
       let list = rows.slice(0, n);
       const me = rows.find((r) => r.id === 'you');
       if (me && list.indexOf(me) < 0) list = list.slice(0, n - 1).concat([me]);
-      H.plate(ctx, x, y, w, 28 * u + list.length * lh, { fill: NAVY });
-      H.t(ctx, o.title || 'RESULTATER', x + 20 * u, y + 15 * u, 12 * u, { w: 900, c: ICE, sp: 1 });
+      const lh = o.h ? Math.min(26 * u, (o.h - 32 * u) / Math.max(1, list.length)) : 22 * u;
+      const hgt = o.h || 30 * u + list.length * lh;
+      // the same margins all the way down, clear of the slanted edges
+      const L = x + 32 * u, R = x + w - 26 * u, nx = L + 24 * u, natW = w >= 280 * u ? 34 * u : 0;
+      const ptsW = UI.measure(ctx, '000,0', 12 * u, 900) + 10 * u;
+      H.plate(ctx, x, y, w, hgt, { fill: NAVY });
+      H.t(ctx, o.title || 'RESULTATER', L, y + 16 * u, 12 * u, { w: 900, c: ICE, sp: 1 });
       list.forEach((r, i) => {
-        const yy = y + 30 * u + i * lh + lh / 2;
-        if (r.id === 'you') { ctx.fillStyle = 'rgba(255,211,106,0.18)'; ctx.fillRect(x + 12 * u, yy - lh / 2 + 1, w - 24 * u, lh - 2); }
-        H.t(ctx, r.jumps ? String(r.rank) : '–', x + 22 * u, yy, 12 * u, { w: 900, c: r.rank <= 3 && r.jumps ? GOLD : WHITE });
-        H.t(ctx, r.name, x + 46 * u, yy, 12 * u, { w: r.id === 'you' ? 900 : 700 });
-        H.t(ctx, r.nat, x + w - 118 * u, yy, 10 * u, { c: DIM });
-        H.t(ctx, r.jumps ? G.fmt1(r.total) : '', x + w - 22 * u, yy, 12 * u, { a: 'right', w: 900 });
+        const yy = y + 30 * u + i * lh + lh / 2, you = r.id === 'you';
+        if (you) { ctx.fillStyle = 'rgba(255,211,106,0.18)'; ctx.fillRect(L - 6 * u, yy - lh / 2 + 1, R - L + 12 * u, lh - 2); }
+        H.t(ctx, r.jumps ? String(r.rank) : '–', L, yy, 12 * u, { w: 900, c: r.rank <= 3 && r.jumps ? GOLD : WHITE });
+        H.t(ctx, r.name, nx, yy, UI.fitSize(ctx, r.name, 12 * u, R - ptsW - natW - nx - 6 * u, you ? 900 : 700), { w: you ? 900 : 700 });
+        if (natW) H.t(ctx, r.nat, R - ptsW - natW, yy, 10 * u, { c: DIM });
+        H.t(ctx, r.jumps ? G.fmt1(r.total) : '', R, yy, 12 * u, { a: 'right', w: 900 });
       });
+      return { x, y, w, h: hgt };
     },
     // a label pinned to the green line on the snow
     beatTag(ctx, p, d, who) {
@@ -199,8 +235,10 @@
       if (name) H.t(ctx, name, x - 4 * u, y + 40 * u, 11 * u, { a: 'right', c: GOLD, sh: true, sp: 1 });
       H.t(ctx, 'TRYKK FOR Å HOPPE OVER', G.W / 2, G.H - G.safe.b - 18 * u, 11 * u, { a: 'center', c: DIM, sh: true, sp: 1 });
     },
-    banner(ctx, s, sub, col, t) {
-      const u = G.u, k = G.smooth(t / 0.25), y = G.H * 0.38;
+    // y (optional): the big line's middle; the plate reaches from 30 u over it to 30 u (46 u with a second line) under
+    banner(ctx, s, sub, col, t, y) {
+      const u = G.u, k = G.smooth(t / 0.25);
+      if (y == null) y = G.H * 0.38;
       const fs = 34 * u * (0.8 + 0.2 * k), tw = UI.measure(ctx, s, fs, 900) + 80 * u;
       ctx.globalAlpha = Math.min(1, t * 5);
       H.plate(ctx, G.W / 2 - tw / 2, y - 30 * u, tw, sub ? 76 * u : 60 * u, { fill: 'rgba(10,8,30,0.9)', accent: col || GOLD });

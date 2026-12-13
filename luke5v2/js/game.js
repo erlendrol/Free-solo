@@ -48,7 +48,7 @@
       this.acc = 0; this.evI = 0; this.ts = 1; this.slowT = 0; this.slowK = 1; this.state = 'live'; this.stateT = 0;
       this.prevF = null; this.prevS = null; this.view = null; this.JV = null;
       this.rag = null; this.ragAcc = 0; this.ragInit = null; this.getUp = 0;
-      this.touchT = null; this.result = null; this.cardT = 0; this.banners = []; this.tags = [];
+      this.touchT = null; this.result = null; this.standings = null; this.cardT = 0; this.banners = []; this.tags = [];
       this.storm = 0; this.stormOn = false; this.stormDone = false; this.record = null;
       this.cheer = 0; this.crowd = 0.35; this.flashRate = 0; this.wave = 0;
       this.hintT = 0; this.hint = '';
@@ -133,9 +133,12 @@
         const w = Math.min(230 * u, (W - 60 * u) / 3), h = 48 * u, y = Hh - G.safe.b - h - 14 * u;
         const Cn = this.mode === 'contest' ? G.contest : null;
         const nextLabel = Cn ? (Cn.finished() ? 'RESULTATER' : 'NESTE HOPP') : 'HOPP IGJEN';
-        b.push({ x: W / 2 + w / 2 + 10 * u, y, w, h, label: nextLabel, primary: true, icon: 'continue', action: () => this.next() });
-        b.push({ x: W / 2 - w / 2, y, w, h, label: 'REPRISE', icon: 'restart', action: () => this.startReplay() });
-        b.push({ x: W / 2 - w * 1.5 - 10 * u, y, w, h, label: 'MENY', icon: 'back', action: () => this.toMenu() });
+        // three in a row share one text size; on a narrow screen they go without icons, so the words keep theirs
+        const ic = w >= 130 * u;
+        b.push({ x: W / 2 + w / 2 + 10 * u, y, w, h, label: nextLabel, primary: true, icon: ic ? 'continue' : null, action: () => this.next() });
+        b.push({ x: W / 2 - w / 2, y, w, h, label: 'REPRISE', icon: ic ? 'restart' : null, action: () => this.startReplay() });
+        b.push({ x: W / 2 - w * 1.5 - 10 * u, y, w, h, label: 'MENY', icon: ic ? 'back' : null, action: () => this.toMenu() });
+        for (const q of b) q.mates = b;
       } else if (this.state === 'live' && !this.bot) {
         const s = 44 * u;
         b.push({ x: W - G.safe.r - s - 10 * u, y: G.safe.t + 10 * u, w: s, h: s, icon: 'pause', round: true, action: () => this.togglePause() });
@@ -540,12 +543,36 @@
       G.R.frame(cam, { jumper: showModel, jumperPos: jpos, ghost: ghostOn ? this.ghost.model : null, ghostOn, parts: this.fx, wind: this.J.cond.wind, snow: this.cond.snow == null ? 0.7 : this.cond.snow });
     },
     // ---------- 2D: TV graphics ----------
+    // where the result screen's parts go: the length on its plate over the score card, the standings beside the card
+    // when the screen is wide enough for both, all of it between the title in the corner and the buttons
+    resultsLayout() {
+      const u = G.u, sf = G.safe, cardH = G.hud.CARD_H * u, plateH = 60 * u, pg = 8 * u, gap = 14 * u;
+      const availW = G.W - sf.l - sf.r - 24 * u;
+      const two = !!this.standings && availW >= 640 * u;
+      const bw = two ? G.clamp(availW * 0.4, 250 * u, 330 * u) : 0;
+      const cw = Math.min(460 * u, two ? availW - gap - bw : availW);
+      const x = sf.l + 12 * u + (availW - cw - (two ? gap + bw : 0)) / 2;
+      const top = sf.t + 70 * u, bot = (this.buttons.length ? this.buttons[0].y : G.H - sf.b) - 12 * u;
+      const withPlate = bot - top >= plateH + pg + cardH;
+      const h = withPlate ? plateH + pg + cardH : cardH;
+      const y = bot - top >= h ? top + (bot - top - h) / 2 : Math.max(sf.t + 6 * u, bot - h);
+      const cy = withPlate ? y + plateH + pg : y;
+      return {
+        card: { x, y: cy, w: cw },
+        plate: withPlate ? { cx: x + cw / 2, y: y + plateH / 2 } : null,
+        board: two ? { x: x + cw + gap, y: cy, w: bw, h: cardH } : null,
+      };
+    },
     render(ctx) {
       const J = this.J, H = this.hill, u = G.u, HUD = G.hud;
       const Cn = this.mode === 'contest' ? G.contest : null;
       const title = H.name + '  HS ' + H.HS;
       const sub = this.mode === 'contest' && Cn ? (Math.min(Cn.round, Cn.rounds - 1) + 1) + '. OMGANG' : this.mode === 'practice' ? 'TRENING' : '';
-      if (this.paused) { G.ui.dim(ctx, 0.55); HUD.bug(ctx, title, 'PAUSE'); this.drawButtons(ctx); return; }
+      if (this.paused) {
+        G.ui.dim(ctx, 0.55); HUD.bug(ctx, title, sub);
+        if (this.buttons.length) G.ui.text(ctx, 'PAUSE', G.W / 2, this.buttons[0].y - 30 * u, { size: 30 * u, weight: 900, align: 'center', spacing: 3 });
+        this.drawButtons(ctx); return;
+      }
       if (this.state === 'replay') {
         const seg = this.segs[this.segI];
         HUD.bug(ctx, title, sub);
@@ -556,15 +583,17 @@
       HUD.bug(ctx, title, sub);
       if (this.state === 'live') {
         const sensors = [0, 1, 2, 3, 4].map((i) => J.sensor(i));
-        if (J.phase === 'gate' || J.phase === 'inrun') HUD.wind(ctx, J.meanWind(), J.gate, sensors, this.bot ? G.W - G.safe.r - 10 * u : null);
+        let windB = G.safe.t + 62 * u;
+        if (J.phase === 'gate' || J.phase === 'inrun') windB = HUD.wind(ctx, J.meanWind(), J.gate, sensors, this.bot ? G.W - G.safe.r - 10 * u : null);
         if (J.phase === 'gate') {
           const best = G.Records.best(H.id);
           const beat = this.toBeat ? (this.toBeat.who === 'DIN REKORD' ? 'DIN REKORD ' : 'TIL LEDELSE ') + G.fmtD(this.toBeat.d) : (best ? '' : 'K ' + H.K + ' · HS ' + H.HS);
           const green = J.isGreen();
           const hint = this.bot ? null : green ? 'HOLD FINGEREN NEDE FOR Å STARTE' : 'VENT PÅ GRØNT LYS';
-          HUD.start(ctx, { bib: this.mode === 'contest' ? 31 : 1, name: this.mode === 'demo' ? (this.p.name || 'DEMO') : G.PLAYER.name, sub: 'PORT ' + J.gate + ' · K ' + H.K + ' · HS ' + H.HS + ' · ' + J.cond.temp + ' °C', beat, green, left: green ? J.greenLeft() : null, hint: this.hintT > 0 ? this.hint : hint });
+          // the standings so far hang under the wind in the corner; the hint in the middle keeps clear of them
+          const lead = Cn && Cn.leader() ? HUD.board(ctx, Cn.standings(), { n: 5, title: (Math.min(Cn.round, Cn.rounds - 1) + 1) + '. OMGANG', y: windB + 4 * u, w: Math.min(300 * u, G.W - 24 * u) }) : null;
+          HUD.start(ctx, { bib: this.mode === 'contest' ? 31 : 1, name: this.mode === 'demo' ? (this.p.name || 'DEMO') : G.PLAYER.name, sub: 'PORT ' + J.gate + ' · K ' + H.K + ' · HS ' + H.HS + ' · ' + J.cond.temp + ' °C', beat, green, left: green ? J.greenLeft() : null, hint: this.hintT > 0 ? this.hint : hint, avoid: lead });
           if (this.gateUI) HUD.t(ctx, 'PORT ' + J.gate, this.gateUI.x, this.gateUI.y, 13 * u, { a: 'center', w: 900, sh: true });
-          if (Cn && Cn.leader()) HUD.board(ctx, Cn.standings(), { n: 5, title: (Math.min(Cn.round, Cn.rounds - 1) + 1) + '. OMGANG', y: G.safe.t + 84 * u });
         }
         if (J.phase === 'inrun') {
           HUD.speed(ctx, J.speedKmh());
@@ -594,16 +623,17 @@
         if (this.hintT > 0 && J.phase !== 'gate') HUD.tag(ctx, this.hint, null, '#ffd36a', G.W / 2, G.H * 0.3, G.clamp(this.hintT * 2, 0, 1));
       }
       if (this.state === 'results' && this.result) {
-        const r = this.result;
-        HUD.distance(ctx, r.dist, r.landing, 1, !!this.record);
+        const r = this.result, L = this.resultsLayout();
+        // the big plate glides from where it stood after the landing to its place over the card (or fades, when a
+        // low screen has no room for both: the card's heading carries the length then)
+        const k = G.smooth(G.clamp(this.cardT / 0.35, 0, 1));
+        if (L.plate) HUD.distance(ctx, r.dist, r.landing, 1, !!this.record, { cx: G.lerp(G.W / 2, L.plate.cx, k), y: G.lerp(G.H * 0.2, L.plate.y, k), label: k < 0.5 });
+        else if (k < 1) HUD.distance(ctx, r.dist, r.landing, 1 - k, !!this.record);
         if (this.cardT > 0.35) {
           ctx.globalAlpha = G.clamp((this.cardT - 0.35) * 4, 0, 1);
           const rank = this.mode === 'contest' ? this.rankLabel : this.rank === 1 ? 'PERSONLIG REKORD!' : this.rank ? this.rank + '. BESTE' : '';
-          if (G.W > 820 && this.standings) {
-            const w = Math.min(G.W - 24 * u, 460 * u);
-            ctx.save(); ctx.translate(-G.W * 0.18, 0); HUD.card(ctx, r, { name: this.mode === 'demo' ? (this.p.name || 'DEMO') : G.PLAYER.name, rank, analysis: this.analysis }); ctx.restore();
-            HUD.board(ctx, this.standings, { n: 8, x: G.W / 2 + w * 0.5 - G.W * 0.18 + 24 * u, y: G.H * 0.5 - 120 * u, title: 'RESULTATER' });
-          } else HUD.card(ctx, r, { name: this.mode === 'demo' ? (this.p.name || 'DEMO') : G.PLAYER.name, rank, analysis: this.analysis });
+          HUD.card(ctx, r, { x: L.card.x, y: L.card.y, w: L.card.w, dist: !L.plate, name: this.mode === 'demo' ? (this.p.name || 'DEMO') : G.PLAYER.name, rank, analysis: this.analysis });
+          if (L.board) HUD.board(ctx, this.standings, { n: 7, x: L.board.x, y: L.board.y, w: L.board.w, h: L.board.h, title: 'RESULTATER' });
           ctx.globalAlpha = 1;
         }
         this.drawButtons(ctx);

@@ -99,10 +99,13 @@
         UI.text(ctx, label, b.x + b.w / 2, y + b.h * 0.8, { size: s2, weight: 800, align: 'center', spacing: 0.6, color: '#e8eeff', sd: 1 });
         return;
       }
-      // label and icon are fitted together (the letter spacing included), so a narrow button keeps both inside
+      // label and icon are fitted together (the letter spacing included), so a narrow button keeps both inside.
+      // Buttons that share a row (b.mates) take the smallest size any of them needs: one row, one text size
       let tx = b.x + b.w / 2;
       const sp = 0.8 * label.length;
-      const s = UI.fitSize(ctx, label, fs, Math.max(20, b.w - 16 * u - (b.icon ? fs * 1.6 : 0) - sp), 800);
+      const fit = (q, l) => { const f = q.fs || (q.big ? 22 : 15) * u; return UI.fitSize(ctx, l, f, Math.max(20, q.w - 16 * u - (q.icon ? f * 1.6 : 0) - 0.8 * l.length), 800); };
+      let s = fit(b, label);
+      if (b.mates) for (const q of b.mates) s = Math.min(s, fit(q, typeof q.label === 'function' ? q.label() : q.label));
       if (b.icon) {
         const tw = UI.measure(ctx, label, s, 800) + sp, iw = s * 1.6;
         UI.icon(ctx, b.icon, tx - (tw + iw) / 2 + iw * 0.3, y + b.h / 2, s * 0.5, '#ffffff');
