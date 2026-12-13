@@ -141,7 +141,7 @@
         if (S.gust) lean += S.gain * (perceived - want) / G.JP.LEAN_RANGE;
         lean = G.clamp(lean, -1, 1);
       }
-      const target = this.ref - lean * (C.R + C.dead) + gauss(r) * S.motor;
+      const target = this.ref - lean * (C.R + C.dead) + gauss(r) * S.motor * C.R / 64;
       const maxStep = 600 * dt;
       this.fy += G.clamp(target - this.fy, -maxStep, maxStep);
       C.move(this.fy);

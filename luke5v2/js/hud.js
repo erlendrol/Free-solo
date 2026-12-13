@@ -27,7 +27,7 @@
     },
     // ---------- wind + gate, top right ----------
     wind(ctx, w, gate, sensors, x0) {
-      const u = G.u, W = 150 * u, x = (x0 == null ? G.W - G.safe.r - 10 * u - 46 * u : x0) - W, y = G.safe.t + 10 * u;
+      const u = G.u, W = 186 * u, x = (x0 == null ? G.W - G.safe.r - 10 * u - 46 * u : x0) - W, y = G.safe.t + 10 * u;
       H.plate(ctx, x, y, W, 30 * u, { accent: w >= 0 ? GREEN : RED });
       // arrow: head wind points up the hill (towards the jumper), tail wind down
       const ax = x + 26 * u, ay = y + 15 * u, len = 9 * u + Math.min(10, Math.abs(w) * 5) * u, dir = w >= 0 ? -1 : 1;

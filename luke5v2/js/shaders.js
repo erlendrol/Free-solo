@@ -90,10 +90,11 @@ void main() {
   vec3 col = v_alb * alb * (v_amb + fl);
   // glitter: tiny facets that catch the light, changing as the view moves
   vec3 V = normalize(u_cam - v_wp);
-  vec2 cell = floor(v_wp.xz * 11.0);
+  vec2 gp = v_wp.xz * 11.0, cell = floor(gp);
   float h = hash12(cell + floor(V.xz * 7.0 + V.y * 5.0));
+  float dot2 = length(fract(gp) - 0.5 - (vec2(hash12(cell + 3.1), hash12(cell + 7.7)) - 0.5) * 0.6);
   float lum = dot(fl, vec3(0.33)) + 0.06;
-  col += smoothstep(0.988, 1.0, h) * lum * 2.2 * vec3(1.0, 0.98, 0.94) * (1.0 - v_fog.a);
+  col += smoothstep(0.986, 1.0, h) * (1.0 - smoothstep(0.05, 0.12, dot2)) * lum * 3.0 * vec3(1.0, 0.98, 0.94) * (1.0 - v_fog.a);
   vec3 c = tone(col);
 #ifdef DERIV
   float aa = max(fwidth(d), 0.02) * 1.2;
@@ -275,9 +276,10 @@ void main() {
   float rays = pow(r1, 2.2) * 2.4 * (0.25 + r2 * 1.2) * (0.6 + 0.8 * r3);
   float vert = smoothstep(0.0, 0.05, v) * exp(-v * (3.2 - u_storm * 1.4)) * (0.55 + 0.45 * smoothstep(0.25, 0.0, v));
   vec3 green = vec3(0.15, 1.0, 0.45), purple = vec3(0.55, 0.2, 0.85), pink = vec3(1.0, 0.25, 0.45);
-  vec3 col = mix(green, purple, smoothstep(0.3, 0.95, v)) + pink * smoothstep(0.05, 0.0, v) * 0.8;
+  vec3 col = mix(green, purple, smoothstep(0.3 - 0.2 * u_storm, 0.95, v)) + pink * (smoothstep(0.05, 0.0, v) * 0.8 + u_storm * 0.35 * smoothstep(0.2, 0.7, v));
   float ends = smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.92, u);
-  gl_FragColor = vec4(col * rays * vert * ends * v_col.a * v_col.rgb, 0.0);
+  vec3 o = col * rays * vert * ends * v_col.a * v_col.rgb;
+  gl_FragColor = vec4(min(o, vec3(0.55)), 0.0);
 }`,
   };
 

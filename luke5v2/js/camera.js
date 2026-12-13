@@ -104,10 +104,12 @@
           break;
         }
         case 'crash': {
-          const ex = J.x + 14;
-          eye = [ex, H.groundY(ex) + 2.2, 11];
-          at = [o.ragC ? o.ragC[0] : J.x, o.ragC ? o.ragC[1] + 0.5 : J.y + 0.5, o.ragC ? o.ragC[2] : 0];
-          fov = 44;
+          // beside and a little ahead of the tumbling body
+          const c = o.ragC || [J.x, J.y, 0];
+          const ex = c[0] + 9;
+          eye = [ex, Math.max(H.groundY(ex), c[1]) + 2.6, c[2] + 9];
+          at = [c[0], c[1] + 0.5, c[2]];
+          fov = 46;
           break;
         }
         default: {   // result: close-up in the outrun

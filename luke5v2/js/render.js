@@ -129,12 +129,12 @@
       // sky (no depth), stars, aurora, mountains, town
       E.depth(false, false); E.blend(null);
       let P = this.sceneUniforms(this.P.sky);
-      E.u3v(P, 'u_zen', ENV.zen); E.u3v(P, 'u_hor', ENV.hor); E.u3v(P, 'u_town', ENV.town); E.u3f(P, 'u_townDir', 1, 0, 0); E.u3v(P, 'u_aur', ENV.aur); E.u1f(P, 'u_aurI', this.aurI * (1 + this.storm * 1.5));
+      E.u3v(P, 'u_zen', ENV.zen); E.u3v(P, 'u_hor', ENV.hor); E.u3v(P, 'u_town', ENV.town); E.u3f(P, 'u_townDir', 1, 0, 0); E.u3v(P, 'u_aur', ENV.aur); E.u1f(P, 'u_aurI', this.aurI * (1 + this.storm * 0.8));
       if (!K.sky) E.draw(V.meshes.sky);
       E.blend('add');
       P = E.use(this.P.stars); E.m4(P, 'u_vp', this.vp); E.u3v(P, 'u_cam', this.eye); E.u1f(P, 'u_time', this.t); E.u1f(P, 'u_px', G.rs);
       E.draw(V.meshes.stars, gl.POINTS);
-      P = E.use(this.P.aurora); E.m4(P, 'u_vp', this.vp); E.u3v(P, 'u_cam', this.eye); E.u1f(P, 'u_time', this.t); E.u1f(P, 'u_aurI', this.aurI * (1 + this.storm * 2)); E.u1f(P, 'u_storm', this.storm);
+      P = E.use(this.P.aurora); E.m4(P, 'u_vp', this.vp); E.u3v(P, 'u_cam', this.eye); E.u1f(P, 'u_time', this.t); E.u1f(P, 'u_aurI', this.aurI * (1 + this.storm * 0.9)); E.u1f(P, 'u_storm', this.storm);
       E.bindTex(0, this.noise); E.u1i(P, 'u_noise', 0);
       if (!K.aurora) E.draw(V.meshes.aurora);
       E.blend(null);

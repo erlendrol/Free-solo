@@ -393,7 +393,7 @@
       let type;
       const kind = this.landKind || 'none';
       if (this.alpha < 6) type = 'fall';                                   // tips first
-      else if (kind === 'tele' && p >= 0.85 && prepT >= 0.28) {
+      else if (kind === 'tele' && p >= 0.75 && prepT >= 0.22) {
         // a telemark on a hard landing is a gamble: saved on two feet, a hand down, or worse
         type = vn <= P.VT ? 'telemark' : vn <= P.VT + 1.0 ? 'two' : vn <= P.VH ? 'hand' : 'fall';
       } else if (kind === 'two' && p >= 0.3) type = vn <= P.V2 + 0.6 ? 'two' : vn <= P.VH + 0.8 ? 'hand' : 'fall';
@@ -543,7 +543,7 @@
       case 'telemark': {
         land += G.clamp((L.vn - 3.2) * 0.45, 0, 0.8);                // shaky absorbing
         if (L.prepT > 1.0) land += G.clamp((L.prepT - 1.0) * 0.8, 0, 0.8);   // stiff, set up far too early
-        if (L.prepT < 0.38) land += 0.4;                              // late, rushed telemark
+        if (L.prepT < 0.3) land += 0.4;                               // late, rushed telemark
         break;
       }
       case 'two': land += 2.0 + G.clamp((L.vn - 4.5) * 0.3, 0, 0.8) + (L.reflex ? 0.5 : 0); break;

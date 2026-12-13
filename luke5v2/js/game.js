@@ -282,9 +282,11 @@
       if (d > HR.d) {
         this.record = { d, old: HR };
         this.cheer = 1; this.crowd = 1; this.flashRate = 90; this.wave = 2.2;
-        const st = this.V.stadium, sx = this.V.screen ? this.V.screen.x + 25 : st.x1 + 40;
         const cols = [[1, 0.3, 0.3], [0.4, 1, 0.5], [0.4, 0.7, 1], [1, 0.85, 0.3], [1, 0.4, 0.9], [1, 1, 1]];
-        for (let i = 0; i < 14; i++) this.fx.rocket([sx + (i % 3) * 8, H.groundY(Math.min(H.endX, sx)) + 2, (i % 2 ? 1 : -1) * (10 + (i * 7) % 40)], 0.4 + i * 0.32, cols[i % cols.length]);
+        for (let i = 0; i < 16; i++) {
+          const rx = H.xAt(H.K * (0.55 + (i % 5) * 0.12)), side = i % 2 ? 1 : -1, rz = side * (H.halfWidth(rx) + 26 + (i * 7) % 20);
+          this.fx.rocket([rx, this.V.terrainY(rx, rz) + 1, rz], 0.3 + i * 0.28, cols[i % cols.length]);
+        }
         const all = G.store.get('hillrec', {}); all[H.id] = { d, who: G.PLAYER.name }; G.store.set('hillrec', all);
         setTimeout(() => { G.R.recordBoard(d, G.PLAYER.name); G.R.lines[3] = d; }, 1500);
         setTimeout(() => G.audio.sfx('record'), 300);
