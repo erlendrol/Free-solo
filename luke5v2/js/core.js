@@ -198,6 +198,7 @@
   };
   G.frame = 0; G.frameMs = []; G.frameDt = []; G.time = 0;
   G.capture = null;       // { manual: true } in the capture tools
+  G.timeScale = 1;        // the tests slow the game down on a software renderer
   function tick(dt, rawMs, noRender) {
     const t0 = performance.now();
     G.time += dt;
@@ -223,7 +224,7 @@
     const rawMs = Math.max(0, dt * 1000);
     if (G.capture) return;
     if (dt > 0.1) dt = 0.1; if (dt < 0) dt = 0;
-    tick(dt, rawMs);
+    tick(dt * G.timeScale, rawMs);
     G.watchPerf(rawMs);
   }
   G.start = function () { requestAnimationFrame((t) => { last = t / 1000; requestAnimationFrame(loop); }); };
