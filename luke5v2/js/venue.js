@@ -507,12 +507,12 @@
         for (const side of [-1, 1]) {
           const z = side * (hw + 1.9);
           const w = d % 10 ? 0.9 : 1.2;
-          this.sign('d' + d, [x - w / 2, y + 0.35, z], [x + w / 2, y + 0.35, z], w * 0.5, false);
+          this.sign('d' + d, [x - w / 2, y + 0.35, z], [x + w / 2, y + 0.35, z], w * 0.5, false, null, true);
         }
       }
       for (const [fr, l] of [['K' + H.id, H.K], ['HS' + H.id, H.HS]]) {
         const x = H.xAt(l), hw = H.halfWidth(x), y = H.groundY(x);
-        for (const side of [-1, 1]) this.sign(fr, [x - 1.4, y + 1.2, side * (hw + 2.4)], [x + 1.4, y + 1.2, side * (hw + 2.4)], 1.05, false);
+        for (const side of [-1, 1]) this.sign(fr, [x - 1.4, y + 1.2, side * (hw + 2.4)], [x + 1.4, y + 1.2, side * (hw + 2.4)], 1.05, false, null, true);
       }
       // granbar: dark green branches lining the landing area (makes the slope readable on TV)
       const r = this.rng;
@@ -544,7 +544,7 @@
       // big boards for the round numbers on the flying hill
       if (H.id === 'fly') for (const dd of [150, 250]) {
         const x = H.xAt(dd), hw = H.halfWidth(x), y = H.groundY(x);
-        for (const side of [-1, 1]) this.sign('d' + dd, [x - 2, y + 0.6, side * (hw + 3.2)], [x + 2, y + 0.6, side * (hw + 3.2)], 2, false);
+        for (const side of [-1, 1]) this.sign('d' + dd, [x - 2, y + 0.6, side * (hw + 3.2)], [x + 2, y + 0.6, side * (hw + 3.2)], 2, false, null, true);
       }
       // wind flags along the landing hill (where the anemometers are)
       this.windFlags = H.sensors.map((sx, i) => { const z = (i % 2 ? 1 : -1) * (H.halfWidth(sx) + 6.5), gy = this.terrainY(sx, z); mb.beam([sx, gy, z], [sx, gy + 6, z], 0.05, 0.05, COL.white); return [sx, gy + 6, z]; });

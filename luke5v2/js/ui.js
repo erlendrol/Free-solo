@@ -194,8 +194,8 @@
       const y = size * 0.36;
       const glow = UI.soft(W * k, H * k, size * 0.32 * k, (x, f) => {
         x.scale(f * k, f * k); x.translate(ox, oy); setup(x);
-        x.fillStyle = 'rgba(255,90,140,0.42)'; x.fillText(txt, size * 0.03, y + size * 0.05);
-        x.fillStyle = 'rgba(90,200,255,0.3)'; x.fillText(txt, -size * 0.03, y - size * 0.03);
+        x.fillStyle = 'rgba(60,240,150,0.4)'; x.fillText(txt, size * 0.03, y + size * 0.05);
+        x.fillStyle = 'rgba(90,200,255,0.34)'; x.fillText(txt, -size * 0.03, y - size * 0.03);
       });
       const c = document.createElement('canvas');
       c.width = Math.ceil(W * k); c.height = Math.ceil(H * k);
@@ -207,8 +207,9 @@
       x.fillStyle = 'rgba(6,8,30,0.95)';
       x.fillText(txt, size * 0.05, y + size * 0.07);
       const g = x.createLinearGradient(0, -size * 0.62, 0, y + size * 0.02);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#bfe4ff'); g.addColorStop(0.52, '#3a6fd0'); g.addColorStop(0.535, '#16205a');
-      g.addColorStop(0.6, '#ff4f8a'); g.addColorStop(0.8, '#ffb35a'); g.addColorStop(1, '#fff2c0');
+      // ice above the horizon line, the aurora below it
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#d8f2ff'); g.addColorStop(0.52, '#4a8fe0'); g.addColorStop(0.535, '#0c1a4a');
+      g.addColorStop(0.62, '#2bd98a'); g.addColorStop(0.82, '#8ff0c0'); g.addColorStop(1, '#e8fff4');
       x.fillStyle = g; x.fillText(txt, 0, y);
       x.lineWidth = Math.max(1, size * 0.028); x.strokeStyle = 'rgba(255,255,255,0.55)'; x.strokeText(txt, 0, y);
       // snow lying on top of the letters
