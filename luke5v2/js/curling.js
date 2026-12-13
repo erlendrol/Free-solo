@@ -62,10 +62,11 @@
       this.fx = new G.FX();
       this.cam = new Cam();
       this.t = 0; this.msgs = []; this.calls = []; this.slowT = 0; this.ff = false; this.storm = 0; this.cheer = 0;
-      this.ptrs = new Map(); this.rub = 0; this.rubT = 0; this.keySweep = 0;
+      this.ptrs = new Map(); this.rub = 0; this.rubT = 0; this.keySweep = 0; this.resetSweep();
       this.cfg = Object.assign({}, this.defaults, G.store.get(STORE_SETUP, {}));
       this.focus = 0;
-      if (p.seats) this.start(p);
+      if (p.scen) this.scenario(p.scen, p);
+      else if (p.seats) this.start(p);
       else if (p.demo) this.start({ seats: [{ name: 'CPU', team: 0, human: false }, { name: 'CPU', team: 1, human: false }], ends: 2, stones: +p.stones || 4, level: p.level || 'vanskelig', seed: +p.seed || 7, demo: true });
       else this.setState('setup');
       G.wakeLock.acquire();
@@ -119,6 +120,7 @@
     },
     beginAim() {
       const m = this.m, team = m.team();
+      this.seat = this.seatFor(team, m.stoneNo());
       this.setState('aim');
       this.cam.cut();
       const ice = this.aimIce();
@@ -290,8 +292,35 @@
       this.fireworks(5);
       if (this.p.onDone) try { this.p.onDone(res); } catch (e) { G.log('onDone ' + e.message); }
     },
+    // ---------- scripted scenes for the capture tools (deterministic) ----------
+    scenario(name, p) {
+      const seed = +p.seed || 11;
+      const seats = [{ name: 'SPILLER 1', team: 0, human: true }, { name: 'SPILLER 2', team: 1, human: true }];
+      this.start({ seats, ends: 4, stones: 8, level: 'vanskelig', assist: p.assist || 'full', seed });
+      const m = this.m;
+      m.ice = new C.Ice({ T: 24, curl: 1.15, asym: 0.04, fall: 0.05, map: 1, noise: 1, seed });
+      m.sim.ice = m.ice; this.reader = new C.Reader(m.ice.nominal(), 0.5);
+      m.hammer = 1; m.n = 6;
+      const place = (i, x, y) => m.sim.place(i, i < 8 ? 0 : 1, x, y);
+      const P = new C.Paths(this.reader.model());
+      this.lastHuman = 0;
+      if (name === 'draw' || name === 'sweep') {
+        place(8, 0.55, -3.6); place(0, -0.7, 0.9); place(9, 0.9, 1.1);
+        const sh = P.drawTo(-0.05, 0.02, 1);
+        this.script = { t: 1.4, aim: { w: C.vToW(sh.v, this.reader.model()), broom: sh.broom, turn: 1 }, vMul: name === 'sweep' ? 0.976 : 1 };
+        // the sweepers obey the skip's calls
+        if (name === 'sweep') this.scriptSweep = () => (this.callState === 'HARD' ? 1 : 0);
+      } else if (name === 'takeout') {
+        place(8, 0.12, 0.05); place(9, -0.32, 0.42); place(10, 0.75, -0.75); place(0, -0.9, -0.2); place(13, -0.95, -3.4); place(1, 1.0, 1.0);
+        // a double: hit the shot stone thin on its right so it flies into the stone behind it
+        const v = 3.4, b = P.aimThrough(v, -1, 0.30, -0.137);
+        this.script = { t: 1.4, aim: { w: C.vToW(v, this.reader.model()), broom: b, turn: -1 } };
+      }
+      this.setState('pass'); this.beginAim();
+    },
     // ---------- the CPU ----------
     beginThink() {
+      this.seat = this.seatFor(this.m.team(), this.m.stoneNo());
       this.setState('think');
       this.cam.cut();
       const sk = this.cpu[this.m.team()];
@@ -301,7 +330,7 @@
       this.aim = { w: 0.45, broom: this.drawLine(1), turn: 1, team: this.m.team() };
     },
     // ---------- sweeping ----------
-    resetSweep() { this.sweepers = new C.Sweepers(); this.rub = 0; this.sweepFx = 0; this.strokes = [0, 0]; this.brushPh = [0, 0]; },
+    resetSweep() { this.swPos = [null, null]; this.sweepers = new C.Sweepers(); this.rub = 0; this.sweepFx = 0; this.strokes = [0, 0]; this.brushPh = [0, 0]; },
     say(text, col, dur, big) { this.msgs.push({ text, col: col || '#fff', t: 0, dur: dur || 1.6, big: !!big }); if (this.msgs.length > 3) this.msgs.shift(); },
     call(word) {
       const txt = { HARD: 'HARD!', WHOA: 'WHOA!', JA: 'JA!' }[word];
@@ -324,6 +353,7 @@
     // ---------- replays ----------
     startReplay() {
       this.rp = { t: 0, f: 0, speed: 1 };
+      this.rpTeam = this.settleInfo ? this.settleInfo.res.team : 0;
       // the biggest impact: slow motion around it
       const s = this.m.sim;
       void s;
@@ -344,8 +374,9 @@
       for (const q of this.calls) q.t += dt; this.calls = this.calls.filter((q) => q.t < 1.2);
       this.fx.update(dt);
       // smoke from the chimney, sparks from the fire
-      if (this.V.chimney && Math.random() < dt * 6) { const c = this.V.chimney; const q = this.fx.add([c[0], c[1], c[2]], [0.15 + Math.random() * 0.1, 0.6, -0.05], { life: 4, size: 0.5, bright: 0.12, c: [0.6, 0.62, 0.7], drag: 0.3, g: -0.05, grow: 0.5 }); void q; }
-      if (Math.random() < dt * 4) { const f = this.V.fire; this.fx.add([f[0] + (Math.random() - 0.5) * 0.3, 0.7, f[2] + (Math.random() - 0.5) * 0.3], [(Math.random() - 0.5) * 0.4, 1.5 + Math.random(), (Math.random() - 0.5) * 0.4], { life: 1 + Math.random(), size: 0.05, bright: 2, c: [1, 0.6, 0.2], kind: 1, drag: 0.6, g: -0.3 }); }
+      const R = this.fx.rng;
+      if (this.V.chimney && R() < dt * 6) { const c = this.V.chimney; const q = this.fx.add([c[0], c[1], c[2]], [0.15 + R() * 0.1, 0.6, -0.05], { life: 4, size: 0.5, bright: 0.12, c: [0.6, 0.62, 0.7], drag: 0.3, g: -0.05, grow: 0.5 }); void q; }
+      if (R() < dt * 4) { const f = this.V.fire; this.fx.add([f[0] + (R() - 0.5) * 0.3, 0.7, f[2] + (R() - 0.5) * 0.3], [(R() - 0.5) * 0.4, 1.5 + R(), (R() - 0.5) * 0.4], { life: 1 + R(), size: 0.05, bright: 2, c: [1, 0.6, 0.2], kind: 1, drag: 0.6, g: -0.3 }); }
       const S = this.st;
       if (S === 'think') this.updThink(dt);
       else if (S === 'deliver') this.updDeliver(dt);
@@ -354,6 +385,7 @@
       else if (S === 'replay') this.updReplay(dt);
       else if (S === 'intro') { if (this.stT > (this.demo ? 0.8 : 3.4)) this.nextShot(); }
       else if (S === 'endsum') { if (this.demo && this.stT > 1) this.nextShot(); }
+      else if (S === 'aim' && this.script && this.stT > this.script.t) { const sc = this.script; Object.assign(this.aim, sc.aim); this.predict(); this.script = sc.next || null; const sh = this.shotFromAim(); sh.v *= sc.vMul || 1; this.throwShot(sh, true); }
       else if (S === 'aim') { if (this.aim && this.aim.dirty && this.t - this.aim.lastPred > 0.07) { this.aim.dirty = false; this.aim.lastPred = this.t; this.predict(); } this.keysAim(dt); }
       this.updAudio(dt);
       void m;
@@ -412,6 +444,7 @@
         // rub intensity decays fast without movement
         this.rub = Math.max(0, this.rub - dt * 2.8);
         cmd = Math.max(this.rub, this.keySweep);
+        if (this.scriptSweep) { const k = this.scriptSweep(s, id); this.rub = Math.max(this.rub, k); cmd = Math.max(cmd, k); if (k > 0.05) { this.brushPh[0] += dt * scale * 10; this.brushPh[1] += dt * scale * 9.6; } }
       } else {
         this.cpuSweepT = (this.cpuSweepT || 0) - dt * scale;
         if (this.cpuSweepT <= 0) {
@@ -465,7 +498,8 @@
         this.bigHit = Math.max(this.bigHit, e.v);
         // ice chips
         const p = W2(e.x, e.y, 0.05);
-        for (let k = 0; k < Math.min(14, 3 + e.v * 6); k++) this.fx.add(p, [(Math.random() - 0.5) * e.v * 0.9, 0.3 + Math.random() * e.v * 0.6, (Math.random() - 0.5) * e.v * 0.9], { life: 0.4 + Math.random() * 0.4, size: 0.025, bright: 0.9, c: [0.85, 0.92, 1], drag: 1.5, g: 6 });
+        const R = this.fx.rng;
+        for (let k = 0; k < Math.min(14, 3 + e.v * 6); k++) this.fx.add(p, [(R() - 0.5) * e.v * 0.9, 0.3 + R() * e.v * 0.6, (R() - 0.5) * e.v * 0.9], { life: 0.4 + R() * 0.4, size: 0.025, bright: 0.9, c: [0.85, 0.92, 1], drag: 1.5, g: 6 });
         if (e.v > 1.2 && this.slowT <= 0 && !this.demo && !this.ff) { this.slowT = 1.1; this.impact = { x: e.x, y: e.y, t: 0 }; this.cam.cut(); this.cam.shake = Math.min(1, e.v * 0.3); }
         if (e.v > 1.5 && G.curlAudio) G.curlAudio.ooh(0.6);
       } else if (e.kind === 'out') {
@@ -548,25 +582,27 @@
       if (S === 'aim' || S === 'think' || S === 'pass') return Object.assign(aimC(), { k: 2.2 });
       if (S === 'deliver') {
         const p = this.dlvPos();
-        return { eye: W2(0.75, p.y - 2.6, 0.62), at: W2(-0.1, p.y + 9, 0.25), fov: fitFov(48, 46), focus: W2(0, p.y + 5), k: 6 };
+        return { eye: W2(1.05, p.y - 3.9, 1.05), at: W2(-0.15, p.y + 8, 0.2), fov: fitFov(44, 46), focus: W2(0, p.y + 5), k: 6 };
       }
       if (S === 'run') {
         const s = m.sim, id = this.runId;
         if (this.slowT > 0 && this.impact) {
           const I = this.impact, side = I.x > 0 ? -1 : 1;
-          return { eye: W2(I.x + side * 2.0, I.y - 2.4, 0.55), at: W2(I.x, I.y + 0.3, 0.1), fov: 40, k: 9 };
+          return { eye: W2(I.x + side * 2.5, I.y - 1.3, 0.62), at: W2(I.x - side * 0.2, I.y + 0.35, 0.08), fov: 42, k: 9 };
         }
         // follow the fastest moving stone; near the house, the house camera
         let f = id, vb = -1;
         for (let i = 0; i < 16; i++) if (s.mov[i] && s.state[i] === 1) { const v = Math.hypot(s.vx[i], s.vy[i]); if (v > vb + 0.3 || (i === id && v > vb - 0.3)) { vb = v; f = i; } }
         const x = s.state[f] === 1 ? s.x[f] : 0, y = s.state[f] === 1 ? s.y[f] : 0;
-        const k = G.smooth((y + 11) / 6);
+        const k = G.smooth((y + 12) / 7);
         const track = { eye: W2(x * 0.5 + 0.3, y - 6.2, 2.7), at: W2(x * 0.75, y + 7.5, 0) };
-        const house = port ? { eye: W2(0, -7.8, 7.6), at: W2(0, -0.6, 0) } : { eye: W2(x * 0.15, -9.2, 4.6), at: W2(x * 0.3, -0.5, 0) };
-        return { eye: V3.lerp([], track.eye, house.eye, k), at: V3.lerp([], track.at, house.at, k), fov: fitFov(G.lerp(46, 36, k), G.lerp(50, 40, k)), focus: W2(x, y + 2 * (1 - k)), k: 3.5 };
+        // approaching the house: keep the stone and the sweepers in the lower part, the house above
+        const ey = Math.min(y - 5.4, port ? -7.0 : -7.4);
+        const house = port ? { eye: W2(x * 0.2, ey + 0.4, 6.2), at: W2(x * 0.3, Math.max(y + 2.2, -0.6), 0) } : { eye: W2(x * 0.2, ey, 3.9), at: W2(x * 0.35, Math.max(y + 3.2, -0.3), 0) };
+        return { eye: V3.lerp([], track.eye, house.eye, k), at: V3.lerp([], track.at, house.at, k), fov: fitFov(G.lerp(46, 40, k), G.lerp(50, 44, k)), focus: W2(x, y + 2 * (1 - k)), k: 3.5 };
       }
       if (S === 'settle' || S === 'endsum' || S === 'result') {
-        const top = port ? { eye: W2(0, -3.2, 11.5), at: W2(0, 0.0, 0), fov: fitFov(42, 30) } : { eye: W2(0, -4.6, 8.8), at: W2(0, 0.15, 0), fov: 36 };
+        const top = port ? { eye: W2(0, -3.2, 11.5), at: W2(0, 0.0, 0), fov: fitFov(42, 30) } : { eye: W2(0, -4.4, 8.6), at: W2(0, 0.1, 0), fov: 31 };
         if (this.special === 'sing' && this.stT < 5.5) { const a = this.stT * 0.12; return { eye: W2(Math.sin(a) * 1.6, -2.2 + Math.cos(a) * 0.3, 0.55 + this.stT * 0.12), at: W2(0, 0, 0.25 + this.stT * 0.35), fov: 42, k: 1.4 }; }
         if (S === 'result') { const a = this.t * 0.05; return { eye: [Math.sin(a) * 9, 4.2, -2 + Math.cos(a) * 9 + 6], at: [0, 0.6, -2], fov: fitFov(46, 50), k: 0.8 }; }
         return Object.assign(top, { k: 2.4 });
@@ -575,8 +611,8 @@
         const f = this.rec[Math.min(this.rec.length - 1, this.rp.f | 0)];
         const id = this.runId;
         const x = f[2 + id * 4], y = f[3 + id * 4];
-        if (y < -12) return { eye: W2(x + 1.6, y + 3.5, 0.45), at: W2(x, y - 1.5, 0.12), fov: 40, k: 5 };   // low, in front, the stone coming at us
-        return { eye: W2(1.4, 3.0, 1.2), at: W2(x * 0.5, y - 1.5, 0.1), fov: 38, k: 3 };               // from behind the house
+        if (y < -11) return { eye: W2(x + 2.4, y + 5.5, 2.6), at: W2(x, y + 0.5, 0.2), fov: 38, k: 5 };   // a crane ahead of the stone, looking back at it
+        return { eye: W2(1.2, 3.6, 2.4), at: W2(x * 0.4, y - 0.6, 0.1), fov: 40, k: 3 };               // from behind the house
       }
       return aimC();
     },
@@ -599,7 +635,7 @@
       const s = this.st === 'replay' ? null : m.sim;
       const f = this.st === 'replay' ? this.rec[Math.min(this.rec.length - 1, this.rp.f | 0)] : null;
       const team = m.team(), k = m.stoneNo();
-      const thrown = (t) => (t === team ? k : (this.st === 'settle' || this.st === 'endsum' ? (m.n + (t === m.team() ? 0 : 1)) >> 1 : (m.n + 1) >> 1));
+      const thrown = (t) => (t === team ? m.n >> 1 : (m.n + 1) >> 1);
       for (let i = 0; i < 16; i++) {
         const t = i < 8 ? 0 : 1, j = i % 8;
         if (j >= m.per) { list.push(null); continue; }
@@ -634,7 +670,7 @@
         out.push({ team: 0, x: -2.1, z: 4.5, yaw: 0.4, pose: P.watch });
         this.people.build(out).upload(); return;
       }
-      const team = this.st === 'replay' ? this.rpTeam : m.team(), other = 1 - team;
+      const team = (this.st === 'replay' || this.st === 'settle') && this.settleInfo ? this.settleInfo.res.team : m.team(), other = 1 - team;
       const S = this.st;
       const skipT = this.st === 'settle' || this.st === 'endsum' ? (m.n > 0 ? 1 - m.team() : team) : team;
       // the skip of the throwing team at the far house holding the broom on the line
@@ -674,8 +710,16 @@
           brushL[0] += stroke * (side > 0 ? 1 : -1);
           const pose = amt > 0.05 ? this.people.sweepPose(brushL, side, sy * 2.6, amt) : this.people.sweepPose([-side * 0.3, 0.03, 0.35], side, sy * 2.6, 0);
           const px = sx + side * 0.58, pz = -(sweepY - 0.35);
-          if (moving && sy < 1.2) out.push({ team, x: px, z: pz, yaw: yawDown, pose });
-          else out.push({ team, x: side * 0.9, z: -(Math.min(sy, 0) - 1.6), yaw: yawUp + side * 0.4, pose: this.cheer > 0.5 ? P.cheer : P.watch });
+          const hitAlready = S === 'run' ? !!s.hit[id] : false;
+          if (moving && sy < 1.2 && !hitAlready) { this.swPos[k2] = [px, pz]; out.push({ team, x: px, z: pz, yaw: yawDown, pose }); }
+          else {
+            // step aside to the edge of the sheet in front of the house and watch
+            const tgt = [side * 1.95, -(-3.4 - k2 * 0.4)], cur = this.swPos[k2] || tgt;
+            const k = Math.min(1, (dt || 0.016) * 2.2);
+            cur[0] += (tgt[0] - cur[0]) * k; cur[1] += (tgt[1] - cur[1]) * k;
+            this.swPos[k2] = cur;
+            out.push({ team, x: cur[0], z: cur[1], yaw: yawUp + side * 0.5, pose: this.cheer > 0.5 ? P.cheer : P.watch });
+          }
         }
       } else {
         out.push({ team, x: -0.9, z: 2.4, yaw: yawUp, pose: this.cheer > 0.4 ? P.cheer : P.watch });

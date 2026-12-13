@@ -90,7 +90,7 @@
       if (S !== 'result') this.drawScore(ctx);
       if (S === 'aim') this.drawAim(ctx);
       if (S === 'think') this.drawThink(ctx);
-      if (S === 'run' || (S === 'deliver' && this.shotHuman)) this.drawSweep(ctx);
+      if (S === 'run') this.drawSweep(ctx);
       if (S === 'settle' || S === 'endsum') this.drawCount(ctx);
       if (S === 'intro') this.drawIntro(ctx);
       if (S === 'pass') this.drawPass(ctx);
@@ -359,7 +359,7 @@
     },
     drawMsgs(ctx) {
       const u = G.u, W = G.W;
-      let y = G.H * 0.28;
+      let y = Math.max(G.H * 0.3, G.safe.t + 150 * u);
       for (const q of this.msgs) {
         const a = Math.min(1, q.t * 6, (q.dur - q.t) * 3);
         const sc = q.big ? 1 + 0.25 * Math.exp(-q.t * 6) : 1;
