@@ -1576,3 +1576,108 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Kjent/videre (fase 2): skiskyting og curling; FROST-TOUREN og hot-seat-cup for 1–4; hemmelighet #3–#5; spillerens
     navn/drakt; port-senking som valg; egen musikk; mer detaljert hopper (hender, bindinger) og flere TV-vinkler; måle
     på ekte Tab S6/Firefox (`?fps=1`); `luke5v2/` erstatter `luke5/` når alt er ferdig.
+
+---
+
+# 🎁 Luke 5 v2 — SKISKYTING (FROSTLEKENE 2, branch `luke5-skiskyting`, mappe `luke5v2/`)
+
+> Den andre dype øvelsen i ombyggingen (se `luke5v2/DESIGN.md`). Bygget parallelt med SKIHOPP (`luke5`) og CURLING
+> (`luke5-curling`), derfor **bare nye filer**: ingen motorfiler er endret. Bruker motoren (`gl3d`, `m4`, `mesh`,
+> `tex.noise/crowd`, `fx`, `audio`-konteksten, `ui`, `input`, `core`) men har egne shadere, egen venue og egen renderer.
+
+## Hva
+- **SPRINT 10 KM** under lyskasterne: 30 løpere (29 fiktive rivaler fra 15 nasjoner + DU), intervallstart hvert 30. s,
+  3 runder à 3,0 km gjennom en snøtung granskog med lysløype, **liggende** etter runde 1 og **stående** etter runde 2
+  på en 30-felts skytebane, **150 m strafferunde** per bom, mellomtider, målgang, resultattavle (plass, tid, bom,
+  «løpstid»). Nivå LETT / MIDDELS / VANSKELIG. **SKYTEBANE (TRENING)**: serier liggende/stående med rolig eller høy puls.
+- **Tidsskalering**: løypa er tegnet i «spillmeter»; hver etappe har D = ekte meter per spillmeter (runden 6,85,
+  stadion 2,4–3, strafferunden 2,97). Løperen beveger seg i ekte fart på skjermen, mens klokka og fysiologien går i
+  ekte tid (klokka tikker D ganger fortere i løypa, 1:1 på standplass). Et renn tar ~25 min på klokka og **4,8–5,7 min
+  å spille** (×5,1). Høyder tegnes 1,5× brattere enn fysikkens stigning.
+- Inngang for touren: `G.events.skiskyting.enter({ mode: 'menu'|'sprint'|'range', level, seed, onDone(result) })`
+  (også scenen `skiskyting`); resultatet i `G.events.skiskyting.lastResult` (plass, tid, bom, treff-%, nivå, ny PB).
+  Dev: `luke5v2/skiskyting-dev.html` (laster motoren slik `index.html` lister den, så BI-filene, så `main.js`;
+  `?mode=sprint|range`, `?level=`, `?seed=`, `?q=`). For å ta den inn i spillet: legg BI-skriptene inn før `main.js`.
+- Lagring (prefiks `l5v2_`): `bi_set` (nivå, styring, hjelpelinjer, kamera), `bi_rec` (renn, beste tid/plass per
+  nivå, treff liggende/stående, feilfrie serier, …).
+
+## Kontroller (én finger, ingen stikke)
+- **STAV** (valgt): **HOLD = fart** (92 % av kritisk effekt, bærekraftig) · **TRYKK I TAKT = angrep** (145 %, tærer på
+  OVERSKUDD; hvert trykk er et stavtak, og timingen mot skiens rytme — ringen ved pulsen fylles — avgjør hvor mye som
+  blir fart: perfekt = litt ekstra, for tidlig = snubling) · **SLIPP = gli**, hukk i utforkjøringene (henter seg inn).
+  Perfekte stavtak gir et lite vibrasjonsdunk og et sprøtt stavlyd.
+- **SKYV** (prototype, valgbar): hold og dra opp/ned = innsats 42–142 %. Robot-sammenligning (samme skytter, bare
+  løpstid): STAV novise/god/ekspert 26:43 / 24:36 / 23:37, SKYV 26:02 / 23:58 / 23:38 — STAV gir bredere spenn og et
+  ekte tak over «god» (+60 s mot 20 s): timing kommer i tillegg til disponering. STAV vant.
+- **Standplass**: **TRYKK OG HOLD = hold pusten** (pustesvaiet fryser, men pulsslagene og skjelvingen er der; etter
+  4–6,5 s vokser skjelvingen og du må puste), **DRA = sikt** (relativt, 0,55× — finjustering), **SLIPP = skudd**
+  (fingerens fart i slippet rykker skuddet), **sveip ned** eller **en finger til = senk geværet og pust** (ingen skudd).
+- Tastatur: Space/Enter = finger (piltaster/WASD sikter), Esc/P pause, C bytter kamera. Spillkontroll: A = finger,
+  venstre stikke sikter. Pause-knapp, Android-tilbake, auto-pause når appen skjules.
+
+## Modellene (`js/biathlon_sim.js`, ren logikk, kjører i node)
+- **Kropp**: effekt = innsats × CP (350 W); fart fra kraftbalansen (fremdrift P·eff/v der eff → 0 mot 13,5 m/s,
+  tyngde, snøfriksjon 0,027, luft 0,50/0,44/0,25 m² oppreist/gli/hukk), sving bremser over 5,2 m/s². **OVERSKUDD**
+  (W′ 21 kJ): tømmes over CP, fylles under (τ 70 s i hvile, ~340 s ved CP); tom = «STIV» (maks 86 %). **Puls** følger
+  innsats og tom reserve (opp τ 18 s, ned 32 s); på matta synker den mot ~92/102 (τ 30 s). Angrep i 10 % motbakke
+  +46 % fart, på flata bare +18 %: motbakkene er der krefter lønner seg.
+- **Sikte** (mm på skiva, 50 m): pust (fryses når pusten holdes) + pulsslag + kroppssvai (to OU-prosesser) + rekyl;
+  alt vokser med pulsen (fri svai liggende 27/37/44 mm ved 110/150/185 bpm, stående 58/83/98). Vind = middel + kast
+  (OU, τ 4 s), 8,5 mm avdrift per m/s. Treff: liggende 45 mm, stående 115 mm (den svarte skiva).
+- **Robotskyttere** (også rivalene): forsinkelse, persepsjonsstøy, korreksjon med eget fingerminne, toleranse,
+  vente på stille vindu mellom pulsslag, vindlesing, slipp-rykk. Liggende ved 150 bpm: tilfeldig 23 %, novise 50 %,
+  god 87 %, ekspert 94 %; stående 36 / 64 / 80 / 90 %. En god skytter mister 10–14 poeng fra 120 til 178 bpm.
+- **Rivaler** (`BI.RIVALS`, fiktive navn): CP-faktor, reserve, skyteferdighet liggende/stående, matta-tempo,
+  disponering (jevn / hard start / sterk avslutning), dagsform; startrekkefølge trukket i grupper. Hele rennet
+  simuleres på forhånd med samme kropp + robotskytter (tidslinje hvert 0,5 s, skudd, skivefelt). MIDDELS: vinner
+  24:42–25:38, spredning 3:24–5:40, 94–95 % liggende, 85–89 % stående, matta ~20/17 s. Nivåer: 3.-plass LETT 27:03,
+  MIDDELS 25:51, VANSKELIG 25:18.
+
+## Bilde og lyd (`biathlon_venue.js`, `biathlon_shaders.js`, `biathlon_render.js`, `biathlon_skier.js`, `biathlon_audio.js`)
+- Prosedyrisk: terreng med løypa skåret inn, preparert løype med kanter (skøytespor, klassisk spor, kordfløyel,
+  glitter i shaderen), stadion med 30 matter, skiver (hvite plater, fem svarte skiver, hvite klaffer ved treff),
+  lysrigg over skivene, vollen bak, tribune med ~1 600 tilskuere, storskjerm (egen tekstur: mellomtider/resultater),
+  målportal, starthytte, strafferunde med telleboks, gjerder og bannere (nikk til de andre lukene), lysmaster langs
+  løypa (lyset bakt inn per hjørne: lyskjegler og mørke partier), publikumsgrupper med fakler og kubjeller, km-skilt,
+  ~2 000 snøtunge graner, fjell, stjerner, nordlys, snøfall lyst opp i kjeglene.
+- Dynamisk i ÉN buffer med CPU-lys per flate: utøverne (skøyting V2 med dobbeltstavtak på hvert tak, V1 i
+  motbakkene, hukk, gli, liggende/stående med geværet, jubel/utslitt), klaffene, vindflaggene og -vimplene som
+  følger standplassvinden, og en hemmelighet. Myke skygger fra nærmeste lyskaster (multiplisert).
+- **TV-regi**: bak, side, forfra i motbakkene, helikopter i utforkjøringene, faste kameraer i svingene, rampe inn på
+  standplass, **sakte zoom fra TV-bildet inn i diopteret** (tunnel, front-ring, vignett), strafferundekamera,
+  lavt målkamera med sakte film, nærbilde. **Reprise** av det avgjørende skuddet (første bom, ellers siste) i halv fart
+  gjennom siktet, med treffpunkt, puls, holdetid og vind; deretter skiveanalysen (fem treffpunkter + tider).
+- Grafikk: TV-plater (navy/is/gull), puls med EKG, OVERSKUDD, innsats (GLI/FART/ANGREP/HUKK) og rytmering, profil
+  av runden med rivalene rundt deg, mellomtider med plass og tid bak, navnelapper, vind, fem skiver, pustebue,
+  vindmerke i siktet (hjelpelinje, kan slås av), førstegangs-hint.
+- Lyd (hodetelefoner): glid, skyv per ski (panorert), stavtak, pust som følger innsatsen (utpust på stavtaket ved
+  angrep; på matta i takt med pustesvaiet), hjerteslag på standplass, geværsmell med ekko fra skogen, sluttstykke,
+  klaffeklang 0,3 s etter skuddet (kula ut + lyden tilbake), dunk i vollen ved bom, naboenes skudd panorert, publikum
+  (murring, jubel, sukk, kubjeller, horn), startpip.
+
+## Ytelse
+- 15–18 tegnekall, 87k (LOW) – 114k (HIGH) trekanter, 4–6k punkter, ~3,5–6,5k dynamiske hjørner per ramme.
+- SwiftShader 1280×690@2 (bare relativt): HIGH 730–850 ms, MEDIUM 410–460, LOW 158–180 ms, siktet 80–290 ms;
+  samme maskin, samme metode: skihopp-visningen 400–806 / 90–137 ms. JS 1,4–8 ms per ramme. Ikke prøvd på Tab S6.
+
+## Verktøy (`luke5v2/tools/`, port fra `BI_PORT`, standard 8112)
+- `node luke5v2/tools/biathlon_test.js [n]` — løype og skalering, kropp (ingen NaN, farter, puls, reserve), svai mot
+  puls, skyteferdighet (4 nivåer × 3 pulser × 2 stillinger), rivalene (tider, spredning, skyting, matta, skivefelt,
+  determinisme, nivåer), hele renn med roboter på begge styringer, ingen input fullfører, styringssammenligningen.
+- `python3 luke5v2/tools/biathlon_browser.py [ff tab tabp php]` — Playwright med CDP-touch i fire størrelser:
+  menyoppsett, hold/slipp/takt på ski, holde pusten/sikte/skyte, sveip ned og to fingre, pause/tilbake/Esc, helt
+  renn til resultater, trening, KALENDER, ingen konsollfeil.
+- `python3 luke5v2/tools/biathlon_capture.py [ut] [WxH@dpr …] [--only …]` — deterministiske bildeserier og
+  kontaktark (start, motbakke, fans, utfor, standplass inn, liggende med treff og tvunget bom, reprise, strafferunde,
+  hemmelighet, stående, mål, resultater, trening, meny).
+- `python3 luke5v2/tools/biathlon_perf.py [WxH@dpr] [--q …]` — frametid (GPU tvunget ferdig), tegnekall, trekanter.
+
+## Hemmeligheter (vagt)
+- hemmelighet #1 — et besøk i skogen en av kveldene (sikkert første gang).
+- hemmelighet #2 — himmelen svarer når siktet er helt rolig der det er vanskeligst.
+
+## Logg
+- 2026-12-13 (luke5v2, SKISKYTING): bygget fra bunnen på `luke5-skiskyting` (fra `luke5` 9ab6275) — alt over.
+  Ingen motorfiler endret; virker også mot nyeste `luke5` (prøvd i egen arbeidsmappe). Kjent/videre: utøverne er
+  kantete lavpoly-figurer; ikke prøvd på ekte Tab S6/Firefox; lyden er ikke lyttet på (bare feilfri); rivaler som
+  passerer hverandre glir bare sidelengs; touren/menyene må kalle inngangen.
