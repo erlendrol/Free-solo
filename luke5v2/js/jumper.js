@@ -17,15 +17,15 @@
   // thigh), torsoX (extra), head (pitch), sh (shoulder: arm angle from the torso, + = forward), elb (bend), spread
   // (arms out sideways), vee (half angle of the V), tele (telemark split, m), skiGap (lateral half gap, m), roll
   const POSES = {
-    sit: { ankle: 20, knee: 100, hip: 95, head: 10, sh: 30, elb: 40, spread: 10, vee: 0, tele: 0, skiGap: 0.12, roll: 0 },
-    tuck: { ankle: 42, knee: 118, hip: 152, head: -55, sh: -170, elb: 5, spread: 5, vee: 0, tele: 0, skiGap: 0.12, roll: 0 },
-    stand: { ankle: 12, knee: 18, hip: 15, head: 0, sh: -10, elb: 15, spread: 12, vee: 0, tele: 0, skiGap: 0.13, roll: 0 },
-    extend: { ankle: 30, knee: 22, hip: 70, head: -40, sh: -150, elb: 5, spread: 8, vee: 2, tele: 0, skiGap: 0.12, roll: 0 },
-    fly: { ankle: 62, knee: 6, hip: 8, head: -70, sh: -168, elb: 3, spread: 16, vee: 17, tele: 0, skiGap: 0.1, roll: 0 },
-    prep: { ankle: 35, knee: 30, hip: 30, head: -25, sh: -60, elb: 10, spread: 70, vee: 2, tele: 0.15, skiGap: 0.13, roll: 0 },
-    tele: { ankle: 25, knee: 75, hip: 35, head: -10, sh: -20, elb: 10, spread: 78, vee: 0, tele: 0.55, skiGap: 0.13, roll: 0 },
-    two: { ankle: 40, knee: 95, hip: 70, head: -20, sh: -30, elb: 20, spread: 60, vee: 0, tele: 0, skiGap: 0.16, roll: 0 },
-    hand: { ankle: 45, knee: 115, hip: 95, head: -15, sh: 40, elb: 10, spread: 50, vee: 0, tele: 0, skiGap: 0.18, roll: 0 },
+    sit: { ankle: 20, knee: 100, hip: 95, head: 10, sh: 35, elb: 40, spread: 12, vee: 0, tele: 0, skiGap: 0.12, roll: 0 },
+    tuck: { ankle: 42, knee: 118, hip: 152, head: -55, sh: -12, elb: 5, spread: 6, vee: 0, tele: 0, skiGap: 0.12, roll: 0 },
+    stand: { ankle: 12, knee: 18, hip: 15, head: 0, sh: 8, elb: 15, spread: 12, vee: 0, tele: 0, skiGap: 0.13, roll: 0 },
+    extend: { ankle: 30, knee: 22, hip: 70, head: -40, sh: 25, elb: 10, spread: 10, vee: 2, tele: 0, skiGap: 0.12, roll: 0 },
+    fly: { ankle: 62, knee: 6, hip: 8, head: -70, sh: -6, elb: 3, spread: 15, vee: 17, tele: 0, skiGap: 0.1, roll: 0 },
+    prep: { ankle: 35, knee: 30, hip: 30, head: -25, sh: 40, elb: 10, spread: 70, vee: 2, tele: 0.15, skiGap: 0.13, roll: 0 },
+    tele: { ankle: 25, knee: 75, hip: 35, head: -10, sh: 30, elb: 10, spread: 78, vee: 0, tele: 0.55, skiGap: 0.13, roll: 0 },
+    two: { ankle: 40, knee: 95, hip: 70, head: -20, sh: 35, elb: 20, spread: 60, vee: 0, tele: 0, skiGap: 0.16, roll: 0 },
+    hand: { ankle: 45, knee: 115, hip: 95, head: -15, sh: 70, elb: 10, spread: 50, vee: 0, tele: 0, skiGap: 0.18, roll: 0 },
     cheer: { ankle: 10, knee: 12, hip: 8, head: 10, sh: 160, elb: 25, spread: 35, vee: 0, tele: 0, skiGap: 0.14, roll: 0 },
     wave: { ankle: 8, knee: 10, hip: 6, head: 5, sh: 40, elb: 30, spread: 20, vee: 0, tele: 0, skiGap: 0.15, roll: 0 },
   };
@@ -138,6 +138,30 @@
         mb.box(c0, ax, ay, az, len / 2 + Math.min(ra, rb) * 0.4, ra, ra, col(c), { taperX: 1, taperZ: 1 });
         mb.light = null;
       };
+      // a rounded segment: an 8-sided tapered tube with smooth normals (elliptic section w x d), open ends
+      // (every face is a quad, so the fixed quad index pattern still fits)
+      const tube = (a, b, w0, d0, w1, d1, c, g, hint, n) => {
+        n = n || 8;
+        const ax = V3.sub([], b, a), len = V3.len(ax);
+        if (len < 1e-4) return;
+        V3.scale(ax, ax, 1 / len);
+        const h = hint || W.right;
+        let az = V3.norm([], V3.cross([], h, ax)); if (!isFinite(az[0]) || V3.len(az) < 0.5) az = V3.norm([], V3.cross([], [0, 1, 0], ax));
+        const ay = V3.cross([], ax, az);
+        mb.light = gl(g || 0.2);
+        // extend a little past both joints so neighbours overlap (no gaps at the elbows and knees)
+        const A = V3.madd([], a, ax, -Math.min(w0, d0) * 0.5), B = V3.madd([], b, ax, Math.min(w1, d1) * 0.35);
+        const ring = (P, w, d, k) => { const ca = Math.cos(k / n * Math.PI * 2), sa = Math.sin(k / n * Math.PI * 2); return [P[0] + az[0] * ca * w + ay[0] * sa * d, P[1] + az[1] * ca * w + ay[1] * sa * d, P[2] + az[2] * ca * w + ay[2] * sa * d, az[0] * ca / w + ay[0] * sa / d, az[1] * ca / w + ay[1] * sa / d, az[2] * ca / w + ay[2] * sa / d]; };
+        const C = col(c);
+        mb.need(n * 4);
+        for (let k = 0; k < n; k++) {
+          const p0 = ring(A, w0, d0, k), p1 = ring(A, w0, d0, k + 1), p2 = ring(B, w1, d1, k + 1), p3 = ring(B, w1, d1, k);
+          const i0 = mb.vWorld(p0[0], p0[1], p0[2], p0[3], p0[4], p0[5], C), i1 = mb.vWorld(p1[0], p1[1], p1[2], p1[3], p1[4], p1[5], C);
+          const i2 = mb.vWorld(p2[0], p2[1], p2[2], p2[3], p2[4], p2[5], C), i3 = mb.vWorld(p3[0], p3[1], p3[2], p3[3], p3[4], p3[5], C);
+          mb.quadI(i0, i1, i2, i3);
+        }
+        mb.light = null;
+      };
       // tapered torso / segments via box with taper along y: use a beam-like box where "top" = b end
       const seg = (a, b, w0, d0, w1, d1, c, g, hint) => {
         const ax = V3.sub([], b, a), len = V3.len(ax);
@@ -169,32 +193,36 @@
         mb.box(V3.madd(V3.lerp([], foot, ank, 0.3), d, 0.03), d, u2, r, 0.16, 0.08, 0.06, col([0.08, 0.08, 0.1]));
         mb.light = null;
       }
-      // legs
+      // legs: rounded, a white stripe down the outside of the thigh, boots
       for (const k of ['l', 'r']) {
-        seg(W[k + 'ankle'], W[k + 'knee'], 0.055, 0.06, 0.065, 0.07, suit, 0.25);
-        seg(W[k + 'knee'], W[k + 'hip'], 0.07, 0.075, 0.085, 0.09, suit, 0.25);
-        // a white stripe on the outside of the thigh
-        const off = V3.scale([], W.right, k === 'l' ? -0.075 : 0.075);
-        seg(V3.add([], W[k + 'knee'], off), V3.add([], W[k + 'hip'], off), 0.012, 0.03, 0.012, 0.03, s2, 0.3);
+        const sd = k === 'l' ? -1 : 1;
+        tube(W[k + 'ankle'], W[k + 'knee'], 0.058, 0.064, 0.066, 0.072, suit, 0.25);
+        tube(W[k + 'knee'], W[k + 'hip'], 0.072, 0.08, 0.088, 0.095, suit, 0.25);
+        const off = V3.scale([], W.right, sd * 0.082);
+        tube(V3.add([], W[k + 'knee'], off), V3.add([], W[k + 'hip'], V3.scale([], W.right, sd * 0.095)), 0.008, 0.03, 0.008, 0.034, s2, 0.3, null, 4);
       }
-      // torso (wider at the shoulders), the bib on the chest, the hips
-      seg(W.pel, W.chest, 0.15, 0.1, 0.19, 0.11, suit, 0.25);
+      // torso: wider at the shoulders, a coloured band, the bib with a number field
       const fwdT = V3.norm([], V3.sub([], W.chest, W.pel));
       const front = V3.norm([], V3.cross([], W.right, fwdT));
-      seg(V3.madd([], V3.lerp([], W.pel, W.chest, 0.25), front, 0.075), V3.madd([], V3.lerp([], W.pel, W.chest, 0.85), front, 0.085), 0.15, 0.015, 0.17, 0.015, L.bib, 0.1);
-      seg(V3.madd([], W.pel, fwdT, 0.05), V3.madd([], W.chest, fwdT, -0.02), 0.035, 0.105, 0.035, 0.115, s3, 0.3);
+      tube(W.pel, W.chest, 0.15, 0.105, 0.185, 0.11, suit, 0.28, W.right, 10);
+      tube(V3.madd([], W.pel, fwdT, 0.18), V3.madd([], W.pel, fwdT, 0.27), 0.158, 0.11, 0.165, 0.112, s3, 0.3, W.right, 10);
+      tube(V3.madd([], V3.lerp([], W.pel, W.chest, 0.4), front, 0.07), V3.madd([], V3.lerp([], W.pel, W.chest, 0.88), front, 0.074), 0.11, 0.045, 0.12, 0.045, L.bib, 0.1, W.right, 6);
       // arms + gloves
       for (const k of ['l', 'r']) {
-        seg(W[k + 'sh'], W[k + 'elb'], 0.045, 0.045, 0.04, 0.04, suit, 0.25, front);
-        seg(W[k + 'elb'], W[k + 'hand'], 0.04, 0.04, 0.035, 0.035, suit, 0.25, front);
+        tube(W[k + 'sh'], W[k + 'elb'], 0.047, 0.047, 0.041, 0.041, suit, 0.25, front);
+        tube(W[k + 'elb'], W[k + 'hand'], 0.04, 0.04, 0.034, 0.034, suit, 0.25, front);
         const hd = V3.norm([], V3.sub([], W[k + 'hand'], W[k + 'elb']));
-        seg(W[k + 'hand'], V3.madd([], W[k + 'hand'], hd, 0.1), 0.04, 0.02, 0.035, 0.02, [0.08, 0.08, 0.1], 0.3, front);
+        tube(W[k + 'hand'], V3.madd([], W[k + 'hand'], hd, 0.11), 0.042, 0.024, 0.03, 0.018, [0.06, 0.06, 0.08], 0.3, front, 6);
       }
-      // helmet + visor
+      // neck, a round helmet (three bands), the visor
       const hdir = V3.norm([], V3.sub([], W.head, W.neck));
-      seg(W.neck, V3.madd([], W.head, hdir, 0.1), 0.1, 0.11, 0.1, 0.12, L.helmet, 0.9, W.right);
+      tube(W.chest, W.neck, 0.05, 0.05, 0.045, 0.045, suit, 0.2);
+      const hc = V3.madd([], W.head, hdir, 0.03);
+      tube(V3.madd([], hc, hdir, -0.11), V3.madd([], hc, hdir, -0.03), 0.07, 0.075, 0.11, 0.12, L.helmet, 0.9, W.right, 10);
+      tube(V3.madd([], hc, hdir, -0.03), V3.madd([], hc, hdir, 0.06), 0.11, 0.12, 0.1, 0.11, L.helmet, 0.9, W.right, 10);
+      tube(V3.madd([], hc, hdir, 0.06), V3.madd([], hc, hdir, 0.13), 0.1, 0.11, 0.035, 0.04, L.suit3 || L.helmet, 0.9, W.right, 10);
       const hf = V3.norm([], V3.cross([], W.right, hdir));
-      seg(V3.madd(V3.madd([], W.head, hf, 0.1), hdir, -0.03), V3.madd(V3.madd([], W.head, hf, 0.11), hdir, 0.06), 0.085, 0.02, 0.08, 0.02, [0.05, 0.05, 0.08], 1.0, W.right);
+      tube(V3.madd(V3.madd([], hc, hf, 0.085), hdir, -0.035), V3.madd(V3.madd([], hc, hf, 0.09), hdir, 0.035), 0.09, 0.035, 0.085, 0.03, [0.04, 0.05, 0.09], 1.0, W.right, 6);
       return mb;
     }
     // every part is made of box faces (quads), so one fixed quad index pattern serves any pose

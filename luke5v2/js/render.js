@@ -60,7 +60,12 @@
         u = V3.add([], V3.scale([], uu, cr), V3.scale([], r, sr));
       }
       M.lookAt(this.view, c.eye, c.at, u);
-      M.persp(this.proj, c.fov * Math.PI / 180, w / h, c.near || 0.3, c.far || 5000);
+      // in portrait, widen the vertical field of view so the horizontal coverage stays close to landscape
+      let fov = c.fov;
+      const asp = w / h;
+      if (asp < 1.25) fov = Math.min(84, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * 1.25 / asp) * 180 / Math.PI);
+      M.persp(this.proj, fov * Math.PI / 180, asp, c.near || 0.3, c.far || 5000);
+      c = Object.assign({}, c, { fov });
       M.mul(this.vp, this.proj, this.view);
       this.eye = c.eye; this.w = w; this.h = h; this.fov = c.fov;
       this.f = h / (2 * Math.tan(c.fov * Math.PI / 360));    // pixels per metre at 1 m

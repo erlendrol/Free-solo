@@ -413,7 +413,7 @@
       };
       quad(a, b, F.u0, F.u1);
       if (both) {
-        const d = V3.norm([], V3.sub([], b, a)), n = V3.scale([], V3.norm([], V3.cross([], d, [0, 1, 0])), 0.02);
+        const d = V3.norm([], V3.sub([], b, a)), n = V3.scale([], V3.norm([], V3.cross([], [0, 1, 0], d)), 0.02);
         quad(V3.add([], b, n), V3.add([], a, n), F.u0, F.u1);
       }
     }

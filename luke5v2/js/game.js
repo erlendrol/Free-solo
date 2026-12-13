@@ -173,6 +173,7 @@
       else if (this.state === 'replay') this.updateReplay(dt);
       else { this.cardT += dt; this.stepRag(dt); this.fx.update(dt); }
       for (const b of this.banners) b.t += dt;
+      for (const tg of this.tags) tg.t += dt;
       this.banners = this.banners.filter((b) => b.t < b.dur);
       // the arena reacts
       this.cheer = Math.max(0, this.cheer - dt * 0.12);
@@ -443,6 +444,11 @@
       M.worldJoints();
       return M.W;
     },
+    // (capture tools step without rendering: keep what render3d would advance)
+    simOnly(dt) {
+      if (this.state === 'live' && !this.rag) { const fc = this.p.cam || G.settings.flightCam; this.dir.live(this.J, dt * this.ts, { side: fc === 'side' || (fc === 'auto' && this.hill.id === 'fly'), V: this.V }); }
+      if (this.rag && this.state === 'live') this.rag.ragJoints();
+    },
     // ---------- 3D ----------
     render3d(dt) {
       const J = this.J, H = this.hill, M = this.model;
@@ -545,7 +551,7 @@
         }
         if (J.phase === 'air') HUD.flight(ctx, Math.max(0, J.hPerp()), J.speedKmh(), J.airT, H.dist(Math.max(0, J.x)));
         // the take-off verdict during the slow beat
-        for (const tg of this.tags) { tg.t += 1 / 60; if (tg.t < tg.dur) HUD.tag(ctx, tg.big, tg.small, tg.col, G.W / 2, G.H * 0.8, G.clamp((tg.dur - tg.t) * 2, 0, 1)); }
+        for (const tg of this.tags) { if (tg.t < tg.dur) HUD.tag(ctx, tg.big, tg.small, tg.col, G.W / 2, G.H * 0.8, G.clamp((tg.dur - tg.t) * 2, 0, 1)); }
         this.tags = this.tags.filter((t) => t.t < t.dur);
         if (J.phase === 'air' && !this.bot) {
           if (G.settings.aids && J.landT == null) {

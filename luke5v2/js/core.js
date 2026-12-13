@@ -198,13 +198,14 @@
   };
   G.frame = 0; G.frameMs = []; G.frameDt = []; G.time = 0;
   G.capture = null;       // { manual: true } in the capture tools
-  function tick(dt, rawMs) {
+  function tick(dt, rawMs, noRender) {
     const t0 = performance.now();
     G.time += dt;
     G.input.poll(dt);
     if (G.scene && G.scene.update) G.scene.update(dt);
     G.sceneTime += dt;
     G.frame++;
+    if (noRender) { if (G.scene && G.scene.simOnly) G.scene.simOnly(dt); return; }
     if (G.scene && G.scene.render3d) G.scene.render3d(dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -227,7 +228,7 @@
   }
   G.start = function () { requestAnimationFrame((t) => { last = t / 1000; requestAnimationFrame(loop); }); };
   // capture tools: advance n frames of dt seconds each (deterministic), rendering every frame
-  G.stepFrames = function (n, dt) { dt = dt || 1 / 60; for (let i = 0; i < n; i++) tick(dt, dt * 1000); };
+  G.stepFrames = function (n, dt, render) { dt = dt || 1 / 60; for (let i = 0; i < n; i++) tick(dt, dt * 1000, render === false || (render === 'last' && i < n - 1)); };
   // the composited frame (3D + 2D) as a JPEG data URL, at the 2D canvas resolution (or w x h)
   G.grab = function (q, w, h) {
     const W = w || canvas.width, H = h || canvas.height;
