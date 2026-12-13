@@ -91,7 +91,7 @@
     },
     // o: { jumper (Jumper with a built mesh), ghost (Jumper), parts: [...], beatOn... }
     frame(cam, o) {
-      const E = G.gl3d, gl = E.gl, V = this.V, Q = G.q();
+      const E = G.gl3d, gl = E.gl, V = this.V, Q = G.q(), K = this.skip || {};
       o = o || {};
       const w = G.glCanvas.width, h = G.glCanvas.height;
       this.camera(cam, w, h);
@@ -130,35 +130,35 @@
       E.depth(false, false); E.blend(null);
       let P = this.sceneUniforms(this.P.sky);
       E.u3v(P, 'u_zen', ENV.zen); E.u3v(P, 'u_hor', ENV.hor); E.u3v(P, 'u_town', ENV.town); E.u3f(P, 'u_townDir', 1, 0, 0); E.u3v(P, 'u_aur', ENV.aur); E.u1f(P, 'u_aurI', this.aurI * (1 + this.storm * 1.5));
-      E.draw(V.meshes.sky);
+      if (!K.sky) E.draw(V.meshes.sky);
       E.blend('add');
       P = E.use(this.P.stars); E.m4(P, 'u_vp', this.vp); E.u3v(P, 'u_cam', this.eye); E.u1f(P, 'u_time', this.t); E.u1f(P, 'u_px', G.rs);
       E.draw(V.meshes.stars, gl.POINTS);
       P = E.use(this.P.aurora); E.m4(P, 'u_vp', this.vp); E.u3v(P, 'u_cam', this.eye); E.u1f(P, 'u_time', this.t); E.u1f(P, 'u_aurI', this.aurI * (1 + this.storm * 2)); E.u1f(P, 'u_storm', this.storm);
       E.bindTex(0, this.noise); E.u1i(P, 'u_noise', 0);
-      E.draw(V.meshes.aurora);
+      if (!K.aurora) E.draw(V.meshes.aurora);
       E.blend(null);
       P = this.sceneUniforms(this.P.world);
       E.u1f(P, 'u_fogD', 0.00011);
-      E.draw(V.meshes.far);
+      if (!K.far) E.draw(V.meshes.far);
       E.blend('add');
       P = E.use(this.P.glow); E.m4(P, 'u_view', this.view); E.m4(P, 'u_proj', this.proj); E.u1f(P, 'u_time', this.t); E.u1f(P, 'u_flood', this.flood); E.u1f(P, 'u_emis', this.emis); E.u1f(P, 'u_pxw', 1000 / this.f);
       E.draw(V.meshes.town);
       // --- opaque world ---
       E.blend(null); E.depth(true, true);
       P = this.sceneUniforms(this.P.world);
-      E.draw(V.meshes.world);
+      if (!K.world) E.draw(V.meshes.world);
       P = this.sceneUniforms(this.P.snow);
       E.m4(P, 'u_sh0', this.sh0); E.m4(P, 'u_sh1', this.sh1); E.u1f(P, 'u_shOn', shOn ? 1 : 0);
       E.bindTex(0, this.noise); E.u1i(P, 'u_noise', 0);
       E.bindTex(1, shOn ? this.shadowRT : null); E.u1i(P, 'u_shadow', 1);
       E.u4v(P, 'u_lines', this.lines); E.u4v(P, 'u_lineA', this.lineA); E.u1f(P, 'u_mark', this.mark); E.u4v(P, 'u_lines2', this.lines2);
-      E.draw(V.meshes.snow);
+      if (!K.snow) E.draw(V.meshes.snow);
       E.bindTex(1, null);
       P = this.sceneUniforms(this.P.crowd);
       E.u1f(P, 'u_cheer', this.cheer); E.u1f(P, 'u_wave', this.wave);
       E.bindTex(0, this.crowdTex); E.u1i(P, 'u_tex', 0);
-      E.draw(V.meshes.crowd);
+      if (!K.crowd) E.draw(V.meshes.crowd);
       P = this.sceneUniforms(this.P.tex);
       E.bindTex(0, this.signTex); E.u1i(P, 'u_tex', 0);
       E.draw(V.meshes.signs);
@@ -179,15 +179,17 @@
       }
       // --- additive light ---
       E.depth(true, false); E.blend('add');
-      if (Q.beams > 0) {
+      if (Q.beams > 0 && !K.beams) {
         P = E.use(this.P.beam); E.m4(P, 'u_vp', this.vp); E.u3v(P, 'u_cam', this.eye); E.u1f(P, 'u_flood', this.flood * Q.beams); E.u1f(P, 'u_time', this.t);
         E.bindTex(0, this.noise); E.u1i(P, 'u_noise', 0);
-        E.draw(V.meshes.beams);
+        // (beams are ordered landing hill first: the lower steps draw only those)
+        const bc = V.meshes.beams.chunks[0];
+        E.draw(V.meshes.beams, null, Q.beams >= 1 ? null : Math.round(bc.n * 12 / 18 / 3) * 3);
       }
       P = E.use(this.P.glow); E.m4(P, 'u_view', this.view); E.m4(P, 'u_proj', this.proj); E.u1f(P, 'u_time', this.t); E.u1f(P, 'u_flood', this.flood); E.u1f(P, 'u_emis', this.emis); E.u1f(P, 'u_pxw', 1000 / this.f);
-      E.draw(V.meshes.glows);
+      if (!K.glows) E.draw(V.meshes.glows);
       // snowfall, lit by the beams nearest the camera
-      if (Q.snow > 0 && o.snow !== 0) {
+      if (Q.snow > 0 && o.snow !== 0 && !K.snowfall) {
         P = E.use(this.P.snowfall);
         E.m4(P, 'u_vp', this.vp); E.u3v(P, 'u_cam', this.eye); E.u1f(P, 'u_time', this.t);
         E.u3f(P, 'u_wind', -(o.wind || 0) * 0.8, 0, 0.25); E.u1f(P, 'u_box', 46); E.u1f(P, 'u_size', 0.05 * this.f); E.u1f(P, 'u_amb', 0.06 * (o.snow == null ? 1 : o.snow)); E.u1f(P, 'u_fall', 0.9);
