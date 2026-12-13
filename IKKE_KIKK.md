@@ -1694,3 +1694,28 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   motorfiler endret. Fysikk, regler, CPU (tre nivåer), 3D-bane på islagt vann, kontroller, sveiping, lyd, hot-seat,
   reprise og en hemmelighet. `curling_test.js` ALL OK (69). Arbeidet flyttes til Erlends egen PC: status, kjøring,
   avhengigheter og TODO står i `luke5v2/HANDOFF-curling.md`.
+
+---
+
+# 🎁 Luke 5 v2 — samlet (branch `luke5-samlet`, mappe `luke5v2/`)
+
+> De tre øvelsene i FROSTLEKENE 2 på én gren. Menyen er fortsatt skihoppets egen: skiskyting og curling nås med
+> `?scene=skiskyting` / `?scene=curling` (eller dev-sidene) til tittelskjermen får plass til alle tre.
+
+## Logg
+- 2026-12-13 (økt 20, sammenslåing, lokalt på Erlends PC — ikke pushet): `luke5` (9de8c74), `luke5-skiskyting`
+  (3c2d6a0) og `luke5-curling` (fa0f11e) flettet til den nye grenen `luke5-samlet` (fra `luke5`). De tre
+  opprinnelige grenene er urørt.
+  - Eneste konflikt var denne fila (begge sider beholdt; curling-loggen fikk sin egen overskrift over). Ingen kodefil
+    avviker fra kildegrenen sin.
+  - `luke5v2/index.html` laster nå også de 9 curling- og 9 skiskyting-skriptene (etter `scenes.js`, før `main.js`),
+    `?v=2`; `sw.js` har dem i `ASSETS`, cache `luke5v2-v2`. Dev-sidene er uendret (skiskyting-dev leser `index.html`,
+    curling-dev har fortsatt sin egen, eldre skriptliste uten `tour.js`/`hud.js`/`game.js`).
+  - Tester på samlet kode: `jump_test.js 80` ALL OK (76), `biathlon_test.js 80` ALL OK (50), `curling_test.js`
+    ALL OK (69 uten `match`; CPU-seriene: vanskelig–middels 22/24, middels–lett 24/24). I nettleser (Chromium i appen, 1024×768, LOW, `?capture=1` + `G.stepFrames`) fra **samme**
+    `index.html`: tittel, et helt robothopp i flyvebakken til resultat, en hel sprint med `BI.dev.auto` til resultattavla
+    og en CPU-mot-CPU-kamp i curling inn i andre omgang — ingen JS- eller WebGL-feil (bare nettleserens
+    «vibrate blokkert uten trykk»-melding). `G.scenes` = jump, title, settings, help, final, view, curling, skiskyting.
+  - Ikke gjort: Playwright-suitene (`browser_test.py`, `biathlon_browser.py`) er ikke kjørt (Playwright er ikke
+    installert her); inngangene er ikke koblet til menyene; fortsatt ikke prøvd på Tab S6/Firefox eller lyttet på.
+  - Fra Erlend: kalenderen får **ikke** 24 luker — antallet er ikke bestemt ennå.
