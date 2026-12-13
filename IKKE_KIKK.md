@@ -3,7 +3,8 @@
 > Erlend: Hvis du vil bli overrasket, lukk denne fila nå. 🙂
 
 > **Fra økt 13 er siden en adventskalender** i roten: luke 1 = BOXING DAY '91 (`fotball/`), luke 2 = NORDLYS
-> (`nordlys/`), luke 3 = KJELKENATT (`luke3/`), luke 4 = HEIMOVER (`luke4/`), luke 5 = FROSTLEKENE (`luke5/`), flere luker kommer. Se «🗓️ Kalenderen» lenger ned. Fotballdelen rett under beskriver spillet i
+> (`nordlys/`), luke 3 = KJELKENATT (`luke3/`), luke 4 = HEIMOVER (`luke4/`), luke 5 = FROSTLEKENE (`luke5/`; en ny versjon
+> i 3D bygges i `luke5v2/` på branch `luke5`, se «Luke 5 v2»), flere luker kommer. Se «🗓️ Kalenderen» lenger ned. Fotballdelen rett under beskriver spillet i
 > `fotball/` — stier som `js/…` og `tools/…` der er relative til `fotball/`.
 
 ## Hva
@@ -1439,3 +1440,108 @@ medaljer, pall, rekorder, innstillinger, `view` for verktøy), `main.js`.
 - 2026-12-12 (økt 18, samlet deploy): `luke4` (retting av resultatskjermen + Firefox-tilpasninger) og `luke5`
   (FROSTLEKENE, luke 5 åpnet i kalenderen) slått sammen til `main` og pushet i **én** push for å spare Netlify-bygg
   (kvoten nullstilles 19.12). Arbeidsgrener pushes med `[skip netlify]` i første linje på siste commit.
+
+---
+
+# 🎁 Luke 5 v2 — FROSTLEKENE 2 (skihopp i 3D, branch `luke5`, mappe `luke5v2/`)
+
+> Bakgrunn: Erlend om den første FROSTLEKENE: «Fun concept, but that was roughly 1984-level gameplay and not particularly
+> fun.» Han ønsket WOW (visuelt, spillfølelse, dybde, overraskelser) og at vi bruker et par dager per luke. Senere:
+> «Gjerne få en fet skiflygingsbakke — elsket Deluxe Ski Jump 2, det er den følelsen jeg vil ha.» Derfor: færre,
+> dypere øvelser i ekte 3D (eget WebGL-oppsett), med skihopp som flaggskip. Fase 1 = skihopp; skiskyting og curling
+> (og cupen for flere spillere) er fase 2. Den gamle `luke5/` ligger live til v2 er ferdig og erstatter den.
+> Design: `luke5v2/DESIGN.md`.
+
+## Hva (fase 1)
+**FROSTLEKENE 2: SKIHOPP** — tre bakker i FROSTHEIM: NORMALBAKKEN K 95/HS 106, STORBAKKEN K 125/HS 140 og
+**FLYVEBAKKEN K 200/HS 240** (standard). Vinternatt med nordlys, flomlys, publikum i stadion, TV-grafikk.
+- **TRENING** (port −/+, din beste som spøkelse, rekorder) og **KONKURRANSE** (to omganger mot ti oppdiktede rivaler
+  med personlighet og form, juryport, grønn linje = lengden som trengs for å lede, lederens hopp som spøkelse i andre
+  omgang, sluttresultat). Konkurransen lagres etter hvert hopp (FORTSETT KONKURRANSEN på tittelen).
+- Etter hvert hopp: avstand, fem dommere (beste og dårligste strøket), port-/vindkompensasjon, poeng, analyse
+  (sats i ms, tid inn i V, «svev» i % mot rekordholderens linje, når landingen ble forberedt), automatisk reprise
+  fra tre vinkler (kan hoppes over), knapper HOPP IGJEN / REPRISE / MENY.
+- Overraskelser: hemmelighet #1 og #2 er med i fase 1 (beskrevet for Erlend i rapporten, ikke her).
+
+## Rammer
+- Selvstendig mappe: `index.html`, `css/`, `js/`, `icons/`, `manifest.webmanifest` (`./`), `sw.js` (cache-prefiks
+  `luke5v2-`, rydder bare egne). Når v2 erstatter `luke5/`: flytt innholdet, sett prefiks `luke5-` og bump.
+- Vanilla JS, klassiske script-tags, ingen build. **Verden i WebGL 1** (egen motor), grensesnitt/TV-grafikk på et
+  2D-lerret over. Lagring med prefiks `l5v2_` (+ minne-fallback): `settings`, `records`, `ghosts`, `hillrec`, `contest`,
+  `totals`.
+- Kjør lokalt: `python3 -m http.server 8110` i repo-roten → `http://localhost:8110/luke5v2/`. `?fresh=1` nullstiller,
+  `?fps=1` FPS-måler (eller fem trykk på versjonsnummeret i INNSTILLINGER), `?q=high|medium|low`.
+- KALENDER og Android-tilbake fra tittelen → `../`. Pause når appen skjules, Android-tilbake = pause.
+
+## Kontroller (én finger, fire takter)
+1. **Trykk og hold** på grønt lys = ut fra porten, sitt i hukken (du velger når i vinduet på 10 s – vent på motvind).
+2. **Slipp ved kanten** = satsen (best ~25 ms før kanten; kvaliteten faller kvadratisk, mildere tidlig enn seint).
+3. **Trykk igjen og hold** = du flyr (jo raskere, jo raskere åpnes V-en). **BALANSE** (standard, DSJ-følelsen): fingeren
+   *roterer* kroppen (litt opp = len fram, litt ned = sitt i lufta; FØLSOMHET lav/middels/høy = 0,12/0,2/0,3 ° per px),
+   og kroppen glir av seg selv bort fra balansepunktet (BALANSE rolig/normal/vill = 0,42/0,6/0,9 per s) – flytt litt,
+   vent, se, rett opp; for mye = dykk eller baklengs. **GLI** (lett): fingerens avstand fra der den landet *bestemmer*
+   holdningen. **PULS** (klassisk, den gamle): hold = len fram, trykk rett før snøen = telemark.
+4. **Slipp = telemark** (stilpoeng, men risikabelt på hard landing langt forbi HS); **slipp + raskt trykk** (eller to
+   fingre) = **trygg landing på to bein**.
+- Tastatur: mellomrom = finger, ↑/↓ = len/roter, X/Shift = to bein, P/Esc = pause. Spillkontroll: A, venstre stikke, B.
+- HJELPELINJER (standard på): ring som lukker seg mot satsøyeblikket, en vinkelmåler ved hopperen med rekordholderens
+  linje, «SLIPP = TELEMARK»-hint. KAMERA I LUFTA: AUTO (side på flyvebakken, TV ellers) / TV / SIDE.
+
+## Fysikk (`js/hill.js`, `js/jump.js`, ren logikk, 120 Hz, seedet, kjører i node)
+- Tilløp fra FIS-lignende parametere (rett del 34–38°, sirkulær overgang, hoppkant 10,5–11,5°), friksjon i isspor,
+  luftmotstand etter stilling. Referansefart 84 / 93 / 101 km/t.
+- **Unnarennet er designet under en referansebane** (som ekte bakker): perfekt hopp i fri luft, klaring som stiger fra
+  kanthøyden til 3,6–5 m og faller til 0 ved designpunktet, og som også holder et svakt sats (50 %) trygt over kulen;
+  glattet, så analytisk videre til HS, overgang, flat sletteside og motbakke. h/n 0,55–0,61, helning ved K 34–35°.
+- Sats: kvalitet q → skyv 2,9 m/s · q vinkelrett på hoppkanten, og rotasjonen inn i V-en kommer også fra skyvet.
+- Svev: punktmasse + pitch. Løft/drag-areal etter angrepsvinkel (maks L/D ~1,65 ved ~25°), skalert med V-overgang,
+  landingsforberedelse og svak bakkeeffekt. Vinden følger terrenget delvis (motvind løfter), turbulens, vertikale
+  kast som sparker pitch. Musklene styrer angrepsvinkelen mot ønsket med begrenset kraft; lufta dytter tuppene ned under
+  ~21° (dykk) og setter deg bakover over ~48°. Kald luft er tettere.
+- Optimum funnet med optimerer: **angrep tidlig (~20°), sveve senere (opp mot ~38°), så lande** – slår beste faste
+  vinkel med +6 m i storbakken og +40 m i flyvebakken. Rekordholderens linje (`G.PLAN_EXPERT`) er den.
+- Landing: normalfart inn i bakken + forberedelse og valg (telemark / to bein) → telemark / to bein / hånd / fall.
+- Dommere og poeng som i FIS (fem karakterer, port- og vindkompensasjon kalibrert med robotene).
+
+## Grafikk (`js/gl3d.js`, `mesh.js`, `shaders.js`, `tex.js`, `venue.js`, `jumper.js`, `render.js`)
+- Egen WebGL 1-motor: programmer med automatiske uniformer, statiske mesher delt i biter under 65 000 hjørner (16-bits
+  indekser overalt), dynamisk hopper-mesh, lerret-teksturer, ett 256²-mål (skyggemaske), tellere for tegnekall/trekanter.
+- **Flomlyset er bakt inn i hvert hjørne** (34–36 spotlys); måne, himmel og tåke (med varm glød over arenaen) i
+  hjørneskyggeren. Bare bakkesnøen gjør mye per piksel: preparerte felt, glitter som endrer seg med kameraet, rød K-,
+  blå HS-, gull rekordlinje, grønn TV-linje å slå, 150/250-linjer i flyvebakken, hopperens myke skygger fra de to
+  sterkeste lyskasterne.
+- Arenaen bygges fra profilen: tilløpsbro på søyler og stålfagverk opp til et betongtårn med opplyst glass-starthus og
+  rødt flylys, porter, hoppkant med lysende kant, dommertårn, trenerstand, lysmaster med lysende lamper og volumetriske
+  lyskjegler, snø som faller gjennom kjeglene, stadion med tribuner, 4–5 000 animerte tilskuere (de hopper når publikum
+  koker), LED-tavler (nikk til de andre lukene), flagg, avstandstavler, granbar, rekordtavle, ~5 000 graner,
+  fasetterte måneskinnsfjell, byens lys i dalen, stjerner, måne og nordlys animert i skyggeren.
+- Hopperen: leddet modell (avrundede segmenter, hjelm med visir, startnummer, V-ski), stillinger fra simuleringen,
+  **ragdoll** ved fall (skiene løsner og tumler, snøsprut ved hvert slag), reiser seg og vinker.
+- Kvalitet AUTO/HIGH/MEDIUM/LOW (+LOWEST i AUTO): DPR-tak 1,6/1,3/1,0/0,8, MSAA av på LOW, færre kjegler/snø/skygger
+  nedover. ~16–17 tegnekall, 155–186k trekanter.
+
+## Lyd (`js/audio.js`)
+Vind som stiger med farten (og tynnes ut høyt over snøen der luftas «sang» tar over), en resonant plystring som er ren
+i sweet spot og ru utenfor, skiklapring i sporet, skiflagring nær dykket, publikum i stereo (sus, jubel som sveller når
+du kommer, applaus, kubjeller, horn), sats-, lande- og fallsmell, stønn/gisp, fanfarer etter resultat, fyrverkeri,
+generert romklang. Kompressor + begrenser.
+
+## Arkitektur (`luke5v2/js/`)
+`core.js` (G, lagring, skjerm/kvalitet/AUTO, løkke, fangstmodus `G.stepFrames`/`G.grab`), `m4.js`, `hill.js`,
+`jump.js`, `controls.js` (BALANSE/GLI/PULS + landingsvalg), `bots.js` (menneskemodell), `tour.js` (rivaler,
+konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`, `tex.js`, `venue.js`, `jumper.js`,
+`render.js`, `camera.js` (TV-regi + reprise), `fx.js` (partikler, fyrverkeri, blitser), `audio.js`, `input.js`, `ui.js`,
+`hud.js` (TV-grafikk), `game.js` (hoppscenen), `scenes.js` (tittel, innstillinger, slik hopper du, sluttresultat,
+`view`), `main.js`.
+
+## Verktøy (`luke5v2/tools/`, port fra `L5_PORT`, standard 8110)
+- `node luke5v2/tools/jump_test.js [n]` — bakker (profil, glatthet, h/n, K/HS), farter per port, determinisme og
+  bildefrekvens, ingen NaN, sats/V/vinkel/vind/landing-følsomhet, dykk-risiko, ferdighetsgradient per bakke, de tre
+  kontrollene mot hverandre, landingsvalget forbi HS, kalibrering av kompensasjon.
+- `python3 luke5v2/tools/capture.py [ut] [scenarier] [visninger] [fps]` — spiller skriptede hopp deterministisk
+  (godt, middels, fall, flyvebakke med rekord, GLI med wire-cam) i 1280×690 og 412×780, lagrer bilder, kontaktark per
+  fase (tilløp, sats, svev, landing, reprise) og en logg per hopp.
+- `python3 luke5v2/tools/perf.py [gpu|cpu] [visning] [kvaliteter]`, `browser_test.py [ff tab php pc]` (ekte
+  berøring/mus gjennom menyer og et håndspilt hopp), `icons.py`.
+
+## Logg

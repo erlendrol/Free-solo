@@ -23,29 +23,61 @@ return as a 2-player duel mini-event).
 
 ## SKIHOPP
 
-### Core mechanic and controls — GLIDE (chosen)
+### Core mechanic and controls — BALANCE (default), GLIDE (easy), PULSE (classic)
 One finger, four beats, one continuous story:
 
 1. **Touch and hold** — leave the gate (only on the green light; you pick the moment within the 10 s window, so you
    can wait for a head-wind gust on the anemometers) and stay in the tuck.
 2. **Lift at the edge** — the take-off. Timing *is* the pop (best ~25 ms before the edge).
-3. **Touch again and hold** — you fly. The V opens faster the sooner you are back on the glass. **Sliding the finger
-   up leans you forward** (lower attack angle, less drag, closer to the dive); **down sits you back** into the air
-   (more lift, more drag). The slide is relative to where the finger landed, ±64 px (scaled) for the full range.
-4. **Lift** — the landing: telemark if you lift ~0.3-0.6 s before the snow.
+3. **Touch again and hold** — you fly; the V opens faster the sooner you are back on the glass. Then, in **BALANCE**
+   (the Deluxe-Ski-Jump feeling Erlend asked for): moving the finger **rotates the body** — a little up leans you
+   forward, a little down sits you back (0.12 / 0.2 / 0.3 ° per px: FØLSOMHET low/mid/high). The body *drifts away
+   from its balance point on its own* (exponentially, faster at higher speed; the balance point travels along the
+   record holder's line through the flight), so you nudge, wait, watch the jumper drift, nudge again — small, gentle
+   corrections; overdo it and you dive or flip back. Difficulty BALANSE: ROLIG / NORMAL / VILL (drift 0.42 / 0.6 /
+   0.9 per s).
+4. **Lift** — the landing. **Lift = telemark** (style points, but a gamble on a hard landing far past HS: it may end
+   two-footed, with a hand down or a fall); **lift + a quick tap (or a second finger)** = the safe **two-footed**
+   landing (fewer points). Keyboard: Space = finger, ↑/↓ = rotate/lean, X/Shift = two-footed; gamepad A, stick, B.
 
-Keyboard: Space/Enter = finger, ↑/↓ (W/S) = lean. Gamepad: A = finger, left stick = lean.
+The other schemes, same simulation (`js/controls.js`):
+- **GLIDE** ("GLI (lett)"): in the air the finger's offset from where it touched *commands* the attitude (up = lean
+  forward, down = sit back, a still finger = a safe neutral flight); the muscles hold it there. Calm, safe, precise.
+- **PULSE** ("PULS (klassisk)"): hold = lean forward, release = the air pushes you back, a press in the last 0.6 s
+  = telemark (the first FROSTLEKENE's mechanic).
 
-**Prototyped alternative — PULSE** (the classic: hold = lean forward, release = the air pushes you back, a press in
-the last 0.6 s = telemark). Both schemes map onto the same simulation (`js/controls.js`); the bots drive them with the
-same human models (reaction delay, perception noise, timing error). Results (`tools/jump_test.js`, 100 jumps per
-level): on the large hill GLIDE gives novice/good/expert 112 / 129 / 141.5 m, PULSE 111.5 / 120 / 128.5 m; on the
-flying hill GLIDE 171.5 / 223.5 / 248.5 m, PULSE 167 / 196 / 216 m. GLIDE needs **2 touches per jump**, PULSE 13-26
-taps. PULSE is an integrating control under a reaction delay: humans must tap, overshoot into the dive and can't hold
-the low early attack angle the physics rewards. **GLIDE wins**: higher ceiling, wider skill spread, calmer hands, and
-it feels like flying (the finger traces the flight: push up after take-off, ease down as you float, lift to land).
-It is not a virtual stick: there is no knob, no direction, only one axis relative to where you touched, and a still
-finger is a good, safe flight. PULSE stays in the settings as an option.
+**How they compare** (`tools/jump_test.js`: the same human models — reaction delay, perception noise, timing error,
+discrete corrections, an efference copy of their own last moves — 60-100 jumps per level, wind 0.2 m/s, gusts 0.45):
+
+| hill / scheme | novice | good | expert (p90) | falls n/g/e | touches |
+|---|---|---|---|---|---|
+| large HS 140 · BALANCE | 96.5 m | 123.5 m | 139 m (144) | 18 / 0 / 0 % | 2 |
+| large HS 140 · GLIDE | 113 m | 130.5 m | 142 m (146) | 0 / 0 / 0 % | 2 |
+| large HS 140 · PULSE | 111.5 m | 121 m | 130 m (135) | 0 / 0 / 0 % | 9-16 |
+| flying HS 240 · BALANCE | 131.5 m | 200 m | 247.5 m (254) | 27 / 2 / 0 % | 2 |
+| flying HS 240 · GLIDE | 175 m | 224.5 m | 249.5 m (255) | 0 / 0 / 0 % | 2 |
+| flying HS 240 · PULSE | 167.5 m | 196.5 m | 218 m (228) | 0 / 0 / 0 % | 13-27 |
+
+BALANCE reaches the same ceiling as GLIDE but has by far the widest skill spread (flying hill: 116 m from novice to
+expert vs. 75 m), and it is the only scheme where a beginner can actually fall in the air — easy to learn (two
+touches), hard to master (experts make ~270-440° of small corrections per jump). That is the DSJ2 feeling, so it is the
+**default**; GLIDE is the relaxed option ("lett"), PULSE the old one. PULSE is clearly worst: an integrating control
+under a reaction delay needs constant tapping and can't hold the low early attack angle the physics rewards.
+Not a virtual stick in any scheme: no knob, no direction, only one axis relative to where you touched.
+
+### Cameras
+- **TV** — behind and above in the inrun, a side camera at the table with a slow-motion beat on a good pop, a
+  **wire-cam** alongside the flight, the stadium camera for the outrun.
+- **SIDE (classic)** — square on to the hill, just outside the snow bank, the slope's profile under the jumper, the
+  distance boards, judges' tower and masts behind: the iconic side view. **AUTO** (default) uses it on the flying hill
+  and the wire-cam on the others; KAMERA I LUFTA in the settings picks either everywhere.
+
+### The flying hill (FLYVEBAKKEN, K 200 / HS 240)
+Inrun from a 67 m-high start house (101 km/h at the reference gate), flights of 7-8.5 s for the good ones, 4-7 m
+above the snow; painted lines at 150 m and 250 m with big boards, the red K-line at 200, blue HS 240, the gold hill
+record (246,5 m) on a **hill-record LED board** beside the landing area; in the air a TV readout of height, speed,
+air time and the distance under you; the wind roars low and thins out to the air's whistle high above the snow, and
+the crowd far below swells as you come down. A bigger secret hill is planned (hemmelighet #5).
 
 ### Physics (`js/jump.js`, 120 Hz fixed step, seeded, runs in node)
 - **Hills** (`js/hill.js`): inrun from FIS-like parameters (straight γ 34-38°, circular transition r1, table α 10.5-11.5°).
@@ -78,7 +110,8 @@ finger is a good, safe flight. PULSE stays in the settings as an option.
 
 ### Why it feels great
 - the long hold in the inrun with the wind rising, the **release** at the edge (a short slow-motion beat on a perfect
-  pop), the **re-touch** that snaps the V open, the finger *flying* the jumper, the lift that sets the telemark;
+  pop), the **re-touch** that snaps the V open, the finger *balancing* the jumper on the air, the lift that sets the
+  telemark (or the quick tap that saves a hard landing on two feet);
 - feedback everywhere: the body angle is visible from the wire-cam, the wind sings differently in the sweet spot, the
   skis flutter near the dive, the TV analysis after each jump (take-off ms, time into the V, flight line vs. the
   record holder's, landing prep);
@@ -100,6 +133,9 @@ glitter that changes as the camera moves, the red K-line and blue HS-line, 5/10 
 the green TV line to beat, and the jumper's **soft shadows** from the two strongest floodlights (a 256² light-space mask).
 
 ### Progression (phase 2 builds this out; phase 1 has practice, a two-round contest, records and the ghost)
+- **Hot-seat cup for 1-4 players on one tablet** (the DSJ holiday favourite): each player picks a name and a suit
+  colour; a cup is 2-4 hills × 2 rounds; between turns a "SEND BRETTET TIL …" card; the green line shows the leader for
+  every player; per-player ghosts; a cup podium and cup records. Rivals can fill the field (or not).
 - **FROST-TOUREN**: a World-Cup-style winter: four venues (normal, large, a night large hill, the flying hill),
   each a two-round contest against ten rivals; tour standings, a yellow-bib leader, a final on the flying hill.
 - **Rivals** with names, nations, personalities (the steady veteran, the young flyer who gambles past HS, the
@@ -116,6 +152,7 @@ the green TV line to beat, and the jumper's **soft shadows** from the two strong
 - hemmelighet #2 — the crowd reacts to something rare (implemented in phase 1).
 - hemmelighet #3 — a nod to a winter of long ago, earned by precision (phase 2).
 - hemmelighet #4 — something in the sky on a special date (phase 2).
+- hemmelighet #5 — a hill beyond the flying hill (phase 2).
 - Plus the small things: camera flashes in the stands on a big jump, cowbells swelling as you pass, the red light on
   the tower blinking, the judges' cabin glowing.
 
@@ -135,5 +172,14 @@ the green TV line to beat, and the jumper's **soft shadows** from the two strong
   jumper mesh ~500 vertices, particles ≤ 3000).
 - **Assets**: none downloaded; textures painted with Canvas 2D at start (noise, crowd atlas, signs atlas), geometry
   built from the hill profile in ~150 ms.
-- **Tools**: `tools/jump_test.js` (physics, gradient, schemes, calibration), `tools/capture.py` (deterministic frame
-  sequences + contact sheets per phase), `tools/perf.py` (SwiftShader frame times, draws, triangles).
+- **Measured** (`tools/perf.py`, a bot's jump on the flying hill, every frame forced to complete): 16-17 draw calls,
+  155-186k triangles per frame (LOW … HIGH). JS + WebGL commands per frame (canvas shrunk): p50 0.6-0.8 ms, p95 2-3 ms
+  (inrun/flight). Full resolution on SwiftShader (CPU rasterisation on 2 cores — pessimistic, for comparing steps):
+  HIGH 2048×1104 with MSAA 300-520 ms, MEDIUM 1664×897 200-340 ms, LOW 1280×690 without MSAA 58-130 ms (the stadium
+  view is the most expensive; the additive beams are the biggest single pass there, so LOW draws only the landing-hill
+  beams and LOWEST none). Same rig on HEIMOVER (which runs smoothly on the Tab S6): 267 / 183 / 100 ms. Not yet measured
+  on a real Tab S6: `?fps=1` (or five taps on the version number in the settings) shows fps, p95, JS time, the step,
+  canvas size, draws and triangles.
+- **Tools**: `tools/jump_test.js` (physics, gradient, schemes, landing choice, calibration), `tools/capture.py`
+  (deterministic frame sequences + contact sheets per phase + stats log), `tools/perf.py` (frame times, draws,
+  triangles), `tools/browser_test.py` (real touch/mouse input through the menus and a hand-played jump), `tools/icons.py`.
