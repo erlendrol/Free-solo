@@ -415,6 +415,11 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   («FROSTLEKENE» – «Skihopp, skøyter, skiskyting og slalåm», farge `#a8761a`, bilde `kalender/img/luke5.webp` laget av
   `luke5/tools/thumb.py` fra en ekte frame: hopperen i V-stil under nordlyset med logoen). Rot-SW `kalender-v5`
   (+ bildet i `ASSETS`), `?v=5`. `test_kalender.py all`: 75/75 grønt (5 luker). Flettes inn i `main` av Erlend.
+- 2026-12-13 (økt 23, luke 6 klargjort på branch `luke6`, bygd oppå `luke5-samlet`, ikke i `main`): luke 6 satt til
+  `open` i `kalender/doors.js` («NATTFRAKT» – «Rakettsleden over Trondheim», farge `#23407e`, bilde
+  `kalender/img/luke6.webp` laget fra en ekte frame: sleden med en pakke i tauet over Møllenberg, logoen øverst).
+  Rot-SW `kalender-v6` (+ bildet i `ASSETS`), `?v=6`. `test_kalender.py` ikke kjørt (Playwright finnes ikke på
+  denne PC-en); kalenderen sjekket for hånd i nettleseren: luke 6 vises, svinger opp og lenker til `luke6/`.
 
 ---
 
@@ -1873,3 +1878,71 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Ikke gjort: hopperen står fortsatt bak kortet på resultatskjermen (kameraet er urørt). Lyd ikke prøvd.
     Playwright-suitene er ikke kjørt (ikke installert her); `browser_test.py` trykker på «INNSTILLINGER», som
     fortsatt finnes.
+
+---
+
+# 🎁 Luke 6 — NATTFRAKT (rakettslede over Trondheim, branch `luke6`, mappe `luke6/`)
+
+> Julaften i Trondheim: nissen flyr en slede med to små rakettmotorer og leverer pakker, juletre, stjerne og
+> grøtgryte i et tau under sleden — ned i piper med farget bånd, i felt og på toppen av treet på torget.
+> Sjanger: «to-motors lander» (egen bane, egne regler, egen grafikk og lyd; ingen kopi av noe bestemt spill).
+
+## Hva
+- 10 baner: PRØVETUREN, FØRSTE PAKKE (Møllenberg), BRYGGENE (Bakklandet, elva og Gamle bybro), JULETREET og
+  STJERNA (Torvet), DOMEN (Nidarosdomen), KAIA (Solsiden), TÅRNET (Tyholt, vind), FJELLET (Gråkallen, snøstorm),
+  MIDNATT (hele byen, fyrverkeri og «GOD JUL!» til slutt). Neste bane låses opp når forrige er levert.
+- Medaljer etter par-tid (gull/sølv/bronse), rekord per bane, spøkelset av beste runde (0,1 s-punkter i
+  localStorage), én gjemt gullstjerne per bane. **Hemmelighet:** alle ti stjernene gir et valg i innstillingene.
+- Krasj eller tom tank → tilbake til siste plattform / nærmeste påfylling (+5 s). Last som knuses eller havner i
+  elva kommer tilbake der den lå.
+
+## Kontroller
+- Berøring: venstre halvdel = venstre motor, høyre halvdel = høyre motor (finger kan gli over midten).
+  Én motor vipper sleden og skyver den mot motsatt side; begge løfter. «Speilvendt» bytter sidene.
+- Tastatur: ←/A, →/D, ↑/W/mellomrom = begge, Esc/P pause, R ny start. Spillkontroll: LB/RB eller LT/RT, A = begge.
+- Styrehjelp (gyro) STERK / VANLIG / SVAK / AV. Lærehint på de to første banene (forsvinner etter 10 s hver).
+
+## Fysikk (`js/sim.js`, ren logikk, 240 Hz, kjører i node)
+- Stivt legeme med to meier, to motorer, tau med fjær (last som pendel), vind (basis + kast, sterkere med høyden),
+  skade, drivstoff (`burn` 0,5), påfylling på grønne plattformer. Landing = begge meier rolig på plattform i 0,45 s.
+- `Bot` (robotpiloten) flyr alle baner: brukes i testen og som bakgrunn i menyene.
+- Banene bygges i `js/levels.js` (hus, blokker, brygger, plattformer, bakke, vann, landemerker, piper med sone).
+
+## Grafikk (`js/world.js`, `sled.js`, `render.js`, `shaders.js`, `fx.js`)
+- WebGL1, alt modellert i kode: hus med gavl mot kameraet, snø på tak, istapper, lysslynger, adventsstjerner,
+  lysestaker i vinduene, lykter, grantrær, domen, Tyholttårnet, Gamle bybro, kaier, skip, kran. Lys bakt inn per
+  hjørne + 6 bevegelige lys (flammene, lykta, blink). Materialer i shaderen: snøglitter, panel, tegl, puss,
+  takfals, stein, glass.
+- Dybdedis måles bak spilleplanet (z < 0), så husrekkene bak glir inn i blåtonet dis mens alt du kan treffe står
+  skarpt; landemerkene ligger i et eget lag med tynnere dis. Bak byen: snøslette med hundrevis av vindus- og
+  gatelys helt bort til åsene (synlig når du flyr høyt).
+- Kameraet har «arkitektlinse» (forskjøvet projeksjon, `proj[9]`): øyet litt over sleden så takene vises, men
+  vertikale linjer står loddrett.
+- Elva speiler byen (eget speilpass på HØY/MIDDELS). Nordlys, stjerner, snøfall, røyk fra piper, damp fra gryta,
+  flammer, snøfokk under motorene, gnister, skygge under slede og last, kontur av sleden bak hus, fyrverkeri.
+
+## Lyd (`js/audio.js`, alt syntetisert)
+- To motorstemmer panorert venstre/høyre, vind, bjeller etter fart, knirk i tauet, kirkeklokke, én-skudd-lyder.
+- Musikk i menyene: «Glade jul» (Gruber, fri) som spilledåse med strykere og bass.
+
+## Arkitektur (`luke6/js/`)
+- `core.js` (G, lagring `l6_`, kvalitetstrinn), `m4.js`, `gl3d.js`, `mesh.js`, `input.js`, `ui.js` (fra luke 5 v2),
+  `sim.js`, `levels.js`, `shaders.js`, `world.js`, `sled.js`, `render.js`, `fx.js`, `audio.js`, `hud.js`,
+  `game.js` (`Run` + `play`-scenen, rekorder `G.REC`), `scenes.js` (tittel med robotpilot, baner, innstillinger,
+  hjelp), `main.js`.
+- Dev: `?scene=play&level=<id>`, `?capture=1` (stegvis med `G.stepFrames`), `?fps=1`, `?q=high|medium|low`,
+  `?all=1` (alle baner åpne), `?fresh=1`.
+
+## Verktøy (`luke6/tools/`)
+- `node luke6/tools/sim_test.js [assist] [ids...]` — fysikksjekker + robotpiloten flyr alle baner (ALL OK).
+- `lan_server.py` (som luke 5), `core-node.js`/`load.js` (node-laster for testene).
+
+## Logg
+- 2026-12-13 (økt 23, lokalt på Erlends PC — ikke pushet): luke 6 bygget fra bunnen på branch `luke6`.
+  - Robotpiloten flyr alle ti banene uten krasj med ekte tanker (`sim_test.js`: 89–608 s, roboten er treg med vilje).
+  - Sett i nettleser på 1280×800, 800×360 og 390×760: tittel (robot i bakgrunnen), baner, innstillinger, hjelp,
+    spill på alle baner, lærehint, gullstjerne, spøkelse, pause, resultat, siste bane med fyrverkeri. Ingen
+    konsollfeil. Lyd: alle lyder og musikken kjørt uten feil (ikke lyttet på).
+  - Ikoner og lukebilde laget fra ekte frames i nettleseren.
+  - Ikke gjort / usikkert: ytelse på ekte nettbrett ikke målt (73k trekanter, ~33 tegnekall, 1–6 ms JS per
+    frame på PC); par-tidene er satt for mennesker og ikke prøvd av et menneske ennå.

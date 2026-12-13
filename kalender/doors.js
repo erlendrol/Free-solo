@@ -59,4 +59,13 @@ window.KALENDER_DOORS = [
     color: '#a8761a',
     thumb: 'kalender/img/luke5.webp',
   },
+  {
+    n: 6,
+    status: 'open',
+    href: 'luke6/',
+    title: 'NATTFRAKT',
+    subtitle: 'Rakettsleden over Trondheim',
+    color: '#23407e',
+    thumb: 'kalender/img/luke6.webp',
+  },
 ];
