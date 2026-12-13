@@ -51,16 +51,16 @@ discrete corrections, an efference copy of their own last moves — 60-100 jumps
 
 | hill / scheme | novice | good | expert (p90) | falls n/g/e | touches |
 |---|---|---|---|---|---|
-| large HS 140 · BALANCE | 96.5 m | 123.5 m | 139 m (144) | 18 / 0 / 0 % | 2 |
+| large HS 140 · BALANCE | 96.5 m | 123.5 m | 138.5 m (144) | 19 / 0 / 0 % | 2 |
 | large HS 140 · GLIDE | 113 m | 130.5 m | 142 m (146) | 0 / 0 / 0 % | 2 |
 | large HS 140 · PULSE | 111.5 m | 121 m | 130 m (135) | 0 / 0 / 0 % | 9-16 |
-| flying HS 240 · BALANCE | 131.5 m | 200 m | 247.5 m (254) | 27 / 2 / 0 % | 2 |
+| flying HS 240 · BALANCE | 131.5 m | 198 m | 247.5 m (254.5) | 28 / 1 / 0 % | 2 |
 | flying HS 240 · GLIDE | 175 m | 224.5 m | 249.5 m (255) | 0 / 0 / 0 % | 2 |
 | flying HS 240 · PULSE | 167.5 m | 196.5 m | 218 m (228) | 0 / 0 / 0 % | 13-27 |
 
 BALANCE reaches the same ceiling as GLIDE but has by far the widest skill spread (flying hill: 116 m from novice to
 expert vs. 75 m), and it is the only scheme where a beginner can actually fall in the air — easy to learn (two
-touches), hard to master (experts make ~270-440° of small corrections per jump). That is the DSJ2 feeling, so it is the
+touches), hard to master (experts make ~275-450° of small corrections per jump). That is the DSJ2 feeling, so it is the
 **default**; GLIDE is the relaxed option ("lett"), PULSE the old one. PULSE is clearly worst: an integrating control
 under a reaction delay needs constant tapping and can't hold the low early attack angle the physics rewards.
 Not a virtual stick in any scheme: no knob, no direction, only one axis relative to where you touched.

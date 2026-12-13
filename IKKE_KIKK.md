@@ -1545,3 +1545,34 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   berøring/mus gjennom menyer og et håndspilt hopp), `icons.py`.
 
 ## Logg
+- 2026-12-12/13 (økt 19, frostlekene 2 fase 1): **FROSTLEKENE 2 – skihopp i 3D** bygget fra bunnen i `luke5v2/` på
+  branch `luke5` (fra main 5c6df50), versjon 2.0.0-alfa, `?v=1`, SW-cache `luke5v2-v1`. Den gamle `luke5/` er urørt og
+  live. Design: `luke5v2/DESIGN.md`. Økta ble avbrutt én gang av en omstart (alt pushet var trygt; WIP pushes nå etter
+  hvert steg).
+  - **Fysikk først** (node): bakker fra FIS-lignende parametere, unnarennet designet under en referansebane (klaring som
+    også holder et svakt sats over kulen, glattet). Underveis rettet: vinden måtte følge terrenget for at motvind skulle
+    hjelpe; for sterk bakkeeffekt trakk alle hopp inn i samme glidebane (satsen betydde ingenting) → svak bakkeeffekt +
+    rotasjonen inn i V-en kommer fra satsen; vindkast som var «spart opp» i tilløpet smalt av i første svevesteg;
+    roboten som aldri hoppet (slipp som falt mellom to steg); en liten pukkel i starten av unnarennet.
+  - **Kontroll prototypet og målt med menneskemodeller** (reaksjonstid, støy, diskrete korreksjoner, «efference copy»):
+    GLI, PULS og – etter Erlends DSJ2-ønske – **BALANSE** (fingeren roterer kroppen, kroppen glir av seg selv). BALANSE
+    er standard: samme tak som GLI, klart størst spenn (flyvebakken: nybegynner 131,5 → ekspert 247,5 m mot GLI 175 →
+    249,5), nybegynnere kan falle (19–28 %), gode nesten aldri. PULS er dårligst (13–27 trykk per hopp, lavere tak).
+    Landingsvalg: slipp = telemark (gamble forbi HS: 53 % hånd/fall), slipp + trykk / to fingre = to bein (5 %).
+  - **jump_test.js 80** ALL OK (76 sjekker): profiler (h/n 0,55–0,61, K 34–35°), farter 84/93/101 km/t, determinisme
+    og bildefrekvens, 0 NaN i 300 hopp, sats ±25 ms ≈ 0 m / ±100 ms ≈ 16–25 m, V-overgang, vinkel, vind, landing, dykk
+    24/40 i full lening + sterke kast, gradient (GLI) storbakke 24,5/114/130,5/142,5 m, flyvebakke 30/176/226,5/249 m
+    (tilfeldig/nybegynner/god/ekspert), kompensasjonen kalibrert (port 4,5/6,0/6,9 p, motvind 7,0/9,0/9,6 p per m/s).
+  - **browser_test** ALL OK i ff (1280×690), php (412×780 berøring) og pc (1440×900 mus): 72 sjekker – tittel, trening,
+    håndspilt hopp (hold, slipp ved kanten, trykk igjen og balanser, slipp), reprise hoppes over, resultat, Android-
+    tilbake = pause, innstillinger (kontrollvalg), konkurranse med rivaler og linje å slå, ingen konsollfeil.
+  - **Ytelse** (`perf.py`, robothopp i flyvebakken): 16–17 tegnekall, 155–186k trekanter. JS + WebGL-kommandoer
+    p50 0,6–0,8 ms / p95 2–3 ms per ramme. SwiftShader full oppløsning (CPU, 2 kjerner): HIGH 2048×1104 + MSAA
+    300–520 ms, MEDIUM 200–340, LOW 1280×690 58–130 ms (HEIMOVER samme rigg 267/183/100). Ikke målt på ekte Tab S6.
+  - **capture.py**: fem scenarier × 1280×690 og 412×780, kontaktark per fase + logg (se rapport). Funnet og rettet via
+    bildene: speilvendte skilt fra baksiden, armene pekte fram i svevet, glitter som store firkanter nær kamera,
+    sidekameraet inni dalsiden (TV-siden er nå åpen), krasjkameraet mistet ragdollen, fyrverkeri bak kameraene,
+    nordlysstormen ble hvit, for streng telemark-tid.
+  - Kjent/videre (fase 2): skiskyting og curling; FROST-TOUREN og hot-seat-cup for 1–4; hemmelighet #3–#5; spillerens
+    navn/drakt; port-senking som valg; egen musikk; mer detaljert hopper (hender, bindinger) og flere TV-vinkler; måle
+    på ekte Tab S6/Firefox (`?fps=1`); `luke5v2/` erstatter `luke5/` når alt er ferdig.
