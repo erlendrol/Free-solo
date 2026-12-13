@@ -41,7 +41,9 @@
       this.t = 0;
       this.hill = G.HILLS[G.settings.hill] || G.HILLS.stor;
       this.V = G.getVenue(this.hill.id); G.R.setVenue(this.V);
-      G.R.lines = [this.hill.K, this.hill.HS, 0, (G.HILL_RECORD[this.hill.id] || {}).d || 0]; G.R.lineA = [1, 0, 0.8, 0];
+      const hr = G.scenes.jump.hillRecord.call({ hill: this.hill });
+      G.R.lines = [this.hill.K, this.hill.HS, 0, hr.d]; G.R.lineA = [1, 0, 0.8, 0];
+      G.R.recordBoard(hr.d, hr.who);
       G.R.storm = 0; G.R.cheer = 0.15; G.R.wave = 0; G.R.aurI = 1;
       const saved = G.Contest.load(G.store.get('contest', null));
       this.saved = saved && !saved.finished() ? saved : null;

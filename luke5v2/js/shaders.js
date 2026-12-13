@@ -68,7 +68,7 @@ uniform sampler2D u_noise; uniform sampler2D u_shadow;
 uniform vec3 u_cam; uniform float u_time;
 uniform vec4 u_lines;    // K, HS, line to beat (0 = none), hill record
 uniform vec4 u_lineA;    // alpha of: K/HS marks, beat line, record line, the jumper's landing mark (d)
-uniform float u_shOn; uniform float u_mark;
+uniform float u_shOn; uniform float u_mark; uniform vec4 u_lines2;
 varying vec3 v_amb; varying vec3 v_fl; varying vec4 v_fog; varying vec4 v_aux; varying vec3 v_wp; varying vec4 v_sh; varying vec3 v_alb;
 float band(float d, float at, float w, float aa) { return 1.0 - smoothstep(w, w + aa, abs(d - at)); }
 void main() {
@@ -110,6 +110,8 @@ void main() {
   float k = band(d, u_lines.x, 0.18, aa) * u_lineA.x, hs = band(d, u_lines.y, 0.12, aa) * u_lineA.x;
   c = mix(c, vec3(0.85, 0.12, 0.1), k * 0.85);
   c = mix(c, vec3(0.15, 0.3, 0.85), hs * 0.8 * step(0.0, 1.0 - edge));
+  // the big round numbers on the flying hill (150, 250): ice-white lines across
+  if (u_lines2.z > 0.0) { float e2 = max(band(d, u_lines2.x, 0.11, aa), band(d, u_lines2.y, 0.11, aa)); c = mix(c, vec3(0.55, 0.85, 1.0), e2 * u_lines2.z * 0.8); }
   // hill record (gold) and the TV line to beat (green laser, pulsing glow)
   if (u_lines.w > 0.0) { float r = band(d, u_lines.w, 0.07, aa); c = mix(c, vec3(1.0, 0.78, 0.25), r * u_lineA.z); }
   if (u_lines.z > 0.0) {

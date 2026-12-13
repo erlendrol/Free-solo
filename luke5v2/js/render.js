@@ -8,14 +8,14 @@
   const M = G.m4, V3 = G.v3;
 
   const ENV = {
-    fog: [0.032, 0.046, 0.08], glow: [0.15, 0.12, 0.085], zen: [0.004, 0.008, 0.025], hor: [0.045, 0.07, 0.115], town: [0.2, 0.12, 0.05],
+    fog: [0.032, 0.046, 0.08], glow: [0.11, 0.09, 0.065], zen: [0.004, 0.008, 0.025], hor: [0.045, 0.07, 0.115], town: [0.2, 0.12, 0.05],
     moonDir: V3.norm([], [0.62, 0.3, 0.5]), moonCol: [0.11, 0.13, 0.19], sky: [0.035, 0.05, 0.085], gnd: [0.05, 0.055, 0.07], aur: [0.03, 0.16, 0.08],
   };
   G.ENV = ENV;
 
   const R = (G.R = {
     view: M.new(), proj: M.new(), vp: M.new(), sh0: M.new(), sh1: M.new(), tmp: M.new(), tmp2: M.new(),
-    t: 0, cheer: 0, wave: 0, flood: 1, emis: 1, aurI: 0.8, storm: 0, lines: [125, 140, 0, 0], lineA: [1, 0, 0, 0], mark: 0,
+    t: 0, cheer: 0, wave: 0, flood: 1, emis: 1, aurI: 0.8, storm: 0, lines: [125, 140, 0, 0], lineA: [1, 0, 0, 0], lines2: [0, 0, 0, 0], mark: 0,
     init() {
       const E = G.gl3d;
       this.P = {};
@@ -29,7 +29,27 @@
       this.partF = new Float32Array(this.partBuf); this.partU = new Uint8Array(this.partBuf);
       return true;
     },
-    setVenue(V) { this.V = V; this.lines[0] = V.H.K; this.lines[1] = V.H.HS; },
+    setVenue(V) {
+      this.V = V; this.lines[0] = V.H.K; this.lines[1] = V.H.HS;
+      this.lines2 = V.H.id === 'fly' ? [150, 250, 1, 0] : [0, 0, 0, 0];
+      // the hill-record LED board (a small dynamic texture)
+      if (!this.recTex) { const [c] = G.makeCanvas(512, 128); this.recCanvas = c; this.recTex = G.gl3d.texture(c, { mips: false }); }
+      this.recKey = '';
+    },
+    // repaint the record board when the record changes
+    recordBoard(d, who) {
+      const key = d + '|' + who;
+      if (key === this.recKey) return;
+      this.recKey = key;
+      const c = this.recCanvas, x = c.getContext('2d');
+      x.fillStyle = '#04060f'; x.fillRect(0, 0, 512, 128);
+      x.fillStyle = '#ffd36a'; x.fillRect(0, 0, 512, 6); x.fillRect(0, 122, 512, 6);
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = "900 30px system-ui, Roboto, Arial, sans-serif"; x.fillStyle = '#ffd36a'; x.fillText('BAKKEREKORD', 256, 30);
+      x.font = "900 54px system-ui, Roboto, Arial, sans-serif"; x.fillStyle = '#ffffff'; x.fillText(G.fmtD(d), 256, 76);
+      x.font = "800 18px system-ui, Roboto, Arial, sans-serif"; x.fillStyle = '#a9c8ff'; x.fillText(who || '', 256, 110);
+      G.gl3d.updateTexture(this.recTex, c);
+    },
     // camera: { eye, at, up, fov (deg), roll (deg) } -> matrices
     camera(c, w, h) {
       const up = c.up || [0, 1, 0];
@@ -127,7 +147,7 @@
       E.m4(P, 'u_sh0', this.sh0); E.m4(P, 'u_sh1', this.sh1); E.u1f(P, 'u_shOn', shOn ? 1 : 0);
       E.bindTex(0, this.noise); E.u1i(P, 'u_noise', 0);
       E.bindTex(1, shOn ? this.shadowRT : null); E.u1i(P, 'u_shadow', 1);
-      E.u4v(P, 'u_lines', this.lines); E.u4v(P, 'u_lineA', this.lineA); E.u1f(P, 'u_mark', this.mark);
+      E.u4v(P, 'u_lines', this.lines); E.u4v(P, 'u_lineA', this.lineA); E.u1f(P, 'u_mark', this.mark); E.u4v(P, 'u_lines2', this.lines2);
       E.draw(V.meshes.snow);
       E.bindTex(1, null);
       P = this.sceneUniforms(this.P.crowd);
@@ -137,6 +157,7 @@
       P = this.sceneUniforms(this.P.tex);
       E.bindTex(0, this.signTex); E.u1i(P, 'u_tex', 0);
       E.draw(V.meshes.signs);
+      if (V.meshes.record && this.recTex) { E.bindTex(0, this.recTex); E.draw(V.meshes.record); }
       if (o.jumper) {
         P = this.sceneUniforms(this.P.jumper);
         const lc = (l, k) => l ? V3.scale([], [1, 0.95, 0.86], Math.min(2.2, l.e * 4 * k) * this.flood) : [0, 0, 0];

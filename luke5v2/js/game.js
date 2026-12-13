@@ -60,6 +60,7 @@
       else { const best = G.Records.best(H.id); if (best) this.toBeat = { d: best.dist, who: 'DIN REKORD' }; }
       if (this.mode === 'demo' && p.beat) this.toBeat = { d: +p.beat, who: p.beatWho || 'TIL LEDELSE' };
       G.R.lines = [H.K, H.HS, this.toBeat ? this.toBeat.d : 0, HR.d];
+      G.R.recordBoard(HR.d, HR.who);
       G.R.lineA = [1, this.toBeat ? 1 : 0, 0.85, 0];
       G.R.storm = 0; G.R.aurI = 0.85; G.R.cheer = 0.1; G.R.wave = 0;
       // the ghost: your best jump (practice) or the leader's (contest, round two)
@@ -184,7 +185,7 @@
       if (this.flashRate > 0) { this.flashRate = Math.max(0, this.flashRate - dt * 15); this.fx.flashes(this.flashSpots(), Math.floor(this.flashRate * dt + Math.random())); }
       const J = this.J;
       const live = this.state === 'live';
-      G.audio.update({ phase: live ? J.phase : this.state === 'replay' ? 'replay' : 'none', v: live ? (J.phase === 'inrun' ? J.v : J.phase === 'landed' || J.phase === 'fall' ? J.outV : Math.hypot(J.vx, J.vy)) : 0, alpha: J.alpha, airT: J.airT, slow: this.ts, crowd: this.crowd, cheer: this.cheer, dive: live && J.phase === 'air' && J.airT > 0.4 ? G.clamp((G.JP.A_DIVE + 2 - J.alpha) / 8, 0, 1) : 0 }, dt);
+      G.audio.update({ h: live && J.phase === 'air' ? J.hPerp() : 0, phase: live ? J.phase : this.state === 'replay' ? 'replay' : 'none', v: live ? (J.phase === 'inrun' ? J.v : J.phase === 'landed' || J.phase === 'fall' ? J.outV : Math.hypot(J.vx, J.vy)) : 0, alpha: J.alpha, airT: J.airT, slow: this.ts, crowd: this.crowd, cheer: this.cheer, dive: live && J.phase === 'air' && J.airT > 0.4 ? G.clamp((G.JP.A_DIVE + 2 - J.alpha) / 8, 0, 1) : 0 }, dt);
     },
     updateLive(dt) {
       const J = this.J, H = this.hill;
@@ -284,6 +285,7 @@
         const cols = [[1, 0.3, 0.3], [0.4, 1, 0.5], [0.4, 0.7, 1], [1, 0.85, 0.3], [1, 0.4, 0.9], [1, 1, 1]];
         for (let i = 0; i < 14; i++) this.fx.rocket([sx + (i % 3) * 8, H.groundY(Math.min(H.endX, sx)) + 2, (i % 2 ? 1 : -1) * (10 + (i * 7) % 40)], 0.4 + i * 0.32, cols[i % cols.length]);
         const all = G.store.get('hillrec', {}); all[H.id] = { d, who: G.PLAYER.name }; G.store.set('hillrec', all);
+        setTimeout(() => { G.R.recordBoard(d, G.PLAYER.name); G.R.lines[3] = d; }, 1500);
         setTimeout(() => G.audio.sfx('record'), 300);
         this.banners.push({ s: 'BAKKEREKORD!', sub: G.fmtD(d) + ' – forrige ' + G.fmtD(HR.d) + (HR.who ? ' (' + HR.who + ')' : ''), col: '#ffd36a', t: -0.6, dur: 6 });
         this.storm = 1;
@@ -479,8 +481,9 @@
           jp = [J.x, J.y, 0];
           if (f == null) { /* first frame */ }
         }
-        cam = this.dir.live(J, dt * this.ts, { ragC: this.rag ? this.rag.W.pel : null, storm: G.R.storm });
-        if (this.dir.shot === 'wire' && G.R.storm > 0.05) {
+        const fc = this.p.cam || G.settings.flightCam;
+        cam = this.dir.live(J, dt * this.ts, { ragC: this.rag ? this.rag.W.pel : null, storm: G.R.storm, side: fc === 'side' || (fc === 'auto' && H.id === 'fly'), V: this.V });
+        if ((this.dir.shot === 'wire' || this.dir.shot === 'side') && G.R.storm > 0.05) {
           // the storm: the camera pulls back and looks up into the sky
           const s = G.R.storm;
           cam.eye = [cam.eye[0] - 4 * s, cam.eye[1] + 2.5 * s, cam.eye[2] + 7 * s];
@@ -540,7 +543,7 @@
           if (G.settings.aids) HUD.takeoffRing(ctx, J.timeToEdge());
           if (this.jumpN <= 2 && !this.bot && J.timeToEdge() < 1.4) HUD.tag(ctx, 'SLIPP VED KANTEN', null, '#ffd36a', G.W / 2, G.H * 0.3, 1);
         }
-        if (J.phase === 'air' && J.take) HUD.speed(ctx, J.take.kmh, 'km/t i hoppet');
+        if (J.phase === 'air') HUD.flight(ctx, Math.max(0, J.hPerp()), J.speedKmh(), J.airT, H.dist(Math.max(0, J.x)));
         // the take-off verdict during the slow beat
         for (const tg of this.tags) { tg.t += 1 / 60; if (tg.t < tg.dur) HUD.tag(ctx, tg.big, tg.small, tg.col, G.W / 2, G.H * 0.8, G.clamp((tg.dur - tg.t) * 2, 0, 1)); }
         this.tags = this.tags.filter((t) => t.t < t.dur);

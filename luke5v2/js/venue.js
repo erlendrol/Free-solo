@@ -52,7 +52,11 @@
       const out = az - cw;
       let rise;
       if (x < 0) rise = -out * 0.28 * (1 - G.smooth((out - 30) / 60)) + Math.max(0, out - 90) * 0.32;
-      else { const k = x < H.outX ? 0.3 : 0.18; rise = out * k * G.smooth(out / 25) + Math.max(0, out - 120) * 0.25; }
+      else {
+        // the TV side (+z) of the landing hill is a gentle, open slope (clear for the side camera); the far side rises
+        const k = x < H.outX ? (z > 0 ? 0.13 : 0.3) : 0.18;
+        rise = out * k * G.smooth(out / 25) + Math.max(0, out - (z > 0 && x < H.outX ? 160 : 120)) * 0.25;
+      }
       // blend between the inrun ridge and the landing valley around the knoll
       if (x > -25 && x < 15) { const f = G.smooth((x + 25) / 40); const r0 = -out * 0.28 * (1 - G.smooth((out - 30) / 60)) + Math.max(0, out - 90) * 0.32; rise = G.lerp(r0, out * 0.3 * G.smooth(out / 25) + Math.max(0, out - 120) * 0.25, f); }
       const n = this.noise2(x * 0.012, z * 0.012) * 14 + this.noise2(x * 0.05, z * 0.05) * 3;
@@ -312,7 +316,7 @@
       mb.box([0.0, -0.02, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.06, 0.05, 1.85, [0.1, 0.35, 0.95, 0.9]);
       for (let z = -1.6; z <= 1.61; z += 0.4) { this.glow([0.05, 0.05, z], [0.4, 0.7, 1.0], 0.12, 0.45, 0.0025, 1); }
       // the coaches' stand on the +z side of the knoll (scaffold, a few figures, flags)
-      const cx = H.xAt(H.K * 0.3), cz = H.halfWidth(cx) + 9, cgy = this.terrainY(cx, cz);
+      const cx = H.xAt(H.K * 0.3), cz = -(H.halfWidth(cx) + 9), cgy = this.terrainY(cx, cz);
       const fy = H.groundY(cx) + 4;
       for (const [dx, dz] of [[-6, -2], [6, -2], [-6, 2], [6, 2]]) mb.beam([cx + dx, cgy - 1, cz + dz], [cx + dx, fy, cz + dz], 0.1, 0.1, COL.steel);
       mb.box([cx, fy, cz], [1, 0, 0], [0, 1, 0], [0, 0, 1], 6.5, 0.15, 2.4, COL.wood);
@@ -356,7 +360,7 @@
           this.glow(V3.madd([], p, d, 0.15), [1, 0.95, 0.85], 1.9, 1.15, 0.006, 0, mi * 7 + i * 2 + j);
         }
         // the beam (a cone into the snowy air)
-        if (this.Q.beams) this.beamCone(h, M.target, M.big ? 0.6 : 0.5, M.big ? 0.32 : 0.36, mi);
+        if (this.Q.beams) this.beamCone(h, M.target, M.big ? 0.6 : 0.5, M.big ? 0.24 : 0.27, mi);
       });
     }
     // an additive cone from p towards t: half angle ang (rad), intensity I
@@ -460,6 +464,7 @@
       // standing fans along the lower landing hill (behind the snow banks) and the outrun fences
       for (const side of [-1, 1]) for (let l = H.K * 0.85; l < H.L.lTr; l += 0.75) {
         const x = H.xAt(l), hw = H.halfWidth(x);
+        if (side > 0 && l < H.HS + 25) continue;    // the TV side stays clear for the side camera
         for (let k = 0; k < (crowdN >= 1 ? 3 : 2); k++) {
           if (r() < 0.35) continue;
           const z = side * (hw + 3.2 + k * 0.9 + r() * 0.3);
@@ -523,6 +528,24 @@
       mb.beam([x, H.outY, -w], [x, H.outY + 7, -w], 0.18, 0.18, COL.steel);
       mb.beam([x, H.outY, w], [x, H.outY + 7, w], 0.18, 0.18, COL.steel);
       this.sign('name' + H.id, [x, H.outY + 5.2, -w], [x, H.outY + 5.2, w], 2.0, true, null, true);
+      // the hill-record LED board beside the landing area past HS, on legs (its picture is a dynamic texture)
+      {
+        const rx = H.xAt(H.HS + 8), rz = -(H.halfWidth(rx) + 9), gy = this.terrainY(rx, rz), y0 = Math.max(gy + 2, H.groundY(rx) + 3);
+        const w = H.K > 160 ? 14 : 10, hh = w / 4;
+        mb.beam([rx - w * 0.35, gy - 1, rz], [rx - w * 0.35, y0, rz], 0.15, 0.15, COL.steel);
+        mb.beam([rx + w * 0.35, gy - 1, rz], [rx + w * 0.35, y0, rz], 0.15, 0.15, COL.steel);
+        mb.box([rx, y0 + hh / 2, rz - 0.2], [1, 0, 0], [0, 1, 0], [0, 0, 1], w / 2 + 0.3, hh / 2 + 0.3, 0.15, COL.dark);
+        const rb = new G.MeshBuilder('fx'); rb.need(4);
+        const c = [1, 1, 1, 1];
+        const a = rb.vFx(rx - w / 2, y0, rz, 0, 1, c, 1), b = rb.vFx(rx + w / 2, y0, rz, 1, 1, c, 1), cc = rb.vFx(rx + w / 2, y0 + hh, rz, 1, 0, c, 1), d = rb.vFx(rx - w / 2, y0 + hh, rz, 0, 0, c, 1);
+        rb.quadI(a, b, cc, d);
+        this.recordB = rb; this.recordPos = [rx, y0 + hh / 2, rz];
+      }
+      // big boards for the round numbers on the flying hill
+      if (H.id === 'fly') for (const dd of [150, 250]) {
+        const x = H.xAt(dd), hw = H.halfWidth(x), y = H.groundY(x);
+        for (const side of [-1, 1]) this.sign('d' + dd, [x - 2, y + 0.6, side * (hw + 3.2)], [x + 2, y + 0.6, side * (hw + 3.2)], 2, false);
+      }
       // wind flags along the landing hill (where the anemometers are)
       this.windFlags = H.sensors.map((sx, i) => { const z = (i % 2 ? 1 : -1) * (H.halfWidth(sx) + 6.5), gy = this.terrainY(sx, z); mb.beam([sx, gy, z], [sx, gy + 6, z], 0.05, 0.05, COL.white); return [sx, gy + 6, z]; });
       // fences along the landing hill and the outrun
@@ -546,6 +569,7 @@
         if (px > sx.x0 - 30 && px < sx.x1 + 40 && az < sx.w + 45) continue;          // stadium
         if (px > this.top.x - 18 && px < 6 && az < 16) continue;                     // under the inrun / tower
         if (Math.abs(px - this.judges.x) < 12 && Math.abs(pz - this.judges.z) < 10) continue;
+        if (pz > 0 && px > -15 && px < H.hsX + 40 && pz < this.hw(px) + 85) continue;          // the TV side stays open
         const clearing = this.noise2(px * 0.008 + 3, pz * 0.008) + this.noise2(px * 0.03, pz * 0.03) * 0.35;
         const dist = Math.hypot(px - H.kX * 0.6, pz);
         if (clearing < -0.25 || r() > 0.92 - dist / 1400) continue;
@@ -701,9 +725,10 @@
         world: E.mesh(this.world.data()), snow: E.mesh(this.snow.data()), far: E.mesh(this.far.data()), crowd: E.mesh(this.crowdB.data()),
         glows: E.mesh(this.fxB.data()), beams: E.mesh(this.beamB.data()), signs: E.mesh(this.texB.data()), town: E.mesh(this.townB.data()),
         sky: E.mesh(this.skyB.data()), stars: E.mesh(this.starsB.data()), aurora: E.mesh(this.auroraB.data()), snowfall: E.mesh(this.snowfallB.data()),
+        record: this.recordB ? E.mesh(this.recordB.data()) : null,
       };
       this.counts = {};
-      for (const k in this.meshes) this.counts[k] = Math.round(this.meshes[k].tris);
+      for (const k in this.meshes) if (this.meshes[k]) this.counts[k] = Math.round(this.meshes[k].tris);
       // free the CPU copies
       this.world = this.snow = this.far = this.crowdB = this.fxB = this.beamB = this.texB = this.townB = this.skyB = this.starsB = this.auroraB = this.snowfallB = null;
       return this;

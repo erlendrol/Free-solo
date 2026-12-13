@@ -82,7 +82,9 @@
       const v = st.v || 0, sp = G.clamp(v / 30, 0, 1.4), slow = st.slow == null ? 1 : st.slow;
       const inAir = st.phase === 'air', inrun = st.phase === 'inrun', onSnow = st.phase === 'landed' || st.phase === 'fall';
       // wind: louder and brighter with speed; muffled in slow motion
-      const wg = (inrun || inAir || onSnow ? sp * sp : 0) * (inAir ? 0.55 : 0.35);
+      // high above the snow the roar thins out and the air's song takes over (the floating feeling)
+      const high = inAir ? G.clamp((st.h || 0) / 7, 0, 1) : 0;
+      const wg = (inrun || inAir || onSnow ? sp * sp : 0) * (inAir ? 0.55 * (1 - 0.55 * high) : 0.35);
       this.set(this.wind.g.gain, wg * (0.6 + 0.4 * slow));
       this.set(this.wind.f.frequency, 250 + sp * 1700 * slow);
       this.set(this.wind2.g.gain, wg * 0.35);
@@ -90,7 +92,7 @@
       // the air's song in flight: pure in the sweet spot, rough when you sit back or dive
       const a = st.alpha || 30;
       const sweet = inAir && st.airT > 0.3 ? Math.exp(-Math.pow((a - 29) / 7, 2)) : 0;
-      this.set(this.whistle.g.gain, sweet * sp * 0.22 * slow);
+      this.set(this.whistle.g.gain, sweet * sp * (0.16 + 0.2 * high) * slow);
       this.set(this.whistle.f.frequency, (900 + v * 18 + (a - 29) * 14) * (0.7 + 0.3 * slow));
       this.set(this.rough.g.gain, inAir && st.airT > 0.3 ? (1 - sweet) * sp * 0.25 : 0);
       this.set(this.rough.f.frequency, 400 + Math.max(0, a - 29) * 25);

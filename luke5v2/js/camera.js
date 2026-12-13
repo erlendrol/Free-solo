@@ -42,8 +42,8 @@
       // which shot
       if (ph === 'gate') this.want('gate');
       else if (ph === 'inrun') this.want('inrun');
-      else if (ph === 'air') { if (this.shot === 'inrun' || this.shot === 'gate') this.cut('takeoff'); else if (this.shot === 'takeoff' && J.airT > (o.takeoffShot || 0.55)) this.cut('wire'); }
-      else if (ph === 'landed' || ph === 'fall') { if (this.shot !== 'outrun' && this.shot !== 'result' && this.shot !== 'crash' && J.phaseT > (ph === 'fall' ? 0.05 : 0.9)) this.cut(ph === 'fall' ? 'crash' : 'outrun'); }
+      else if (ph === 'air') { if (this.shot === 'inrun' || this.shot === 'gate') this.cut('takeoff'); else if (this.shot === 'takeoff' && J.airT > (o.takeoffShot || 0.55)) this.cut(o.side ? 'side' : 'wire'); }
+      else if (ph === 'landed' || ph === 'fall') { if (this.shot !== 'outrun' && this.shot !== 'result' && this.shot !== 'crash' && J.phaseT > (ph === 'fall' ? (this.shot === 'side' ? 1.2 : 0.05) : this.shot === 'side' ? 1.4 : 0.9)) this.cut(ph === 'fall' ? 'crash' : 'outrun'); }
       else if (ph === 'done') { if (this.shot !== 'result' && this.shot !== 'crash') this.cut('result'); }
       const p = [J.x, J.y, 0];
       switch (this.shot) {
@@ -83,6 +83,18 @@
           roll = G.clamp(-J.vy * 0.15, -4, 4) * 0;
           break;
         }
+        case 'side': {
+          // the classic side view: square on to the hill, a long lens, the slope's profile below the jumper
+          // just outside the snow bank, inside the line of floodlight masts
+          const cx = J.x + 7;
+          const D = H.halfWidth(Math.max(0, cx)) + 10;
+          const cy = G.lerp(J.y, H.groundY(J.x + 12), 0.38) + 1.2;
+          at = [cx, cy, 0];
+          const ground = o.V ? o.V.terrainY(cx, D) : -1e9;
+          eye = [cx, Math.max(cy + 1.5, ground + 2.2), D];
+          fov = 40;
+          break;
+        }
         case 'outrun': {
           // a stadium camera at the far end of the outrun, crowd in front; follows the jumper in
           const ex = H.outEndX - 6;
@@ -111,7 +123,8 @@
     want(name) { if (this.shot !== name) this.cut(name); }
     finish(eye, at, fov, roll, dt) {
       if (this.snapNext) { this.eye.snap(eye); this.at.snap(at); this.snapNext = false; this.fov = fov; }
-      const moving = this.shot === 'inrun' || this.shot === 'gate' || this.shot === 'replay-follow';
+      const moving = this.shot === 'inrun' || this.shot === 'gate';
+      if (this.shot === 'side') { this.eye.k = 9; this.at.k = 9; } else { this.eye.k = 5; this.at.k = 7; }
       const e = moving ? (this.eye.snap(eye), eye) : this.eye.step(eye, dt);
       const a = moving ? (this.at.snap(at), at) : this.at.step(at, dt);
       this.fov = G.damp(this.fov, fov, 6, dt);

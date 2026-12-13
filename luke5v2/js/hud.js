@@ -74,6 +74,16 @@
       H.t(ctx, G.fmt1(kmh), x + 18 * u, y + 19 * u, 22 * u, { w: 900 });
       H.t(ctx, label || 'km/t', x + 92 * u, y + 21 * u, 11 * u, { c: DIM });
     },
+    // in the air: height above the snow, speed, air time (and distance down the hill)
+    flight(ctx, h, kmh, t, d) {
+      const u = G.u, x = G.safe.l + 14 * u, y = G.H - G.safe.b - 50 * u, w = 286 * u;
+      H.plate(ctx, x, y, w, 36 * u);
+      const col = (lbl, val, cx) => { H.t(ctx, lbl, cx, y + 11 * u, 8.5 * u, { c: DIM, w: 800, sp: 1 }); H.t(ctx, val, cx, y + 25 * u, 15 * u, { w: 900 }); };
+      col('HØYDE', G.fmt1(h) + ' m', x + 18 * u);
+      col('FART', Math.round(kmh) + ' km/t', x + 86 * u);
+      col('TID', G.fmt1(t) + ' s', x + 168 * u);
+      col('UNDER DEG', Math.round(d) + ' m', x + 222 * u);
+    },
     tag(ctx, big, small, col, x, y, alpha) {
       const u = G.u, fs = 22 * u;
       const tw = Math.max(UI.measure(ctx, big, fs, 900), small ? UI.measure(ctx, small, 12 * u, 700) : 0) + 44 * u;
