@@ -162,7 +162,7 @@ ok(races.stavrandomt > races.stavnovicet && races.stavnovicet > races.stavgoodt 
   for (const scheme of ['stav', 'drag']) for (const lv of ['novice', 'good', 'expert']) sk[scheme + lv] = mean([31, 32, 33, 34].map((seed) => { const o = BI.botRace({ seed, ski: lv, shoot: 'expert', scheme }); return o.P.total - o.P.rangeT[0] - o.P.rangeT[1] - (o.P.misses[0] + o.P.misses[1]) * 28; }));
   for (const scheme of ['stav', 'drag']) console.log(`    ski time only, ${scheme}: novice ${T(sk[scheme + 'novice'])}, good ${T(sk[scheme + 'good'])}, expert ${T(sk[scheme + 'expert'])}`);
   const sp = (s) => sk[s + 'novice'] - sk[s + 'expert'];
-  ok(sp('stav') >= sp('drag') && (sk.stavgood - sk.stavexpert) > 2 * (sk.draggood - sk.dragexpert), `scheme choice: novice-to-expert ski spread STAV ${T(sp('stav'))} vs DRAG ${T(sp('drag'))}; STAV good -> expert ${T(sk.stavgood - sk.stavexpert)}, DRAG ${T(sk.draggood - sk.dragexpert)} (the higher ceiling)`);
+  ok(sp('stav') > sp('drag') * 1.15 && (sk.stavgood - sk.stavexpert) > 2 * (sk.draggood - sk.dragexpert), `scheme choice: novice-to-expert ski spread STAV ${T(sp('stav'))} vs DRAG ${T(sp('drag'))}; STAV good -> expert ${T(sk.stavgood - sk.stavexpert)}, DRAG ${T(sk.draggood - sk.dragexpert)} (the higher ceiling)`);
 }
 {
   // no input on the skis (only the range is shot by a bot): the skier still gets round
