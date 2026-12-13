@@ -359,7 +359,7 @@
       this.V = G.getVenue(this.hill.id);
       G.R.setVenue(this.V);
       this.cam = p.cam || 'side';
-      this.jumper = new G.Jumper();
+      this.jumper = new G.Jumper({ num: 31 });
       this.pose = p.pose || 'fly';
       this.t = +(p.t || 0);
     },

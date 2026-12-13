@@ -37,6 +37,8 @@
   };
 
   const lerp = G.lerp, clamp = G.clamp;
+  // the figures: vertices per detail level, the most the rivals may use in a frame, the time all figures may take (ms)
+  const FIG_COST = [800, 3080, 6600], FIG_MAX = 24000, FIG_MS = 3;
   const ease = (t) => G.smooth(t);
 
   const EV = {
@@ -876,7 +878,7 @@
           const x = BI.laneX(RV.lane), pl = { x, y: 0.03, z: BI.MAT_Z, hx: 0, hz: -1, grade: 0 };
           const J = BI.poseJoints({ mode: this.prac.pos === 'prone' ? 'prone' : 'standing', aim: [0, 0] });
           D.light(this.lights([x, 1, BI.MAT_Z]), 0.3);
-          BI.drawSkier(D, J, pl, { suit: BI.NATS.NOR, hat: [0.75, 0.08, 0.12, 0] }, 1);
+          BI.drawSkier(D, J, pl, { suit: BI.NATS.NOR, hat: [0.75, 0.08, 0.12, 0] }, 2);
         }
       }
       // the elk
@@ -927,7 +929,7 @@
         if (this.lastJ && this.poseBlend < 1) J = BI.blendJoints(this.lastJ, J, this.poseBlend);
         this.lastJ = J; this.lastMode = mode;
         const roll = clamp(-pg.curv * P.body.v * P.body.v * 0.012, -0.35, 0.35);
-        list.push({ me: true, J, pl: { x: pg.x, y: pg.y, z: pg.z, hx: pg.hx, hz: pg.hz, grade: pg.grade, roll }, look: { suit: BI.NATS.NOR, hat: [0.75, 0.08, 0.12, 0] }, bib: P.bib, A: P });
+        list.push({ me: true, J, pl: { x: pg.x, y: pg.y, z: pg.z, hx: pg.hx, hz: pg.hz, grade: pg.grade, roll }, look: { suit: BI.NATS.NOR, hat: [0.75, 0.08, 0.12, 0], num: P.bib }, bib: P.bib, A: P });
       } else if (P.state === 'mat' || P.state === 'up') {
         const st = race.rangeStage, x = BI.laneX(P.lanes[st]), R = race.range;
         let mode = st === 0 ? 'prone' : 'standing';
@@ -935,7 +937,7 @@
         const tIn = R ? R.t : 99;
         if (P.state === 'mat' && tIn < 1.6) J = BI.blendJoints(BI.poseJoints({ mode: 'glide' }), J, ease(tIn / 1.6));
         if (P.state === 'up') J = BI.blendJoints(J, BI.poseJoints({ mode: 'glide' }), ease(race.upT / 1.6));
-        list.push({ me: true, J, pl: { x, y: 0.03, z: BI.MAT_Z + (st === 0 ? 0.55 : 0), hx: 0, hz: -1, grade: 0 }, look: { suit: BI.NATS.NOR, hat: [0.75, 0.08, 0.12, 0] }, bib: P.bib, A: P });
+        list.push({ me: true, J, pl: { x, y: 0.03, z: BI.MAT_Z + (st === 0 ? 0.55 : 0), hx: 0, hz: -1, grade: 0 }, look: { suit: BI.NATS.NOR, hat: [0.75, 0.08, 0.12, 0], num: P.bib }, bib: P.bib, A: P });
       }
       // the rivals around the camera
       const eye = cam.eye, fwd = V3.norm([], V3.sub([], cam.at, cam.eye));
@@ -979,15 +981,34 @@
         else J = BI.poseJoints({ mode: c.mode, ph, leg, effort: 0.9 });
         const roll = clamp(-c.curv * (c.v || 6) * (c.v || 6) * 0.012, -0.3, 0.3);
         const nat = BI.NATS[c.A.nat] || BI.NATS.NOR;
-        list.push({ J, pl: { x: c.pos[0], y: c.pos[1], z: c.pos[2], hx: c.hd[0], hz: c.hd[1], grade: c.grade, roll }, look: { suit: nat, hat: nat[1] }, bib: c.A.bib, A: c.A, d: c.d, lod: c.d > 45 ? 0.3 : 1 });
+        // (detail by distance: the full figure only close to the camera)
+        list.push({ J, pl: { x: c.pos[0], y: c.pos[1], z: c.pos[2], hx: c.hd[0], hz: c.hd[1], grade: c.grade, roll }, look: { suit: nat, hat: nat[1], num: c.A.bib }, bib: c.A.bib, A: c.A, d: c.d, lod: c.d > 32 ? 0 : c.d > 9 ? 1 : 2 });
       }
       this.visible = list;
+      // (the figures are rebuilt every frame. You are always drawn in full; the others share a budget of vertices,
+      // nearest first, that follows how fast this device builds them - a crowded range must not cost the frame rate.
+      // FIG_COST = the vertices of a figure at detail 0 / 1 / 2)
+      const fq = G.q().fig, cap = fq > 1 ? 2 : fq > 0 ? 1 : 0;
+      let left = G.capture ? FIG_MAX : clamp(FIG_MS / (this.figRate || 1e-4) - FIG_COST[2], 3000, FIG_MAX);
+      let rest = 0;
+      for (const it of list) if (!it.me) rest++;
+      const n0 = D.n, t0 = performance.now();
       for (const it of list) {
         const p = [it.pl.x, it.pl.y + 1, it.pl.z];
+        let lod = fq > 0 ? 2 : 1;
+        if (!it.me) {
+          rest--;
+          lod = Math.min(it.lod, cap);
+          while (lod > 0 && FIG_COST[lod] + rest * FIG_COST[0] > left) lod--;
+          left -= FIG_COST[lod];
+        }
         D.light(this.lights(p), 0.35);
-        BI.drawSkier(D, it.J, it.pl, it.look, it.lod || 1);
+        BI.drawSkier(D, it.J, it.pl, it.look, lod);
         if ((it.d || 0) < 60) this.shadowFor([it.pl.x, it.pl.y, it.pl.z], 1.7, 0.42, (it.pl.grade || 0) * BI.VEX);
       }
+      // (timers are coarse on some browsers: measure over many frames before trusting the rate)
+      this.figT = (this.figT || 0) + performance.now() - t0; this.figN = (this.figN || 0) + D.n - n0;
+      if (this.figN > 120000) { const r = this.figT / this.figN; this.figRate = this.figRate ? (this.figRate + r) / 2 : r; this.figT = this.figN = 0; }
     },
     // ======================================================================== render (2D)
     render(ctx) {

@@ -697,7 +697,7 @@
         const relY = C.REL_Y;
         const tAfter = S === 'run' ? this.m.sim.t : 9;
         const k = G.smooth((tAfter - 0.4) / 1.4);
-        out.push({ team, x: -0.06 - 0.9 * k, z: -(relY - 0.86 + Math.min(1.1, tAfter * 0.8)), yaw: yawDown - 0.5 * k, pose: Pe.blend(P.after, P.stand, k) });
+        out.push({ team, x: -0.06 - 0.9 * k, z: -(relY - 0.86 + Math.min(1.1, tAfter * 0.8)), yaw: yawDown - 0.5 * k, pose: k >= 1 ? P.stand : Pe.blend(P.after, P.stand, k) });
         // sweepers alongside the stone (until it is past the tee line)
         const s = m.sim, id = this.runId;
         let sx = 0, sy = C.HOG, moving = false;
@@ -719,6 +719,8 @@
             const tgt = [side * 1.95, -(-3.4 - k2 * 0.4)], cur = this.swPos[k2] || tgt;
             const k = Math.min(1, (dt || 0.016) * 2.2);
             cur[0] += (tgt[0] - cur[0]) * k; cur[1] += (tgt[1] - cur[1]) * k;
+            // (arrived: stand still, so the figure is not rebuilt every frame)
+            if (Math.abs(tgt[0] - cur[0]) + Math.abs(tgt[1] - cur[1]) < 0.004) { cur[0] = tgt[0]; cur[1] = tgt[1]; }
             this.swPos[k2] = cur;
             out.push({ team, x: cur[0], z: cur[1], yaw: yawUp + side * 0.5, pose: this.cheer > 0.5 ? P.cheer : P.watch });
           }

@@ -21,11 +21,15 @@
   G.VCOL = COL;
 
   class Venue {
+    static get CUT() { return 0.7; }
     constructor(H, Q) {
       this.H = H; this.Q = Q || { trees: 1, crowd: 1, terrain: 1, beams: 1 };
       this.rng = G.RNG(4242 + H.K);
       const I = H.I;
       this.topS = I.top; this.top = H.inrun(I.top);
+      // the track's height over x (uphill of the edge), for the ground under it
+      this.deck = [];
+      for (let s = 0; s <= I.top + 0.01; s += 0.5) { const P = H.inrun(Math.min(s, I.top)); this.deck.push([P.x, P.y]); }
       this.outEndX = H.endX;
       this.cx = H.kX * 0.8;   // the venue's centre (fog glow)
       this.lights = []; this.beams = []; this.glows = []; this.signQuads = [];
@@ -34,8 +38,23 @@
     }
     // ---------- terrain height ----------
     hw(x) { return x >= 0 ? this.H.halfWidth(x) : 2.3; }
-    // the natural hillside under the inrun (gentler than the inrun: the bridge rises from it)
-    hillside(x) { const H = this.H; return H.groundY(0) - x * Math.tan(27 * Math.PI / 180) - (x < this.top.x - 20 ? (this.top.x - 20 - x) * 0.25 : 0); }
+    // the track's height at x (x <= 0; clamped to the edge and the top)
+    deckY(x) {
+      const D = this.deck;
+      let lo = 0, hi = D.length - 1;
+      if (x >= D[0][0]) return D[0][1];
+      if (x <= D[hi][0]) return D[hi][1];
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (D[m][0] > x) lo = m; else hi = m; }
+      return D[lo][1] + (D[hi][1] - D[lo][1]) * (x - D[lo][0]) / (D[hi][0] - D[lo][0]);
+    }
+    // the hillside under the inrun. The natural slope is steeper than the lower inrun and gentler than the upper: up
+    // high the track is a bridge on pillars, lower down it lies in a cut, with the snow CUT m below the track (the
+    // natural slope alone would bury the track from the table to a third of the way up)
+    hillside(x) {
+      const H = this.H;
+      const nat = H.groundY(0) - x * Math.tan(27 * Math.PI / 180) - (x < this.top.x - 20 ? (this.top.x - 20 - x) * 0.25 : 0);
+      return x < 0 && x > this.top.x ? Math.min(nat, this.deckY(x) - Venue.CUT) : nat;
+    }
     baseY(x) {
       const H = this.H;
       if (x >= 0) return x <= H.endX ? H.groundY(x) : H.groundY(H.endX) + Math.sin((x - H.endX) * 0.004) * 6 - Math.min(40, (x - H.endX) * 0.05);

@@ -1,12 +1,18 @@
 'use strict';
-/* JUMPER — the athlete: an articulated low-poly model (helmet + visor, suit with stripes, bib, gloves, boots, skis with
-   bent tips) posed by forward kinematics from the jump state, plus a Verlet rag doll for crashes (skis release and
-   tumble on their own). Written into one dynamic vertex buffer per frame (~500 vertices).
+/* JUMPER — the athlete: an articulated figure (helmet and goggles, a jump suit with panels, the bib and its start
+   number, gloves, high boots in their bindings, long skis with bent tips) posed by forward kinematics from the jump
+   state, plus a Verlet rag doll for crashes (skis release and tumble on their own). The body is sculpted with the
+   figure kit (figure.js) into one dynamic vertex buffer per frame (about 6000 vertices).
    Body frame: origin at the bindings (the physics point), x along the skis, y up from the skis, z to the right. */
 (function () {
   const G = window.G;
-  const V3 = G.v3;
+  const V3 = G.v3, F = G.Fig;
   const D2R = Math.PI / 180;
+  const SKIN = [0.9, 0.7, 0.58], GLOVE = [0.07, 0.07, 0.09], BOOT = [0.1, 0.1, 0.12], SOLE = [0.03, 0.03, 0.035], LENS = [0.1, 0.14, 0.26], NUM = [0.06, 0.06, 0.08];
+  const SKI_BASE = [0.03, 0.03, 0.04], SKI_EDGE = [0.16, 0.16, 0.18], SKI_PLATE = [0.12, 0.12, 0.14], BIND = [0.7, 0.7, 0.72], BIND2 = [0.5, 0.5, 0.54];
+  const CUFF = [[0, 0.058, 0.066, 0.004], [0.45, 0.06, 0.066, 0.004], [0.85, 0.062, 0.066, 0.004], [1, 0.057, 0.06, 0.004]];
+  // p + a * s + b * t (+ c * u)
+  const off = (p, a, s, b, t, c, u) => (c ? [p[0] + a[0] * s + b[0] * t + c[0] * u, p[1] + a[1] * s + b[1] * t + c[1] * u, p[2] + a[2] * s + b[2] * t + c[2] * u] : [p[0] + a[0] * s + b[0] * t, p[1] + a[1] * s + b[1] * t, p[2] + a[2] * s + b[2] * t]);
 
   // segment lengths (m)
   const SEG = { shin: 0.47, thigh: 0.46, torso: 0.56, neck: 0.12, head: 0.13, uarm: 0.31, farm: 0.3, hip: 0.13, sh: 0.2, ski: 2.5, skiFront: 1.43 };
@@ -37,12 +43,10 @@
     constructor(look) {
       look = look || {};
       this.look = Object.assign({ suit: [0.78, 0.08, 0.12], suit2: [0.95, 0.95, 0.97], suit3: [0.1, 0.2, 0.55], helmet: [0.95, 0.95, 0.97], ski: [0.95, 0.95, 0.95], skiTip: [0.8, 0.1, 0.12], bib: [0.97, 0.97, 0.97] }, look);
-      this.mb = new G.MeshBuilder('world', { cap: 1024 });
-      this.parts = [];
+      this.sink = new F.Sink(12000);
       this.J = {};            // joints in body frame
       this.W = {};            // joints in world space
       this.rag = null;
-      this.mesh = null;
     }
     // joints in the body frame from a pose; telemark: + = left foot forward
     solve(P) {
@@ -120,120 +124,78 @@
       return W;
     }
     // ---------- mesh ----------
+    // the athlete from the world joints, sculpted with the figure kit (figure.js): a jump suit with side panels and
+    // a yoke, the bib with the start number, helmet and goggles, gloves, high boots in their bindings, the skis
     build(W, ghost) {
-      const mb = this.mb, L = this.look;
-      mb.chunks.length = 0; mb.newChunk(1024);
-      const col = (c, gloss) => [c[0], c[1], c[2], 0];
-      const gl = (g) => [g, 0, 0, 1];      // a_lig.r = gloss for the jumper shader
-      // a limb: tapered box between a and b with radii ra, rb (square section), oriented by a hint vector
-      const limb = (a, b, ra, rb, c, g, hint) => {
-        const ax = V3.sub([], b, a), len = V3.len(ax);
-        if (len < 1e-4) return;
-        V3.scale(ax, ax, 1 / len);
-        const h = hint || W.right;
-        let az = V3.cross([], ax, h); if (V3.len(az) < 1e-3) az = V3.cross([], ax, [0, 1, 0]); V3.norm(az, az);
-        const ay = V3.cross([], az, ax);
-        const c0 = V3.lerp([], a, b, 0.5);
-        mb.light = gl(g || 0.15);
-        mb.box(c0, ax, ay, az, len / 2 + Math.min(ra, rb) * 0.4, ra, ra, col(c), { taperX: 1, taperZ: 1 });
-        mb.light = null;
-      };
-      // a rounded segment: an 8-sided tapered tube with smooth normals (elliptic section w x d), open ends
-      // (every face is a quad, so the fixed quad index pattern still fits)
-      const tube = (a, b, w0, d0, w1, d1, c, g, hint, n) => {
-        n = n || 8;
-        const ax = V3.sub([], b, a), len = V3.len(ax);
-        if (len < 1e-4) return;
-        V3.scale(ax, ax, 1 / len);
-        const h = hint || W.right;
-        let az = V3.norm([], V3.cross([], h, ax)); if (!isFinite(az[0]) || V3.len(az) < 0.5) az = V3.norm([], V3.cross([], [0, 1, 0], ax));
-        const ay = V3.cross([], ax, az);
-        mb.light = gl(g || 0.2);
-        // extend a little past both joints so neighbours overlap (no gaps at the elbows and knees)
-        const A = V3.madd([], a, ax, -Math.min(w0, d0) * 0.5), B = V3.madd([], b, ax, Math.min(w1, d1) * 0.35);
-        const ring = (P, w, d, k) => { const ca = Math.cos(k / n * Math.PI * 2), sa = Math.sin(k / n * Math.PI * 2); return [P[0] + az[0] * ca * w + ay[0] * sa * d, P[1] + az[1] * ca * w + ay[1] * sa * d, P[2] + az[2] * ca * w + ay[2] * sa * d, az[0] * ca / w + ay[0] * sa / d, az[1] * ca / w + ay[1] * sa / d, az[2] * ca / w + ay[2] * sa / d]; };
-        const C = col(c);
-        mb.need(n * 4);
-        for (let k = 0; k < n; k++) {
-          const p0 = ring(A, w0, d0, k), p1 = ring(A, w0, d0, k + 1), p2 = ring(B, w1, d1, k + 1), p3 = ring(B, w1, d1, k);
-          const i0 = mb.vWorld(p0[0], p0[1], p0[2], p0[3], p0[4], p0[5], C), i1 = mb.vWorld(p1[0], p1[1], p1[2], p1[3], p1[4], p1[5], C);
-          const i2 = mb.vWorld(p2[0], p2[1], p2[2], p2[3], p2[4], p2[5], C), i3 = mb.vWorld(p3[0], p3[1], p3[2], p3[3], p3[4], p3[5], C);
-          mb.quadI(i0, i1, i2, i3);
-        }
-        mb.light = null;
-      };
-      // tapered torso / segments via box with taper along y: use a beam-like box where "top" = b end
-      const seg = (a, b, w0, d0, w1, d1, c, g, hint) => {
-        const ax = V3.sub([], b, a), len = V3.len(ax);
-        if (len < 1e-4) return;
-        V3.scale(ax, ax, 1 / len);
-        const h = hint || W.right;
-        let az = V3.norm([], V3.cross([], h, ax)); if (!isFinite(az[0])) az = [0, 0, 1];
-        const ax2 = V3.cross([], ax, az);
-        mb.light = gl(g || 0.2);
-        mb.box(V3.lerp([], a, b, 0.5), ax2, ax, az, d0, len / 2, w0, col(c), { taperX: d1 / d0, taperZ: w1 / w0 });
-        mb.light = null;
-      };
-      const suit = L.suit, s2 = L.suit2, s3 = L.suit3;
-      // skis
+      const S = this.sink.begin(), L = this.look;
+      const right = W.right, suit = L.suit, s2 = L.suit2, s3 = L.suit3;
+      // (full detail, except on the lowest quality step and for the ghost)
+      F.lod = ghost || G.q().fig < 1 ? 1 : 2;
+      // skis, bindings and boots (each ski has its own frame: the V turns them)
       for (const k of ['l', 'r']) {
         const t0 = W[k + 'tail'], t1 = W[k + 'tip'];
-        const d = V3.norm([], V3.sub([], t1, t0)), up = W.up, r = V3.norm([], V3.cross([], d, up));
-        const u2 = V3.cross([], r, d);
-        const len = V3.dist(t0, t1);
-        mb.light = gl(0.6);
-        mb.box(V3.lerp([], t0, t1, 0.47), d, u2, r, len * 0.47, 0.018, 0.058, col(L.ski));
-        // bent tip
-        const tipA = V3.madd([], t1, d, -0.12), tipB = V3.madd(V3.madd([], t1, d, 0.1), u2, 0.09);
-        const td = V3.norm([], V3.sub([], tipB, tipA)), tu = V3.norm([], V3.cross([], r, td));
-        mb.box(V3.lerp([], tipA, tipB, 0.5), td, tu, r, V3.dist(tipA, tipB) / 2, 0.018, 0.058, col(L.skiTip));
-        // the binding / boot
+        const d = V3.norm([], V3.sub([], t1, t0)), r = V3.norm([], V3.cross([], d, W.up)), u2 = V3.cross([], r, d);
+        const len = V3.dist(t0, t1), bind = len - SEG.skiFront;
+        const base = V3.madd([], t0, u2, -0.008);
+        const sprof = [[0, 0.044, 0.012, 0.004], [0.06, 0.054, 0.003, 0.006], [0.5, 0.056, 0, 0.007], [bind - 0.22, 0.054, 0, 0.008], [bind + 0.32, 0.054, 0, 0.008], [len * 0.8, 0.057, 0, 0.006],
+          [len - 0.3, 0.058, 0.002, 0.006], [len - 0.17, 0.058, 0.014, 0.005], [len - 0.07, 0.055, 0.042, 0.005], [len + 0.02, 0.046, 0.088, 0.004], [len + 0.09, 0.03, 0.128, 0.004]];
+        // top: the ski's colour with coloured ends and a dark plate under the boot; dark edges, a black base
+        F.plank(S, base, d, u2, r, sprof, L.ski, 0.7, (i, j) => (j === 2 ? SKI_BASE : j !== 0 ? SKI_EDGE : i === 3 ? SKI_PLATE : i <= 0 || i >= 6 ? L.skiTip : i === 5 ? s3 : null));
         const foot = W[k + 'foot'], ank = W[k + 'ankle'];
-        mb.light = gl(0.5);
-        mb.box(V3.madd(V3.lerp([], foot, ank, 0.3), d, 0.03), d, u2, r, 0.16, 0.08, 0.06, col([0.08, 0.08, 0.1]));
-        mb.light = null;
+        const sole = V3.madd([], foot, u2, -0.034);
+        // the binding: a toe piece, a heel block and the rod that holds the heel
+        F.box(S, off(sole, d, 0.235, u2, 0.012), r, u2, d, 0.04, 0.014, 0.03, BIND, 0.6);
+        F.box(S, off(sole, d, -0.135, u2, 0.016), r, u2, d, 0.03, 0.018, 0.022, BIND, 0.6);
+        F.tube(S, off(sole, d, -0.14, u2, 0.03), off(sole, d, -0.3, u2, 0.004), 0.006, 0.006, 5, BIND2, 0.8);
+        // the boot: a shoe with a high cuff up the shin
+        F.shoe(S, sole, d, u2, r, L.boot || BOOT, 0.45, { len: 0.31, w: 0.054, h: 0.105, back: 0.1, soleCol: SOLE });
+        const sh = V3.norm([], V3.sub([], W[k + 'knee'], ank));
+        F.limb(S, V3.madd([], ank, sh, -0.06), V3.madd([], ank, sh, 0.15), right, CUFF, 10, L.boot || BOOT, 0.45, 0, 1, { paint: (i) => (i === 2 ? s2 : null) });
       }
-      // legs: rounded, a white stripe down the outside of the thigh, boots
+      // legs: a stripe down the outside, the hips a little closer than the physics has them
       for (const k of ['l', 'r']) {
-        const sd = k === 'l' ? -1 : 1;
-        tube(W[k + 'ankle'], W[k + 'knee'], 0.058, 0.064, 0.066, 0.072, suit, 0.25);
-        tube(W[k + 'knee'], W[k + 'hip'], 0.072, 0.08, 0.088, 0.095, suit, 0.25);
-        const off = V3.scale([], W.right, sd * 0.082);
-        tube(V3.add([], W[k + 'knee'], off), V3.add([], W[k + 'hip'], V3.scale([], W.right, sd * 0.095)), 0.008, 0.03, 0.008, 0.034, s2, 0.3, null, 4);
+        const a0 = k === 'l' ? 0.5 : 0;
+        // (not over the joints, and not where the thigh meets the hips: overlapping parts keep one colour)
+        const on = (a) => Math.abs(((a - a0 + 1.5) % 1) - 0.5) < 0.085;
+        F.leg(S, V3.lerp([], W.pel, W[k + 'hip'], 0.74), W[k + 'knee'], W[k + 'ankle'], right, 'suit', suit, 0.22, {
+          thigh: { paint: (i, j, a, cap) => (i > 0 && !cap && on(a) ? s2 : null) }, shin: { paint: (i, j, a, cap) => (!cap && on(a) ? s2 : null) },
+        });
       }
-      // torso: wider at the shoulders, a coloured band, the bib with a number field
-      const fwdT = V3.norm([], V3.sub([], W.chest, W.pel));
-      const front = V3.norm([], V3.cross([], W.right, fwdT));
-      tube(W.pel, W.chest, 0.15, 0.105, 0.185, 0.11, suit, 0.28, W.right, 10);
-      tube(V3.madd([], W.pel, fwdT, 0.18), V3.madd([], W.pel, fwdT, 0.27), 0.158, 0.11, 0.165, 0.112, s3, 0.3, W.right, 10);
-      tube(V3.madd([], V3.lerp([], W.pel, W.chest, 0.4), front, 0.07), V3.madd([], V3.lerp([], W.pel, W.chest, 0.88), front, 0.074), 0.11, 0.045, 0.12, 0.045, L.bib, 0.1, W.right, 6);
-      // arms + gloves
+      // the trunk: panels down the flanks, a yoke over the shoulders, the bib front and back
+      const shc = V3.lerp([], W.lsh, W.rsh, 0.5);
+      const bib = L.bib;
+      F.torso(S, W.pel, shc, right, V3.sub([], W.rsh, W.lsh), 'suit', suit, 0.22, {
+        paint: (i, j, a) => {
+          const side = Math.min(Math.abs(a), Math.abs(a - 0.5), Math.abs(a - 1)) < 0.07;
+          if (i >= 6) return s3;
+          if (i >= 3 && !side && (Math.abs(a - 0.25) < 0.15 || Math.abs(a - 0.75) < 0.15)) return bib;
+          return side && i > 1 ? s2 : null;
+        },
+      });
+      const T = F.TOR, mid = V3.madd([], W.pel, T.ax, T.len * 0.68);
+      if (L.num != null && !ghost) {
+        F.number(S, mid, V3.scale([], T.u, -1), T.v, T.ax, 0.18, 0.13, 0.14, L.num, 0.13, NUM);
+        F.number(S, mid, T.u, V3.scale([], T.v, -1), T.ax, 0.18, 0.115, 0.12, L.num, 0.13, NUM);
+      }
+      // arms and gloves
       for (const k of ['l', 'r']) {
-        tube(W[k + 'sh'], W[k + 'elb'], 0.047, 0.047, 0.041, 0.041, suit, 0.25, front);
-        tube(W[k + 'elb'], W[k + 'hand'], 0.04, 0.04, 0.034, 0.034, suit, 0.25, front);
+        const a0 = k === 'l' ? 0.5 : 0;
+        const stripe = (i, j, a, cap) => (!cap && Math.abs(((a - a0 + 1.5) % 1) - 0.5) < 0.09 ? s2 : null);
+        F.arm(S, W[k + 'sh'], W[k + 'elb'], W[k + 'hand'], right, 'suit', suit, 0.22, { upper: { paint: (i, j, a, cap) => (i < 1 ? s3 : stripe(i, j, a, cap)) }, fore: { paint: stripe } });
         const hd = V3.norm([], V3.sub([], W[k + 'hand'], W[k + 'elb']));
-        tube(W[k + 'hand'], V3.madd([], W[k + 'hand'], hd, 0.11), 0.042, 0.024, 0.03, 0.018, [0.06, 0.06, 0.08], 0.3, front, 6);
+        let palm = V3.cross([], hd, right); if (V3.len(palm) < 0.2) palm = T.v;
+        F.hand(S, W[k + 'hand'], hd, V3.norm(palm, palm), GLOVE, 0.3, true);
       }
-      // neck, a round helmet (three bands), the visor
-      const hdir = V3.norm([], V3.sub([], W.head, W.neck));
-      tube(W.chest, W.neck, 0.05, 0.05, 0.045, 0.045, suit, 0.2);
-      const hc = V3.madd([], W.head, hdir, 0.03);
-      tube(V3.madd([], hc, hdir, -0.11), V3.madd([], hc, hdir, -0.03), 0.07, 0.075, 0.11, 0.12, L.helmet, 0.9, W.right, 10);
-      tube(V3.madd([], hc, hdir, -0.03), V3.madd([], hc, hdir, 0.06), 0.11, 0.12, 0.1, 0.11, L.helmet, 0.9, W.right, 10);
-      tube(V3.madd([], hc, hdir, 0.06), V3.madd([], hc, hdir, 0.13), 0.1, 0.11, 0.035, 0.04, L.suit3 || L.helmet, 0.9, W.right, 10);
-      const hf = V3.norm([], V3.cross([], W.right, hdir));
-      tube(V3.madd(V3.madd([], hc, hf, 0.085), hdir, -0.035), V3.madd(V3.madd([], hc, hf, 0.09), hdir, 0.035), 0.09, 0.035, 0.085, 0.03, [0.04, 0.05, 0.09], 1.0, W.right, 6);
-      return mb;
+      // the head: the collar, the face under the goggles, the helmet
+      const hup = V3.norm([], V3.sub([], W.head, W.neck));
+      let hr = V3.madd([], right, hup, -V3.dot(right, hup)); V3.norm(hr, hr);
+      const hf = V3.cross([], hup, hr);
+      const hc = V3.madd([], W.neck, hup, 0.06);
+      F.head(S, hc, hup, hr, hf, { k: 1.14, skin: L.skin || SKIN, neck: V3.madd([], shc, T.ax, T.len * 0.1), neckCol: suit, helmet: { col: L.helmet, stripe: s3, lens: LENS } });
+      return S;
     }
-    // every part is made of box faces (quads), so one fixed quad index pattern serves any pose
-    upload() {
-      const c = this.mb.chunks[0], S = G.LAYOUT.world.stride;
-      if (!this.mesh) this.mesh = G.gl3d.mesh({ layout: 'world', chunks: [{ buf: new ArrayBuffer(2000 * S), idx: makeIdx(2000) }] }, true);
-      const n = Math.min(c.n, 2000);
-      G.gl3d.updateMesh(this.mesh, new Uint8Array(c.buf, 0, n * S));
-      this.count = (n >> 2) * 6;
-    }
-    draw() { if (this.mesh && this.count) G.gl3d.draw(this.mesh, null, this.count); }
+    upload() { this.sink.upload(); }
+    draw() { this.sink.draw(); }
 
     // ---------- rag doll ----------
     startRag(W, vel, spin, seed) {
@@ -335,11 +297,6 @@
       W.up = up; W.right = right; W.fwd = V3.norm([], V3.cross([], up, right));
       return W;
     }
-  }
-  function makeIdx(nv) {
-    const idx = new Uint16Array(nv / 4 * 6);
-    for (let i = 0, v = 0; i < idx.length; i += 6, v += 4) { idx[i] = v; idx[i + 1] = v + 1; idx[i + 2] = v + 2; idx[i + 3] = v; idx[i + 4] = v + 2; idx[i + 5] = v + 3; }
-    return idx;
   }
   G.Jumper = Jumper;
 

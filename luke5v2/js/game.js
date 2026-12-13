@@ -42,7 +42,7 @@
       if (this.mode === 'demo') this.bot = new G.Bot(J, this.C, p.skill && G.BOT_SKILLS[p.skill] ? p.skill : (p.skillObj || 'expert'), this.seed);
       this.dir = new G.Director(H, this.V);
       const look = this.mode === 'demo' && p.look ? p.look : G.PLAYER.look;
-      this.model = new G.Jumper(look);
+      this.model = new G.Jumper(Object.assign({ num: this.mode === 'contest' ? 31 : this.mode === 'demo' ? p.num : 1 }, look));
       this.fx = new G.FX();
       this.fx.onBoom = (q) => G.audio.sfx('boom', { pan: G.clamp((q[2]) / 60, -1, 1) });
       this.acc = 0; this.evI = 0; this.ts = 1; this.slowT = 0; this.slowK = 1; this.state = 'live'; this.stateT = 0;
@@ -508,7 +508,7 @@
         if (gf && gf[1] === 2) {
           const GM = this.ghost.model;
           const o = { airT: J.t - J.edgeT, tPhase: 1 };
-          GM.solve(G.poseFor(gf, o)); GM.place([gf[2], gf[3], 0.9], gf[4]); GM.worldJoints(); GM.build(GM.W);
+          GM.solve(G.poseFor(gf, o)); GM.place([gf[2], gf[3], 0.9], gf[4]); GM.worldJoints(); GM.build(GM.W, true);
           ghostOn = 0.6;
         }
       }

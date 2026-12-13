@@ -15,7 +15,7 @@
       this.P = G.biPrograms();
       this.noise = E.texture(G.TEX.noise(256), { repeat: true });
       this.crowdTex = E.texture(G.TEX.crowd(), {});
-      this.dyn = new BI.DynBuf(32000);
+      this.dyn = new BI.DynBuf(64000);
       const fxS = G.LAYOUT.fx.stride;
       // particles (points) and shadows (quads)
       this.parts = E.mesh({ layout: 'fx', chunks: [{ buf: new ArrayBuffer(3000 * fxS), idx: (() => { const a = new Uint16Array(3000); for (let i = 0; i < 3000; i++) a[i] = i; return a; })() }] }, true);

@@ -1,8 +1,9 @@
 'use strict';
-/* SKISKYTING — dynamic geometry rebuilt every frame into ONE buffer (one draw call): the athletes (low-poly figures
-   posed procedurally: V2 skating with double poling on every stroke, V1 on the climbs, tuck, gliding, prone and
-   standing at the range, the finish), the hit flaps on the targets, the wind flags and streamers, and the elk.
-   Light is computed on the CPU per face from the nearest floodlights + moon/sky ambient (written into a_lig).
+/* SKISKYTING — dynamic geometry rebuilt every frame into ONE buffer (one draw call): the athletes (figures sculpted
+   with the figure kit, posed procedurally: V2 skating with double poling on every stroke, V1 on the climbs, tuck,
+   gliding, prone and standing at the range, the finish), the hit flaps on the targets, the wind flags and streamers,
+   and the elk. Light is computed on the CPU from the nearest floodlights + moon/sky ambient (written into a_lig):
+   per vertex for the athletes, per face for the rest.
    Everything is quads (4 vertices, a fixed index pattern), so the index buffer never changes. */
 (function () {
   const G = window.G;
@@ -24,17 +25,25 @@
       this.mesh = G.gl3d.mesh({ layout: 'world', chunks: [{ buf: new ArrayBuffer(cap * this.S), idx }] }, true);
       this.n = 0; this.lit = null; this.full = false;
       this.amb = [0, 0, 0];
+      this.lf = new Float64Array(8 * 6); this.ln = 0;
     }
     begin() { this.n = 0; this.full = false; }
     // lighting context for the next object: lights [{dir, c:[r,g,b]}], gloss 0..1
-    light(lights, gloss) { this.lit = lights; this.gloss = gloss || 0; }
+    // (kept as a flat table too: shade() runs for every vertex of every figure)
+    light(lights, gloss) {
+      this.lit = lights; this.gloss = gloss || 0;
+      const n = lights ? Math.min(8, lights.length) : 0, T = this.lf;
+      for (let i = 0; i < n; i++) { const s = lights[i], o = i * 6; T[o] = s.dir[0]; T[o + 1] = s.dir[1]; T[o + 2] = s.dir[2]; T[o + 3] = s.c[0]; T[o + 4] = s.c[1]; T[o + 5] = s.c[2]; }
+      this.ln = n * 6;
+    }
     shade(nx, ny, nz, out) {
       const E = BI.ENV, sky = 0.5 + 0.5 * ny, m = Math.max(0, nx * E.moonDir[0] + ny * E.moonDir[1] + nz * E.moonDir[2]);
       let r = (E.gnd[0] + (E.sky[0] - E.gnd[0]) * sky) * 1.3 + E.moonCol[0] * m, g = (E.gnd[1] + (E.sky[1] - E.gnd[1]) * sky) * 1.3 + E.moonCol[1] * m, b = (E.gnd[2] + (E.sky[2] - E.gnd[2]) * sky) * 1.3 + E.moonCol[2] * m;
-      const Ls = this.lit;
-      if (Ls) for (let i = 0; i < Ls.length; i++) {
-        const L = Ls[i], d = Math.max(0, nx * L.dir[0] + ny * L.dir[1] + nz * L.dir[2]) * 0.85 + 0.15;
-        r += L.c[0] * d; g += L.c[1] * d; b += L.c[2] * d;
+      const T = this.lf;
+      for (let i = 0, e = this.ln; i < e; i += 6) {
+        let d = nx * T[i] + ny * T[i + 1] + nz * T[i + 2];
+        d = (d > 0 ? d : 0) * 0.85 + 0.15;
+        r += T[i + 3] * d; g += T[i + 4] * d; b += T[i + 5] * d;
       }
       out[0] = r; out[1] = g; out[2] = b;
       return out;
@@ -106,8 +115,12 @@
 
   // ---------- the athlete ----------
   const lerp = G.lerp;
-  const SKIN = [0.92, 0.72, 0.6, 0], GLOVE = [0.1, 0.1, 0.12, 0], BOOT = [0.12, 0.12, 0.14, 0], POLE = [0.12, 0.12, 0.13, 0], SKI = [0.9, 0.9, 0.92, 0];
-  const RIFLE = [0.06, 0.06, 0.07, 0], STOCK = [0.35, 0.2, 0.1, 0], BIB = [0.97, 0.97, 0.97, 0];
+  const F = G.Fig, UP = [0, 1, 0];
+  // p + a * s + b * t (+ c * u)
+  const off = (p, a, s, b, t, c, u) => (c ? [p[0] + a[0] * s + b[0] * t + c[0] * u, p[1] + a[1] * s + b[1] * t + c[1] * u, p[2] + a[2] * s + b[2] * t + c[2] * u] : [p[0] + a[0] * s + b[0] * t, p[1] + a[1] * s + b[1] * t, p[2] + a[2] * s + b[2] * t]);
+  const SKIN = [0.92, 0.72, 0.6], GLOVE = [0.09, 0.09, 0.11], BOOT = [0.14, 0.14, 0.16], SOLE = [0.04, 0.04, 0.05], POLE = [0.13, 0.13, 0.14], GRIP = [0.72, 0.72, 0.75];
+  const SKI = [0.92, 0.92, 0.94], SKI_BASE = [0.04, 0.04, 0.05], PLATE = [0.15, 0.15, 0.17];
+  const RIFLE = [0.07, 0.07, 0.08], STOCK = [0.42, 0.25, 0.12], BIB = [0.97, 0.97, 0.97], NUM = [0.07, 0.07, 0.1], LENS = [0.95, 0.5, 0.1], STRAP = [0.1, 0.1, 0.12];
 
   // joints in the body frame (x forward, y up, z right) for a pose state
   // st: { mode: 'skate'|'v1'|'tuck'|'glide'|'stand'|'prone'|'shoot'|'cheer'|'bent', ph (stroke phase 0..1), leg (+1 right push / -1 left),
@@ -204,20 +217,23 @@
       }
       J.lelb = [0.3, 0.06, -0.08]; J.lhand = [0.52, 0.22, -0.02];
       J.relb = [0.05, 0.05, 0.3]; J.rhand = [0.2, 0.25, 0.05];
-      J.ltip = [-1.2, 0.02, -0.75]; J.rtip = [-1.2, 0.02, 0.75]; J.lhand2 = true;
+      // the poles lie beside the mat
+      J.ltip = [-0.85, 0.035, 0.52]; J.rtip = [-0.8, 0.035, 0.6]; J.poleDir = [1, 0, 0];
       J.rifle = 'aim'; J.rifleA = [0.0, 0.28, 0.04]; J.rifleB = [1.05 + az * 0, 0.31 + ay, 0.0 + az];
     } else {
-      J.pelvis = [0, 0.95, 0]; J.chest = [-0.06, 1.42, 0.02]; J.head = [0.02, 1.64, 0.02];
+      // side-on (the body faces +z, its left side to the targets): the hips towards the targets and the shoulders
+      // back over the rear foot, the left elbow on the hip under the rifle, the skis across the lane
+      J.pelvis = [0.05, 0.99, 0]; J.chest = [-0.05, 1.5, 0]; J.head = [-0.02, 1.72, 0.055];
       for (const sd of [-1, 1]) {
         const k = sd < 0 ? 'l' : 'r';
-        J[k + 'hip'] = [0, 0.93, sd * 0.11]; J[k + 'knee'] = [0.02, 0.5, sd * 0.24]; J[k + 'foot'] = [0, 0.08, sd * 0.36];
-        J[k + 'ski'] = [0.02, 0, 1];
+        J[k + 'hip'] = [0.05 - sd * 0.11, 0.97, 0]; J[k + 'knee'] = [0.02 - sd * 0.19, 0.525, 0.04]; J[k + 'foot'] = [-sd * 0.24, 0.08, 0];
+        J[k + 'ski'] = [0, 0, 1];
       }
-      J.lsh = [0.04, 1.42, -0.12]; J.rsh = [-0.12, 1.45, 0.16];
-      J.lelb = [0.12, 1.05, -0.08]; J.lhand = [0.35, 1.36, -0.02];
-      J.relb = [-0.05, 1.3, 0.34]; J.rhand = [0.06, 1.42, 0.12];
-      J.ltip = [-0.2, 0.02, -0.9]; J.rtip = [0.2, 0.02, -0.95];
-      J.rifle = 'aim'; J.rifleA = [-0.12, 1.42, 0.06]; J.rifleB = [0.92, 1.47 + ay, 0.04 + az];
+      J.lsh = [0.14, 1.47, 0]; J.rsh = [-0.24, 1.47, 0];
+      J.lelb = [0.16, 1.14, 0.1]; J.lhand = [0.26, 1.435, 0.09];
+      J.relb = [-0.22, 1.3, 0.3]; J.rhand = [-0.02, 1.44, 0.1];
+      J.ltip = [-0.52, 0.035, -0.7]; J.rtip = [-0.6, 0.035, -0.66]; J.poleDir = [0, 0, 1];
+      J.rifle = 'aim'; J.rifleA = [-0.2, 1.49, 0.09]; J.rifleB = [0.85, 1.52 + ay, 0.09 + az];
     }
   }
   BI.poseJoints = function (o) {
@@ -237,7 +253,26 @@
     return J;
   };
 
-  // write an athlete into the buffer: place = { x, y, z, hx, hz, grade, roll }, look = { suit:[3 cols], hat }
+  // write an athlete into the buffer, sculpted with the figure kit (figure.js): a tight racing suit in the nation's
+  // three colours, the bib with the start number, hat and glasses, gloves, boots, skating skis, poles, the rifle.
+  // place = { x, y, z, hx, hz, grade, roll }, look = { suit: [3 colours], hat, ski, num },
+  // detail: 2 = close-up, 1 = normal, 0 = far away
+  const SKI_PROF = [[0, 0.02, 0.005, 0.006], [0.1, 0.022, 0, 0.008], [0.72, 0.022, 0, 0.01], [1.05, 0.022, 0, 0.01], [1.5, 0.022, 0, 0.007], [1.7, 0.021, 0.01, 0.005], [1.8, 0.018, 0.032, 0.004], [1.87, 0.012, 0.06, 0.004]];
+  function rifle(D, a, b, up, lod) {
+    const d = V3.sub([], b, a), L = V3.len(d) || 1e-3;
+    V3.scale(d, d, 1 / L);
+    let r = V3.cross([], d, up); if (V3.len(r) < 1e-3) r = [0, 0, 1]; V3.norm(r, r);
+    const u2 = V3.cross([], r, d);
+    // the stock: a deep butt, the grip, the fore-end; then the action and the barrel
+    F.plank(D, a, d, u2, r, [[0, 0.016, -0.032, 0.05], [0.1 * L, 0.016, -0.026, 0.04], [0.27 * L, 0.014, -0.012, 0.022], [0.36 * L, 0.018, -0.012, 0.03], [0.6 * L, 0.016, -0.008, 0.02], [0.66 * L, 0.012, -0.004, 0.012]], STOCK, 0.35);
+    F.tube(D, off(a, d, 0.24 * L, u2, 0.014), off(a, d, L, u2, 0.014), 0.014, 0.009, 6, RIFLE, 0.7);
+    if (lod === 2) {
+      // the sights, the magazine and the spare ones in the stock
+      F.box(D, off(a, d, 0.34 * L, u2, 0.04), r, u2, d, 0.007, 0.014, 0.012, RIFLE, 0.5);
+      F.box(D, off(a, d, 0.985 * L, u2, 0.036), r, u2, d, 0.009, 0.014, 0.012, RIFLE, 0.5);
+      F.box(D, off(a, d, 0.43 * L, u2, -0.05), r, u2, d, 0.011, 0.022, 0.03, RIFLE, 0.5);
+    }
+  }
   BI.drawSkier = function (D, J, place, look, detail) {
     const hx = place.hx, hz = place.hz, rx = -hz, rz = hx;
     const g = (place.grade || 0) * BI.VEX, roll = place.roll || 0;
@@ -249,70 +284,100 @@
     };
     const dir = (v) => [hx * v[0] + rx * v[2], v[1] + v[0] * g, hz * v[0] + rz * v[2]];
     const side = [rx, 0, rz];
-    const S = look.suit, C0 = S[0], C1 = S[1], C2 = S[2];
-    const lod = detail || 1;
-    // skis and boots
+    const C = look.suit, C0 = C[0], C1 = C[1], C2 = C[2];
+    const lod = detail == null ? 2 : detail;
+    const aim = J.rifle === 'aim';
+    F.lod = lod;
+    // skis, bindings and boots
     for (const k of ['l', 'r']) {
-      const f = J[k + 'foot'], sd = J[k + 'ski'];
-      const d = V3.norm([], dir(sd));
-      const fw = W(f);
-      if (lod > 0.5) {
-        const tip = V3.madd([], fw, d, 1.0), tail = V3.madd([], fw, d, -0.85);
-        tip[1] -= 0.05; tail[1] -= 0.05;
-        D.seg(tail, tip, 0.024, 0.012, SKI, [0, 1, 0]);
-        const t2 = V3.madd([], tip, d, 0.12); t2[1] += 0.05;
-        D.seg(tip, t2, 0.024, 0.01, look.ski || [0.85, 0.1, 0.12, 0], [0, 1, 0]);
-      }
-      D.seg(V3.madd([], fw, d, -0.12), V3.madd([], fw, d, 0.15), 0.055, 0.06, BOOT, side);
+      const d = V3.norm([], dir(J[k + 'ski'])), fw = W(J[k + 'foot']);
+      let r = V3.cross([], d, UP); if (V3.len(r) < 1e-3) r = [side[0], side[1], side[2]]; V3.norm(r, r);
+      const u2 = V3.cross([], r, d);
+      const sole = V3.madd([], fw, u2, -0.045);
+      const tc = look.ski || C0;
+      F.plank(D, off(sole, d, -0.85, u2, -0.012), d, u2, r, SKI_PROF, SKI, 0.6, (i, j) => (j === 2 ? SKI_BASE : j === 0 && (i >= 4 || i === 0) ? tc : j === 0 && i === 2 ? PLATE : null));
+      if (lod === 2) F.box(D, off(sole, d, 0.17, u2, 0.006), r, u2, d, 0.026, 0.008, 0.03, PLATE, 0.5);
+      F.shoe(D, sole, d, u2, r, BOOT, 0.4, { len: 0.29, w: 0.047, h: 0.08, back: 0.105, soleCol: SOLE });
     }
-    // legs: tapered, the suit's main colour with a darker knee panel
+    // legs: the knee's hinge gives each leg its own side; a stripe down the outside
+    const pel = W(J.pelvis), ch = W(J.chest), hd = W(J.head);
     for (const k of ['l', 'r']) {
       const hip = W(J[k + 'hip']), knee = W(J[k + 'knee']), foot = W(J[k + 'foot']);
-      D.frustum(foot, knee, 0.042, 0.05, 0.055, 0.062, C0, side);
-      D.frustum(knee, hip, 0.058, 0.066, 0.078, 0.085, lod > 0.5 ? C0 : C0, side);
-      if (lod > 0.5) D.box(knee, [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.05, 0.05, 0.05, C2);
+      const n = V3.cross([], V3.sub([], foot, knee), V3.sub([], knee, hip)), nl = V3.len(n), w = Math.min(1, nl / 0.04) / (nl || 1);
+      const hint = [side[0] * 0.35 + n[0] * w, side[1] * 0.35 + n[1] * w, side[2] * 0.35 + n[2] * w];
+      const a0 = k === 'l' ? 0.5 : 0;
+      // (not over the joints, and not where the thigh meets the hips: overlapping parts keep one colour)
+      const on = (a) => Math.abs(((a - a0 + 1.5) % 1) - 0.5) < 0.09;
+      F.leg(D, V3.lerp([], pel, hip, 0.8), knee, foot, hint, 'tight', C0, 0.35, {
+        thigh: { paint: (i, j, a, cap) => (i > 0 && !cap && on(a) ? C1 : null) }, shin: { paint: (i, j, a, cap) => (!cap && on(a) ? C1 : null) },
+      });
     }
-    // body: hips, a torso wider at the shoulders, the bib front and back, the rifle on the back
-    const pel = W(J.pelvis), ch = W(J.chest), hd = W(J.head);
-    const ax0 = V3.norm([], V3.sub([], ch, pel)), fw0 = V3.norm([], V3.cross([], side, ax0));
-    D.frustum(V3.madd([], pel, ax0, -0.08), ch, 0.15, 0.1, 0.2, 0.115, C0, side);
-    if (lod > 0.5) {
-      const ax = ax0, fw = fw0;
-      const mid = V3.lerp([], pel, ch, 0.5);
-      D.box(V3.madd([], mid, fw, 0.105), side, ax, fw, 0.155, 0.17, 0.008, BIB);
-      D.box(V3.madd([], mid, fw, -0.112), side, ax, fw, 0.155, 0.17, 0.008, BIB);
-      // a stripe in the second colour across the chest
-      D.box(V3.madd([], V3.lerp([], pel, ch, 0.88), fw, 0.0), side, ax, fw, 0.205, 0.035, 0.118, C1);
-      if (J.rifle === 'back') {
-        const a = V3.madd([], V3.madd([], pel, fw, -0.17), side, -0.12), b = V3.madd([], V3.madd([], ch, fw, -0.18), side, 0.15);
-        b[1] += 0.18;
-        D.seg(a, b, 0.025, 0.04, RIFLE, fw);
-        D.seg(a, V3.lerp([], a, b, 0.38), 0.032, 0.06, STOCK, fw);
+    // the trunk: the second colour down the flanks, the third over the shoulders, the bib front and back
+    const lsh = W(J.lsh), rsh = W(J.rsh);
+    const shc = V3.lerp([], lsh, rsh, 0.5);
+    F.torso(D, pel, shc, V3.sub([], W(J.rhip), W(J.lhip)), V3.sub([], rsh, lsh), 'tight', C0, 0.35, {
+      paint: (i, j, a) => {
+        const flank = Math.min(Math.abs(a), Math.abs(a - 0.5), Math.abs(a - 1)) < 0.07;
+        if (i >= 6) return C2;
+        if (i >= 2 && i <= 4 && !flank) return BIB;
+        return flank && i > 1 ? C1 : null;
+      },
+      far: (i, j, a) => (i >= 2 ? C2 : Math.min(Math.abs(a), Math.abs(a - 0.5), Math.abs(a - 1)) < 0.07 ? C1 : BIB),
+    });
+    const T = F.TOR, ax = [T.ax[0], T.ax[1], T.ax[2]], front = [T.v[0], T.v[1], T.v[2]], tr = [T.u[0], T.u[1], T.u[2]], tl = T.len;
+    if (look.num != null && lod === 2) {
+      const mid = V3.madd([], pel, ax, tl * 0.44), left = V3.scale([], tr, -1);
+      F.number(D, mid, left, front, ax, 0.155, 0.108, 0.12, look.num, 0.105, NUM);
+      F.number(D, mid, tr, V3.scale([], front, -1), ax, 0.155, 0.1, 0.105, look.num, 0.105, NUM);
+    }
+    if (!aim) {
+      // the rifle on the back, muzzle up, in its harness
+      const a = off(pel, front, -0.15, tr, -0.1, ax, 0.02), b = off(shc, front, -0.16, tr, 0.13, ax, 0.34);
+      rifle(D, a, b, V3.scale([], front, -1), lod);
+      if (lod === 2) for (const sd of [-1, 1]) {
+        // the harness: a strap over each shoulder
+        F.start(4);
+        for (const [t, f] of [[0.66, -0.122], [0.84, -0.132], [1.03, -0.06], [1.01, 0.09], [0.82, 0.138], [0.68, 0.134]]) {
+          const c = off(pel, ax, tl * t, tr, sd * 0.115, front, f);
+          F.ring(c[0], c[1], c[2], tr[0], tr[1], tr[2], front[0], front[1], front[2], 0.016, 0.006, 0, null, true);
+        }
+        F.skin(D, STRAP, 0.2, { flat: true });
       }
     }
-    // neck, head (face front), the hat with a band in the third colour
-    const nk = V3.lerp([], ch, hd, 0.3);
-    D.frustum(nk, hd, 0.05, 0.05, 0.075, 0.085, SKIN, side);
-    const up = V3.norm([], V3.sub([], hd, ch));
-    D.frustum(V3.madd([], hd, up, 0.03), V3.madd([], hd, up, 0.16), 0.088, 0.098, 0.06, 0.07, look.hat || C1, side);
-    if (lod > 0.5) D.frustum(V3.madd([], hd, up, 0.0), V3.madd([], hd, up, 0.045), 0.09, 0.1, 0.09, 0.1, C2, side);
-    // arms (sleeves in the second colour), gloves, poles
+    // the head: it looks where the skier is going (along the rifle when aiming)
+    const up0 = V3.norm([], V3.sub([], hd, ch));
+    let hf, hu;
+    if (aim) { hf = V3.norm([], V3.sub([], W(J.rifleB), W(J.rifleA))); hu = [up0[0] * 0.4, up0[1] * 0.4 + 0.75, up0[2] * 0.4]; }
+    else { hf = dir([1, 0, 0]); hu = [up0[0], up0[1] + 0.35, up0[2]]; }
+    const hr = V3.norm([], V3.cross([], hf, hu));
+    hu = V3.cross([], hr, hf); V3.norm(hu, hu);
+    // (nod with the neck: the face follows the head's own up)
+    const nod = V3.dot(up0, hf) * 0.5;
+    hf = V3.norm([], [hf[0] - hu[0] * nod, hf[1] - hu[1] * nod, hf[2] - hu[2] * nod]); hu = V3.cross([], hr, hf);
+    const hc = V3.lerp([], ch, hd, 0.76);
+    F.head(D, hc, hu, hr, hf, { k: 1.08, skin: SKIN, neck: V3.madd([], shc, ax, 0.03), neckCol: C0, hat: { col: look.hat || C1, band: C2 }, glasses: LENS });
+    // arms: the forearms in the second colour, gloves
     for (const k of ['l', 'r']) {
-      const sh = W(J[k + 'sh']), el = W(J[k + 'elb']), hn = W(J[k + 'hand']);
-      D.frustum(sh, el, 0.052, 0.055, 0.04, 0.042, C0, side);
-      D.frustum(el, hn, 0.04, 0.04, 0.032, 0.034, C1, side);
-      D.box(hn, [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.042, 0.048, 0.042, GLOVE);
-      if (lod > 0.5 && J[k + 'tip']) {
-        const tip = W(J[k + 'tip']);
-        D.seg(hn, tip, 0.01, 0.01, POLE, side);
-        D.box(V3.lerp([], hn, tip, 0.93), [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.045, 0.006, 0.045, POLE);
+      const sh = k === 'l' ? lsh : rsh, el = W(J[k + 'elb']), hn = W(J[k + 'hand']);
+      const a0 = k === 'l' ? 0.5 : 0;
+      F.arm(D, sh, el, hn, side, 'tight', C0, 0.35, { upper: { paint: (i, j, a, cap) => (i < 1 ? C2 : !cap && Math.abs(((a - a0 + 1.5) % 1) - 0.5) < 0.09 ? C1 : null) }, foreCol: C1 });
+      const fd = V3.norm([], V3.sub([], hn, el));
+      let palm = V3.cross([], fd, side); if (V3.len(palm) < 0.2) palm = [front[0], front[1], front[2]];
+      F.hand(D, hn, fd, V3.norm(palm, palm), GLOVE, 0.3, false);
+      // poles: in the hands, or laid down beside the mat while shooting
+      if (J[k + 'tip']) {
+        let p0 = hn, p1 = W(J[k + 'tip']);
+        if (aim) { p0 = p1; p1 = V3.add([], p0, V3.scale([], dir(J.poleDir || [1, 0, 0]), 1.5)); }
+        F.tube(D, p0, p1, 0.009, 0.006, 5, POLE, 0.5);
+        if (lod === 2) {
+          const fr = F.frame(p0, p1, side), l = fr.len;
+          const at = (t) => [p0[0] + fr.ax[0] * t, p0[1] + fr.ax[1] * t, p0[2] + fr.ax[2] * t];
+          F.tube(D, at(aim ? 1.34 : -0.07), at(aim ? 1.5 : 0.09), 0.015, 0.014, 6, GRIP, 0.3);
+          F.ball(D, at(aim ? 0.08 : l - 0.08), fr.u, fr.v, fr.ax, 0.04, 0.04, 0.007, 6, 2, POLE, 0.3);
+        }
       }
     }
-    if (J.rifle === 'aim') {
-      const a = W(J.rifleA), b = W(J.rifleB);
-      D.seg(a, b, 0.025, 0.04, RIFLE, side);
-      D.seg(a, V3.lerp([], a, b, 0.42), 0.03, 0.065, STOCK, side);
-    }
+    if (aim) rifle(D, W(J.rifleA), W(J.rifleB), hu, lod);
   };
 
   // the hit flap: a white disc (an octagon from 3 quads) at c, radius r, facing +z

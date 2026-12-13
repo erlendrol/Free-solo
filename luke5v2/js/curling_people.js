@@ -1,12 +1,14 @@
 'use strict';
-/* CURLING PEOPLE — the players on the ice as low-poly figures (jackets in team colours, knitted hats with pompoms,
-   brooms), posed from a few hand-made key poses (in the hack, the slide, standing, watching, cheering, the skip
-   holding the broom as the target) and two procedural ones (sweeping: the brush follows the real strokes, the legs
-   walk with the stone; walking). Everything goes into one dynamic mesh per frame (engine 'world' layout, drawn with
-   the engine's jumper program: a_lig.r = gloss). Local frame of a figure: r (right), u (up), f (forward). */
+/* CURLING PEOPLE — the players on the ice (jackets in team colours, knitted hats with pompoms, brooms), sculpted with
+   the figure kit (figure.js) and posed from a few hand-made key poses (in the hack, the slide, standing, watching,
+   cheering, the skip holding the broom as the target) and two procedural ones (sweeping: the brush follows the real
+   strokes, the legs walk with the stone; walking). Everything goes into one dynamic mesh per frame (engine 'world'
+   layout, drawn with the engine's jumper program: a_lig.r = gloss); a figure that stands still in a key pose is
+   copied from the last frame. Local frame of a figure: r (right), u (up), f (forward). */
 (function () {
   const G = window.G;
-  const V3 = G.v3;
+  const V3 = G.v3, F = G.Fig, UP = [0, 1, 0];
+  const GLOVE = [0.08, 0.08, 0.09], SHOE = [0.07, 0.07, 0.08], SOLE = [0.45, 0.45, 0.48], HANDLE = [0.12, 0.12, 0.14], PAD = [0.1, 0.1, 0.11];
 
   const TEAM = [
     { jacket: [0.62, 0.07, 0.07], jacket2: [0.95, 0.95, 0.95], pants: [0.08, 0.08, 0.1], hat: [0.95, 0.95, 0.95], pom: [0.75, 0.08, 0.08] },
@@ -26,6 +28,8 @@
   };
   G.CURL_POSES = K;
   const NAMES = Object.keys(K.stand);
+  // (an id on each hand-made pose, not enumerable: copies and blends do not carry it)
+  Object.keys(K).forEach((k, i) => Object.defineProperty(K[k], 'id', { value: i + 1 }));
 
   // two-bone placement of an elbow/knee between a and c with segment lengths l1, l2, bending towards `bend`
   function ik(a, c, l1, l2, bend) {
@@ -37,7 +41,7 @@
   }
 
   class People {
-    constructor() { this.mb = new G.MeshBuilder('world', { cap: 4096 }); this.count = 0; }
+    constructor() { this.sink = new F.Sink(40000); this.count = 0; this.cache = []; }
     // the sweeping pose: brush (local) is where the broom head is on the ice; ph = walking phase
     sweepPose(brush, side, ph, intensity) {
       const P = {};
@@ -64,83 +68,89 @@
       return P;
     }
     static blend(A, B, k) { const P = {}; for (const n of NAMES) P[n] = V3.lerp([], A[n], B[n], k); return P; }
-    // list: [{ team, x, z, yaw, pose (object of joints, local) }]
+    // list: [{ team, x, z, yaw, pose (object of joints, local), broom }]
     build(list) {
-      const mb = this.mb;
-      mb.chunks.length = 0; mb.newChunk(4096);
-      for (const p of list) this.figure(p);
+      const S = this.sink.begin(), B = F.Sink.STRIDE;
+      const lod = G.q().fig >= 2 ? 2 : 1;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i], n0 = S.n;
+        // a figure standing still in one of the hand-made poses is copied from the last frame instead of rebuilt
+        const key = p.pose.id ? p.pose.id + '|' + (p.team || 0) + '|' + p.x + '|' + p.z + '|' + p.yaw + '|' + lod + '|' + (p.broom !== false) : '';
+        const c = this.cache[i] || (this.cache[i] = { key: '', bytes: null, n: 0 });
+        if (key && c.key === key && n0 + c.n <= S.cap) { S.u8.set(c.bytes.subarray(0, c.n * B), n0 * B); S.n = n0 + c.n; continue; }
+        F.lod = lod;
+        this.figure(S, p);
+        c.key = '';
+        if (key && !S.full) {
+          const len = (S.n - n0) * B;
+          if (!c.bytes || c.bytes.length < len) c.bytes = new Uint8Array(len);
+          c.bytes.set(S.u8.subarray(n0 * B, S.n * B)); c.n = S.n - n0; c.key = key;
+        }
+      }
       return this;
     }
-    figure(p) {
-      const mb = this.mb, T = TEAM[p.team || 0], J = p.pose;
+    // one player, sculpted with the figure kit (figure.js): a jacket with the shoulders, the placket and the cuffs
+    // in the team's second colour, trousers, curling shoes, gloves, a knitted hat with a pompom, the broom
+    figure(S, p) {
+      const T = TEAM[p.team || 0], J = p.pose, lod = F.lod;
       const fw = [Math.sin(p.yaw), 0, -Math.cos(p.yaw)], rt = [Math.cos(p.yaw), 0, Math.sin(p.yaw)];
       const W = (l) => [p.x + rt[0] * l[0] + fw[0] * l[2], l[1], p.z + rt[2] * l[0] + fw[2] * l[2]];
       const w = {};
       for (const n of NAMES) w[n] = W(J[n]);
-      const gl = (g) => [g, 0, 0, 1];
-      const seg = (a, b, w0, d0, w1, d1, c, g, hint) => {
-        const ax = V3.sub([], b, a), len = V3.len(ax);
-        if (len < 1e-4) return;
-        V3.scale(ax, ax, 1 / len);
-        let az = V3.cross([], hint || rt, ax); if (V3.len(az) < 1e-3) az = V3.cross([], [0, 1, 0], ax); V3.norm(az, az);
-        const ax2 = V3.cross([], ax, az);
-        mb.light = gl(g || 0.15);
-        mb.box(V3.lerp([], a, b, 0.5), ax2, ax, az, d0, len / 2, w0, [c[0], c[1], c[2], 0], { taperX: d1 / d0, taperZ: w1 / w0 });
-        mb.light = null;
-      };
-      // legs and boots
+      // legs and shoes
       for (const s of ['l', 'r']) {
-        seg(w[s + 'hip'], w[s + 'kn'], 0.075, 0.08, 0.065, 0.07, T.pants, 0.12);
-        seg(w[s + 'kn'], w[s + 'ft'], 0.06, 0.065, 0.055, 0.06, T.pants, 0.12);
-        const toe = V3.madd([], w[s + 'ft'], fw, 0.13);
-        seg([w[s + 'ft'][0] - fw[0] * 0.05, 0.04, w[s + 'ft'][2] - fw[2] * 0.05], [toe[0], 0.04, toe[2]], 0.05, 0.04, 0.045, 0.035, [0.06, 0.06, 0.07], 0.4, [0, 1, 0]);
+        const hip = w[s + 'hip'], kn = w[s + 'kn'], ft = w[s + 'ft'];
+        // the knee's hinge gives the leg its own side
+        const n = V3.cross([], V3.sub([], ft, kn), V3.sub([], kn, hip)), nl = V3.len(n), q = Math.min(1, nl / 0.04) / (nl || 1);
+        const hint = [rt[0] * 0.35 + n[0] * q, n[1] * q, rt[2] * 0.35 + n[2] * q];
+        // the foot: flat on the ice under a standing shin; along the shin (toe down, sole up) when the leg trails
+        const sd = V3.norm([], V3.sub([], ft, kn));
+        const k = G.smooth(G.clamp((sd[1] + 0.85) / 0.25, 0, 1)), th = k * Math.atan2(-sd[1], sd[0] * fw[0] + sd[2] * fw[2]), ct = Math.cos(th), st = Math.sin(th);
+        const sf = [fw[0] * ct, -st, fw[2] * ct], su = [fw[0] * st, ct, fw[2] * st];
+        const ankle = [ft[0], ft[1] + 0.03 * (1 - k), ft[2]];
+        F.leg(S, V3.lerp([], w.pel, hip, 0.85), kn, ankle, hint, 'loose', T.pants, 0.12);
+        F.shoe(S, V3.madd([], ankle, su, -0.075), sf, su, rt, SHOE, 0.4, { len: 0.27, w: 0.05, h: 0.075, back: 0.085, soleCol: SOLE });
       }
-      // torso: jacket with a white/yellow band, hips
-      const up = V3.norm([], V3.sub([], w.chest, w.pel));
-      seg(w.pel, V3.madd([], w.chest, up, 0.06), 0.16, 0.11, 0.2, 0.12, T.jacket, 0.18);
-      seg(V3.lerp([], w.pel, w.chest, 0.55), V3.lerp([], w.pel, w.chest, 0.68), 0.165, 0.115, 0.185, 0.12, T.jacket2, 0.2);
-      // arms, gloves
+      // the jacket
+      const shc = V3.lerp([], w.lsh, w.rsh, 0.5);
+      F.torso(S, w.pel, shc, V3.sub([], w.rhip, w.lhip), V3.sub([], w.rsh, w.lsh), 'loose', T.jacket, 0.18, { paint: (i, j, a) => (i >= 7 || Math.abs(a - 0.25) < 0.02 ? T.jacket2 : null) });
+      const ax = [F.TOR.ax[0], F.TOR.ax[1], F.TOR.ax[2]], front = [F.TOR.v[0], F.TOR.v[1], F.TOR.v[2]];
+      // arms (cuffs in the second colour), gloves
       for (const s of ['l', 'r']) {
-        seg(w[s + 'sh'], w[s + 'el'], 0.05, 0.05, 0.045, 0.045, T.jacket, 0.18);
-        seg(w[s + 'el'], w[s + 'ha'], 0.045, 0.045, 0.04, 0.04, T.jacket, 0.18);
-        const hd = V3.norm([], V3.sub([], w[s + 'ha'], w[s + 'el']));
-        seg(w[s + 'ha'], V3.madd([], w[s + 'ha'], hd, 0.09), 0.045, 0.03, 0.04, 0.03, [0.08, 0.08, 0.09], 0.3);
+        const el = w[s + 'el'], ha = w[s + 'ha'];
+        F.arm(S, w[s + 'sh'], el, ha, rt, 'loose', T.jacket, 0.18, { upper: { paint: (i) => (i < 1 ? T.jacket2 : null) }, fore: { paint: (i) => (i >= 2 ? T.jacket2 : null) } });
+        const hd = V3.norm([], V3.sub([], ha, el));
+        let palm = V3.cross([], hd, rt); if (V3.len(palm) < 0.2) palm = [front[0], front[1], front[2]];
+        F.hand(S, ha, hd, V3.norm(palm, palm), GLOVE, 0.3, false);
       }
-      // head, knitted hat with a band, pompom
-      const hu = V3.norm([], V3.sub([], w.head, w.chest));
-      const neck = V3.madd([], w.chest, hu, 0.05);
-      seg(neck, V3.madd([], w.head, hu, 0.04), 0.085, 0.09, 0.09, 0.1, SKIN, 0.1);
-      seg(V3.madd([], w.head, hu, 0.02), V3.madd([], w.head, hu, 0.12), 0.1, 0.105, 0.085, 0.09, T.hat, 0.1);
-      seg(V3.madd([], w.head, hu, 0.015), V3.madd([], w.head, hu, 0.045), 0.103, 0.108, 0.103, 0.108, T.pom, 0.1);
-      seg(V3.madd([], w.head, hu, 0.12), V3.madd([], w.head, hu, 0.19), 0.04, 0.04, 0.035, 0.035, T.pom, 0.1);
-      // broom: handle + brush head (flat, across)
+      // the head: it looks ahead even when the body leans; a knitted hat with a band and a pompom
+      const up0 = V3.norm([], V3.sub([], w.head, w.chest));
+      const hu = V3.norm([], [up0[0] * 0.5, up0[1] * 0.5 + 0.7, up0[2] * 0.5]);
+      const hr = V3.norm([], V3.cross([], fw, hu)), hf = V3.cross([], hu, hr);
+      F.head(S, V3.madd([], w.head, hu, 0.02), hu, hr, hf, { k: 1.1, skin: SKIN, neck: V3.madd([], shc, ax, 0.02), neckCol: T.jacket2, hat: { col: T.hat, band: T.pom, pom: T.pom } });
+      // the broom: the handle with a grip, the head with its pad (flat on the ice, or square to the handle in the air)
       if (p.broom !== false) {
         const b0 = w.b0, b1 = w.b1;
-        seg(b0, b1, 0.014, 0.014, 0.014, 0.014, [0.12, 0.12, 0.14], 0.7);
         const hd = V3.norm([], V3.sub([], b0, b1));
-        let across = V3.norm([], V3.cross([], hd, [0, 1, 0]));
-        if (!isFinite(across[0]) || V3.len(across) < 0.5) across = rt;
-        const c = [b1[0], 0.035, b1[2]];
-        mb.light = gl(0.2);
-        const along = V3.norm([], V3.cross([], across, [0, 1, 0]));
-        mb.box(c, across, [0, 1, 0], along, 0.115, 0.03, 0.04, [T.jacket[0] * 0.8 + 0.1, T.jacket[1] * 0.8 + 0.1, T.jacket[2] * 0.8 + 0.1, 0]);
-        mb.box([c[0], 0.008, c[2]], across, [0, 1, 0], along, 0.11, 0.008, 0.036, [0.1, 0.1, 0.11, 0]);
-        mb.light = null;
+        let across = V3.cross([], hd, UP);
+        if (V3.len(across) < 0.2) across = [rt[0], rt[1], rt[2]];
+        V3.norm(across, across);
+        F.tube(S, b0, b1, 0.014, 0.013, 6, HANDLE, 0.7);
+        if (lod === 2) F.tube(S, b0, V3.madd([], b0, hd, -0.3), 0.017, 0.017, 6, T.jacket2, 0.3);
+        const hc = [T.jacket[0] * 0.8 + 0.1, T.jacket[1] * 0.8 + 0.1, T.jacket[2] * 0.8 + 0.1];
+        if (b1[1] < 0.15) {
+          const along = V3.norm([], V3.cross([], across, UP)), c = [b1[0], 0.036, b1[2]];
+          F.box(S, c, across, UP, along, 0.115, 0.022, 0.04, hc, 0.25);
+          F.box(S, [c[0], 0.008, c[2]], across, UP, along, 0.11, 0.008, 0.036, PAD, 0.1);
+        } else {
+          const along = V3.cross([], across, hd);
+          F.box(S, b1, across, hd, along, 0.115, 0.022, 0.04, hc, 0.25);
+          F.box(S, V3.madd([], b1, hd, -0.03), across, hd, along, 0.11, 0.008, 0.036, PAD, 0.1);
+        }
       }
     }
-    upload() {
-      const c = this.mb.chunks[0], S = G.LAYOUT.world.stride;
-      const cap = 6000;
-      if (!this.mesh) {
-        const idx = new Uint16Array(cap / 4 * 6);
-        for (let q = 0; q < cap / 4; q++) { const b = q * 4, o = q * 6; idx[o] = b; idx[o + 1] = b + 1; idx[o + 2] = b + 2; idx[o + 3] = b; idx[o + 4] = b + 2; idx[o + 5] = b + 3; }
-        this.mesh = G.gl3d.mesh({ layout: 'world', chunks: [{ buf: new ArrayBuffer(cap * S), idx }] }, true);
-      }
-      const n = Math.min(c.n, cap);
-      G.gl3d.updateMesh(this.mesh, new Uint8Array(c.buf, 0, n * S));
-      this.count = (n >> 2) * 6;
-    }
-    draw() { if (this.mesh && this.count) G.gl3d.draw(this.mesh, null, this.count); }
+    upload() { this.sink.upload(); this.count = this.sink.count; }
+    draw() { this.sink.draw(); }
   }
   G.CurlPeople = People;
 })();

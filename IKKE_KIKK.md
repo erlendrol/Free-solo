@@ -1744,3 +1744,39 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
     (øvelsens meny → tittel → kalender). Ingen JS- eller WebGL-feil.
   - Ikke gjort: fortsatt ikke prøvd på Tab S6/Firefox og ikke lyttet på; Playwright-suitene er ikke kjørt (Playwright
     er ikke installert her); sesong, tour og felles rekordside gjenstår (punkt 8 i `luke5v2/HANDOFF.md`).
+- 2026-12-13 (økt 22, tilløp og figurer, lokalt på Erlends PC — ikke pushet): Erlend har spilt over hjemmenettet
+  («beste luken til nå»). To ting fra ham: snø dekket nedre del av tilløpet i flyvebakken, og figurene må bli
+  atskillig bedre.
+  - Tilløpet (`venue.js`): lia under tilløpet lå høyere enn sporet på nedre del — på alle tre bakker (normal 8–66 m
+    fra toppen, stor 10–68 m, fly 14–70 m), ikke bare flyvebakken. Bakken under tilløpet er nå
+    min(naturlig li, sporet − 0,7 m) (`Venue.CUT`, `deckY()`, `hillside()`).
+  - Ny `js/figure.js` (`G.Fig`): ett felles byggesett for alle utøvere. En kroppsdel er en rekke tverrsnitt med hud
+    over (glatte normaler): runde, avsmalnende lemmer med avrundede ledd, en overkropp med hofter, midje og skuldre,
+    et hode med kjeve, nese, øyne, lue eller hjelm; harde ting (ski, børse, kost) har rektangulært snitt og flate
+    sider. Fargefelt males per flate (`paint(i, j, a, cap)`), startnummer er syvsegmentsifre. Alt skrives som
+    firkanter i motorens `world`-oppsett til en «sink» (`G.Fig.Sink` med eget nett, eller skiskytingens `DynBuf`
+    med lys regnet per punkt).
+  - De tre figurtypene er bygd om med settet (leddene/posene er de samme som før, så fysikk og styring er urørt):
+    hopperen (`jumper.js`: dress med sidefelt og striper, startnummer, hjelm med briller, støvler, bindinger, ski
+    med farget overside), skiskytterne (`biathlon_skier.js`: drakt i nasjonsfarger, startvest med nummer foran og
+    bak, børse med reimer på ryggen, lue, briller, staver med håndtak og trinse; stående skyting er nå sidelengs
+    med støttearm, og stavene ligger ved matta mens det skytes) og curlingspillerne (`curling_people.js`: jakke med
+    skuldre, stolpe og mansjetter i lagets andre farge, bukse, sko, hansker, strikkelue med dusk, kost).
+  - Detaljnivå: `G.Fig.lod` 2/1/0 og nytt felt `fig` i `QSTEPS` (HIGH 2, MEDIUM 2, LOW 1, LOWEST 0). Skiskyting:
+    du tegnes alltid fullt; de andre deler et punktbudsjett, nærmest først (`FIG_COST`, `FIG_MAX`, `FIG_MS` i
+    `biathlon.js`), som følger hvor fort enheten faktisk bygger figurene (målt over mange bilder, fordi klokka er
+    grov i noen nettlesere). Curling: en spiller som står stille i en fast positur kopieres fra forrige bilde.
+  - Målt på PC-en (Chromium i appen), per figur: hopper 6 380 punkter / 0,22 ms (før 0,18 ms); skiskytter fullt
+    6 544 / 0,34 ms, mellom 3 080 / 0,15 ms, enkel 800 / 0,05 ms (før 696 / 0,05 ms); curlingspiller 5 400 /
+    0,19 ms (før 0,10 ms, men bare 22 % av figurene bygges på nytt i en kamp). Skiskyting er altså den eneste
+    øvelsen som er blitt dyrere; budsjettet holder den verste rammen nær det gamle nivået.
+  - Bump: `index.html` `?v=4` (laster `js/figure.js` etter `mesh.js`), `sw.js` `luke5v2-v4`; `curling-dev.html`
+    laster også `figure.js`.
+  - Tester: `jump_test.js 80` ALL OK (76), `biathlon_test.js 80` ALL OK (50), `curling_test.js` ALL OK (69, uten
+    `match`). I nettleser (Chromium i appen, 1280×690, `?capture=1`): robothopp i flyvebakken til resultat og
+    tilløpskameraene i alle tre bakker (hele sporet synlig), framprovosert fall i storbakken (filledokka og
+    reisingen), en sprint med `BI.dev.auto` gjennom liggende og stående skyting, en hel CPU-mot-CPU-kamp i curling,
+    figurene side om side på alle tre detaljnivåer, budsjettet prøvd med påtvunget treg enhet, og tittel →
+    skiskyting → skytebane med ekte bildeløkke og klikk. Ingen JS- eller WebGL-feil.
+  - Ikke gjort: ikke prøvd på Tab S6/Firefox (der er figurbyggingen bare anslått: 3–4 ganger tregere enn PC-en) og ikke lyttet på;
+    Playwright-suitene er ikke kjørt (ikke installert her); sesong, tour og felles rekordside gjenstår.

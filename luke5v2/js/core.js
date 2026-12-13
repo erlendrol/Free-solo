@@ -66,12 +66,13 @@
   G.W = 800; G.H = 500; G.rs = 1; G.dpr = 1; G.safe = { l: 0, r: 0, t: 0, b: 0 }; G.portrait = false;
   // dpr: cap on GL pixels per CSS pixel; px: pixel budget for the 3D view; geometry density (trees, crowd) is set
   // when a venue is built; snow/beams/shadow/fx can change on the fly. A Tab S6 in Firefox (1280x690 visible) gets
-  // 2048x1104 on HIGH, 1664x897 on MEDIUM, 1280x690 on LOW.
+  // 2048x1104 on HIGH, 1664x897 on MEDIUM, 1280x690 on LOW. fig: how finely the athletes are sculpted (they are
+  // rebuilt every frame): 2 = everyone near the camera in full, 1 = only the one you play, 0 = nobody.
   G.QSTEPS = [
-    { id: 'HIGH', dpr: 1.6, px: 2.6e6, trees: 1, crowd: 1, snow: 1, beams: 1, shadow: 2, fx: 2, ui: 2 },
-    { id: 'MEDIUM', dpr: 1.3, px: 1.7e6, trees: 0.8, crowd: 1, snow: 0.75, beams: 1, shadow: 2, fx: 2, ui: 1.6 },
-    { id: 'LOW', dpr: 1.0, px: 1.0e6, trees: 0.6, crowd: 0.75, snow: 0.5, beams: 0.6, shadow: 1, fx: 1, ui: 1.25 },
-    { id: 'LOWEST', dpr: 0.8, px: 0.66e6, trees: 0.45, crowd: 0.6, snow: 0.35, beams: 0, shadow: 0, fx: 1, ui: 1 },
+    { id: 'HIGH', dpr: 1.6, px: 2.6e6, trees: 1, crowd: 1, snow: 1, beams: 1, shadow: 2, fx: 2, ui: 2, fig: 2 },
+    { id: 'MEDIUM', dpr: 1.3, px: 1.7e6, trees: 0.8, crowd: 1, snow: 0.75, beams: 1, shadow: 2, fx: 2, ui: 1.6, fig: 2 },
+    { id: 'LOW', dpr: 1.0, px: 1.0e6, trees: 0.6, crowd: 0.75, snow: 0.5, beams: 0.6, shadow: 1, fx: 1, ui: 1.25, fig: 1 },
+    { id: 'LOWEST', dpr: 0.8, px: 0.66e6, trees: 0.45, crowd: 0.6, snow: 0.35, beams: 0, shadow: 0, fx: 1, ui: 1, fig: 0 },
   ];
   const FIXED = { high: 0, medium: 1, low: 2 };
   G.autoStart = () => { try { return window.matchMedia('(pointer: coarse)').matches ? 1 : 0; } catch (e) { return 0; } };
