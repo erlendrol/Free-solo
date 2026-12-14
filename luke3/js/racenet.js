@@ -14,7 +14,7 @@
     full: () => 'Rommet er fullt.',
     busy: () => 'De er midt i et renn. Prøv igjen når det er ferdig.',
     old: () => 'Verten har en annen utgave av spillet. Last siden på nytt på begge.',
-    noconnect: () => 'Fant rommet, men fikk ikke kontakt. Er dere på samme nett?',
+    noconnect: () => 'Fant rommet, men fikk ikke kontakt. Prøv på samme wifi.',
     lost: () => 'Mistet kontakten med verten.',
   };
 
@@ -299,11 +299,12 @@
       if (this.view === 'menu') {
         title('NISSERENNET PÅ NETT', s.t + 34 * u);
         const y = this.buttons[1].y - 132 * u;
-        line('Hver spiller på sin egen mobil eller sitt eget nettbrett.', y);
-        line('Alle må være på samme wifi.', y + 26 * u);
+        line('Hver på sin mobil eller sitt nettbrett – helst på samme wifi.', y);
+        line('Over internett går det også, når alle har egen IP-adresse.', y + 26 * u);
         line('Én lager rom – de andre blir med med koden.', y + 52 * u);
         line('Plassene ingen har, kjøres av CPU.', y + 78 * u, { color: '#a8b4e0', size: 12 * u });
-        if (this.msg) line(this.msg, y - 40 * u, { color: '#ffb0a0', weight: 800 });
+        // (a message from the last room: a line above the others, clear of the heading on a low screen)
+        if (this.msg) line(this.msg, y - 28 * u, { color: '#ffb0a0', weight: 800 });
       } else if (this.view === 'code') {
         const K = this.keypad();
         title('BLI MED', s.t + 34 * u);

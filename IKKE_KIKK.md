@@ -801,7 +801,9 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     kan ikke være relé selv, men en Netlify Function kan dele ut kortlivede TURN-nøkler fra en TURN-tjeneste (krever
     konto; hemmeligheten i en Netlify-miljøvariabel, aldri i repoet). Med 60–100 ms per strekning og 3 % tap (testen
     under) blir resultatet likt overalt, men en gjests hopp når verten 1 strekning sent, så rettelsene vokser (p99
-    ~0,45 m mot 0,06 m på wifi, ~40 over 0,5 m per renn). Tekstene sier fortsatt «samme wifi».
+    ~0,45 m mot 0,06 m på wifi, ~40 over 0,5 m per renn). Lobbyene (luke 3 og 6) anbefaler samme wifi, og sier at det
+    går over internett når alle har egen IP-adresse; «fikk ikke kontakt» ber dem prøve samme wifi. Erlend tester først
+    (tips: last siden på wifi, slå av wifi på mobilen = mobilnett, spillet trenger ingen filer etter lasting).
 - **Kontroller:** touch = fire skjermkvadranter (fargede hjørneknapper med nissens farge og kjelke; CPU-hjørner er
   mindre og dempet), fire samtidige fingre virker hver for seg. Tastatur A / ↑ / Space / Enter (W også når bare én
   spiller). Gamepad: A på pad nr. *i* = spiller nr. *i*. Med bare én menneskelig spiller hopper et trykk hvor som helst.
@@ -1084,8 +1086,10 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     samme løype, nedtelling i takt, samme resultat hos alle, omkamp, gjest som går (CPU tar over), verten stenger.
   - Ikke prøvd på ekte separate enheter ennå (bare rammer på samme PC). Håndtrykket trenger internett (meglerne);
     spilltrafikken går direkte på hjemmenettet. Playwright-testene (`browser_test.py`) ikke kjørt (ikke installert).
-- 2026-12-14 (økt 25, branch `flerspill`): Erlend spurte om flerspill over internett. Ingen endring i spillet (ingen
-  bump); `race_net_test` fikk `?lag/jitter/loss`. Med 60–100 ms per strekning og 3 % tap: ALL OK (samme resultat,
+- 2026-12-14 (økt 25, branch `flerspill`): Erlend spurte om flerspill over internett. `?v=6`, SW-cache `luke3-v6`:
+  lobbyteksten anbefaler fortsatt samme wifi, men sier at det går over internett når alle har egen IP-adresse;
+  «fikk ikke kontakt» → «Prøv på samme wifi»; feilmeldingen fra forrige rom står ikke lenger oppå overskriften på
+  lave skjermer. `race_net_test` fikk `?lag/jitter/loss`. Med 60–100 ms per strekning og 3 % tap: ALL OK (samme resultat,
   omkamp, verten stenger), rettelser ved øyeblikksbilde snitt 0,045 m, p99 0,45–0,48 m, maks ~2 m (se «Over internett»).
 
 ---
@@ -2085,3 +2089,6 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
     BYRUNDEN): snitt 0,04 m, p99 0,14 m, tegnet ~0,19 s (vert) / ~0,3 s (gjester) bak; med 120–200 ms og 8 % tap
     (SPIRET, gjest som går): p99 0,18 m, alt OK. Om internett generelt: se «Over internett» under NISSERENNET (luke 3).
   - Sett i nettleser: alle portene på alle tre banene på nært hold, menyikon, hjelpetekst (liggende og stående).
+  - Etterpå: lobbyen og hjelpeteksten anbefaler samme wifi, men sier at det går over internett når alle har egen
+    IP-adresse (fem linjer i lobbyen; feilmelding fra forrige rom står i stedet for første linje). Sett i 844×390 og
+    390×800. Erlend tester over internett selv før noe mer (TURN-relé) bygges.

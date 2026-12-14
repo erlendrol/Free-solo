@@ -20,7 +20,7 @@
     full: () => 'Rommet er fullt.',
     busy: () => 'De er midt i et løp. Prøv igjen når det er ferdig.',
     old: () => 'Verten har en annen utgave av spillet. Last siden på nytt på begge.',
-    noconnect: () => 'Fant rommet, men fikk ikke kontakt. Er dere på samme nett?',
+    noconnect: () => 'Fant rommet, men fikk ikke kontakt. Prøv på samme wifi.',
     lost: () => 'Mistet kontakten med verten.',
     bye: () => 'Verten stengte rommet.',
   };
@@ -258,12 +258,14 @@
       const line = (txt, y, o) => UI.text(ctx, txt, (o && o.x) || W / 2, y, Object.assign({ size: UI.fitSize(ctx, txt, 14 * u, ((o && o.w) || W) - 40 * u, 700), weight: 700, align: 'center', color: '#c8d4ff' }, o || {}));
       if (this.view === 'menu') {
         title('KAPPFLYGING', s.t + 34 * u);
-        const y = this.buttons[1].y - 128 * u;
-        line('Fly om kapp gjennom portene over byen – i riktig rekkefølge.', y);
-        line('Hver på sin mobil eller sitt nettbrett, på samme wifi.', y + 26 * u);
-        line('Én lager rom – de andre blir med med koden.', y + 52 * u);
-        line('Lag rom og start alene for å fly mot CPU-piloter.', y + 78 * u, { color: '#a8b4e0', size: 12.5 * u });
-        if (this.msg) line(this.msg, y - 40 * u, { color: '#ffb0a0', weight: 800 });
+        const y = this.buttons[1].y - 150 * u;
+        // (a message from the last room takes the place of the first line)
+        if (this.msg) line(this.msg, y, { color: '#ffb0a0', weight: 800 });
+        else line('Fly om kapp gjennom portene over byen – i riktig rekkefølge.', y);
+        line('Hver på sin mobil eller sitt nettbrett – helst på samme wifi.', y + 24 * u);
+        line('Over internett går det også, når alle har egen IP-adresse.', y + 48 * u);
+        line('Én lager rom – de andre blir med med koden.', y + 72 * u);
+        line('Lag rom og start alene for å fly mot CPU-piloter.', y + 100 * u, { color: '#a8b4e0', size: 12.5 * u });
       } else if (this.view === 'code') {
         const Kp = this.keypad();
         title('BLI MED', s.t + 34 * u);
