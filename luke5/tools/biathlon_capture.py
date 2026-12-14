@@ -3,13 +3,13 @@
 # the logic is fast-forwarded without rendering to each moment, then a few frames are rendered and grabbed.
 # Moments: start, climb, descent, fans, elk, arrive (wide -> zoom -> sight), prone (hits + a miss), loop, standing,
 # finish (slow motion at the line, the close-up), results; plus the range practice and the menu.
-# usage: (python3 -m http.server 8112 in the repo root) python3 luke5v2/tools/biathlon_capture.py [outdir] [WxH[@dpr] ...] [--only a,b] [--q high]
+# usage: (python3 -m http.server 8112 in the repo root) python3 luke5/tools/biathlon_capture.py [outdir] [WxH[@dpr] ...] [--only a,b] [--q high]
 import asyncio, sys, os, io, base64, json, re
 from playwright.async_api import async_playwright
 from PIL import Image, ImageDraw, ImageFont
 
 PORT = os.environ.get('BI_PORT', '8112')
-URL = f'http://127.0.0.1:{PORT}/luke5v2/skiskyting-dev.html'
+URL = f'http://127.0.0.1:{PORT}/luke5/skiskyting-dev.html'
 args = [a for a in sys.argv[1:]]
 only = None
 qual = 'high'

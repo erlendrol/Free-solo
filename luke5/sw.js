@@ -1,19 +1,11 @@
-/* Service worker: network first with an offline fallback (scope ./). Only this folder's own caches are touched. */
-const CACHE = 'luke5-v3';
+/* Service worker: network-first with offline fallback (scope ./) */
+const CACHE = 'luke5-v4';
 const ASSETS = [
-  './', './index.html', './css/style.css', './manifest.webmanifest', './js/core.js', './js/data.js',
-  './js/sim_hopp.js', './js/sim_skoyter.js', './js/sim_skiskyting.js', './js/sim_slalam.js', './js/champ.js',
-  './js/audio.js', './js/music.js', './js/input.js', './js/ui.js', './js/art.js', './js/fig.js', './js/views.js',
-  './js/ev_hopp.js', './js/ev_skoyter.js', './js/ev_skiskyting.js', './js/ev_slalam.js', './js/events.js',
-  './js/scenes.js', './js/main.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'
+  './', './index.html', './css/style.css', './manifest.webmanifest', './js/core.js', './js/m4.js', './js/hill.js', './js/jump.js', './js/controls.js', './js/bots.js', './js/tour.js', './js/gl3d.js', './js/mesh.js', './js/figure.js', './js/shaders.js', './js/tex.js', './js/venue.js', './js/jumper.js', './js/render.js', './js/camera.js', './js/fx.js', './js/audio.js', './js/input.js', './js/ui.js', './js/hud.js', './js/game.js', './js/scenes.js', './js/curling_sim.js', './js/curling_ai.js', './js/curling_tex.js', './js/curling_venue.js', './js/curling_render.js', './js/curling_people.js', './js/curling_audio.js', './js/curling.js', './js/curling_hud.js', './js/biathlon_course.js', './js/biathlon_sim.js', './js/biathlon_shaders.js', './js/biathlon_venue.js', './js/biathlon_skier.js', './js/biathlon_render.js', './js/biathlon_audio.js', './js/biathlon_hud.js', './js/biathlon.js', './js/bench.js', './js/main.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE)
-      .then((c) => Promise.all(ASSETS.map((a) => c.add(new Request(a, { cache: 'reload' })).catch(() => {}))))
-      .then(() => self.skipWaiting())
-  );
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -28,7 +20,7 @@ self.addEventListener('fetch', (e) => {
   if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(new Promise((resolve) => {
     let done = false;
-    const fromCache = () => caches.match(e.request, { ignoreSearch: true }).then((r) => r || (e.request.mode === 'navigate' ? caches.match('./') : r));
+    const fromCache = () => caches.match(e.request, { ignoreSearch: true });
     const timer = setTimeout(() => {
       fromCache().then((r) => { if (r && !done) { done = true; resolve(r); } });
     }, 3000);

@@ -1,5 +1,8 @@
 # FROSTLEKENE 2: samlet overlevering til Claude Code
 
+> **14.12: FROSTLEKENE 2 er ferdig og ligger på `main` i `luke5/`** (den gamle 2D-utgaven er fjernet). Der dette
+> dokumentet sier `luke5v2/`, gjelder nå `luke5/`. Lagringsprefikset er fortsatt `l5v2_`, cachen `luke5-vN`.
+
 Les dette først, så `../CLAUDE.md`, `../IKKE_KIKK.md` (seksjonen «Luke 5 v2») og `DESIGN.md`.
 Deretter leser du overleveringen for hver øvelse:
 
@@ -34,7 +37,7 @@ Han spiller på et **Samsung Galaxy Tab S6 i Firefox for Android**. Synlig flate
 | `luke5` | Motor (egen WebGL 1), design og **SKIHOPP**-flaggskipet i `luke5v2/` | Spillbart. 3 bakker inkl. FLYVEBAKKEN HS240, DSJ-lik balansestyring (standard), telemark eller to bein, sidekamera, kontest mot 10 rivaler, replay, overraskelser. Tester: `jump_test.js` 76/76, `browser_test.py` 72/72. |
 | `luke5-skiskyting` | **SKISKYTING** i nye filer (`js/biathlon_*.js`, `skiskyting-dev.html`) | Spillbart: sprint 3 runder, liggende og stående i førsteperson, strafferunder, 29 rivaler, TV-regi. Ingen endringer i motorfilene. To tester var ikke kjørt på nytt etter siste endring (se overleveringen). |
 | `luke5-curling` | **CURLING** i nye filer (`js/curling*.js`) | Se `HANDOFF-curling.md`. Den lister også eventuelle endringer i motorfilene. |
-| `main` | Det som er live: kalenderen, luke 1–5 (gamle `luke5/`) | **Ikke rør før FROSTLEKENE 2 er ferdig.** |
+| `main` | Det som er live: kalenderen og luke 1–6, med FROSTLEKENE 2 i `luke5/` | Flettet inn 14.12 sammen med luke 6. |
 | `luke5-samlet` | De tre grenene over flettet sammen, med **felles tittelskjerm** | Lokal gren (ikke pushet). `luke5v2/index.html` laster alle tre øvelsene; tittelen velger øvelse, hver øvelse har sin egen meny og TILBAKE hit. Se «samlet» nederst i `../IKKE_KIKK.md`. Økt 22: tilløpet rettet på alle tre bakker, og alle utøvere bygd om med det felles figursettet `js/figure.js` (`G.Fig`). Ytelsestest for ekte enhet: `luke5v2/?scene=bench` (`js/bench.js`); server med logg til fil: `tools/lan_server.py`. Hoppet tegnes mellom simuleringsstegene (jevn bevegelse), og berøringsskjermer går uten kantutjevning. Forts. 3: menyene finpusset (resultatkort, tavler, sluttresultat, curling-oppsett på telefon), `?v=7`. |
 
 Ingenting av dette er prøvd på en ekte Tab S6 eller lyttet til. Alle ytelsestall kommer fra SwiftShader på 2 kjerner.
@@ -85,7 +88,7 @@ Ingenting av dette er prøvd på en ekte Tab S6 eller lyttet til. Alle ytelsesta
 8. **Sesong og meny:** tittelskjermen for alle tre øvelsene er på plass (`scenes.js`: `title` velger øvelse, `hopp`
    er skihoppets meny; skiskyting og curling kommer tilbake hit med `onExit`). Gjenstår: sesong og tour,
    totalstilling, felles rekordside og turnering der flere tar tur.
-9. **Ferdigstilling**
+9. **Ferdigstilling** — *gjort 14.12 (se loggen i `../IKKE_KIKK.md`)*
    - Erstatt den gamle mappa slik at adressen `/luke5/` og installerte apper fortsetter å virke:
      `git rm -r luke5 && git mv luke5v2 luke5`.
    - Behold cacheprefikset `luke5-` og bump det. Fjern dev-launchere fra SW-listen.

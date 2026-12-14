@@ -1,7 +1,7 @@
 # Capture tool for reviewers: plays scripted jumps deterministically and saves frame sequences, contact sheets per
 # phase (inrun, take-off, flight, landing, replay) and a stats log per jump.
 #   (python3 -m http.server $L5_PORT in the repo root, default 8110)
-#   python3 luke5v2/tools/capture.py [outdir=/tmp/l5v2_capture]   (resumable: finished scenario/view pairs are kept; L5_REDO=1 redoes) [scenarios=good,mediocre,crash,fly] [views=1280x690,412x780] [fps=20]
+#   python3 luke5/tools/capture.py [outdir=/tmp/l5v2_capture]   (resumable: finished scenario/view pairs are kept; L5_REDO=1 redoes) [scenarios=good,mediocre,crash,fly] [views=1280x690,412x780] [fps=20]
 # Scenarios (bots driving the same controls as a finger, scheme = the default BALANCE unless noted):
 #   good      an expert on the large hill (HS 140)
 #   mediocre  a novice on the large hill
@@ -19,7 +19,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/l5v2_capture'
 SCEN = (sys.argv[2] if len(sys.argv) > 2 else 'good,mediocre,crash,fly').split(',')
 VIEWS = (sys.argv[3] if len(sys.argv) > 3 else '1280x690,412x780').split(',')
 FPS = float(sys.argv[4]) if len(sys.argv) > 4 else 20
-URL = f'http://127.0.0.1:{PORT}/luke5v2/index.html'
+URL = f'http://127.0.0.1:{PORT}/luke5/index.html'
 
 SCENARIOS = {
     'good': {'hill': 'stor', 'skill': 'expert', 'scheme': 'balance', 'want': 'nofall', 'seed0': 11},

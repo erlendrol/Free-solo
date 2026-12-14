@@ -2,11 +2,11 @@
 # a tiler and much faster per pixel), draw calls, triangles, points, JS time per frame.
 # Each scene: fast-forward the seeded race (bots), then time N frames: JS (update + render calls) and the whole frame
 # with the GPU work forced to finish (gl.finish + a 1-pixel readPixels).
-# usage: (python3 -m http.server 8112) python3 luke5v2/tools/biathlon_perf.py [WxH@dpr ...] [--q high,medium,low] [--n 12]
+# usage: (python3 -m http.server 8112) python3 luke5/tools/biathlon_perf.py [WxH@dpr ...] [--q high,medium,low] [--n 12]
 import asyncio, sys, os, json
 from playwright.async_api import async_playwright
 PORT = os.environ.get('BI_PORT', '8112')
-URL = f'http://127.0.0.1:{PORT}/luke5v2/skiskyting-dev.html'
+URL = f'http://127.0.0.1:{PORT}/luke5/skiskyting-dev.html'
 args = sys.argv[1:]
 qs = ['high', 'medium', 'low']; N = 12
 if '--q' in args: i = args.index('--q'); qs = args[i + 1].split(','); del args[i:i + 2]

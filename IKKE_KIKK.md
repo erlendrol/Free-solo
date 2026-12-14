@@ -415,6 +415,10 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   («FROSTLEKENE» – «Skihopp, skøyter, skiskyting og slalåm», farge `#a8761a`, bilde `kalender/img/luke5.webp` laget av
   `luke5/tools/thumb.py` fra en ekte frame: hopperen i V-stil under nordlyset med logoen). Rot-SW `kalender-v5`
   (+ bildet i `ASSETS`), `?v=5`. `test_kalender.py all`: 75/75 grønt (5 luker). Flettes inn i `main` av Erlend.
+- 2026-12-14 (økt 23, FROSTLEKENE 2 og luke 6 til `main`): den gamle `luke5/` fjernet og `luke5v2/` flyttet dit
+  (`/luke5/` og installerte apper virker videre). Undertittel «Skihopp, skiskyting og curling», nytt bilde
+  `kalender/img/luke5.webp` fra en ekte frame (hopperen i V-stil i flyvebakken under nordlyset), rot-SW `kalender-v7`,
+  `?v=7`. Se også luke 5 v2-loggen nederst.
 - 2026-12-13 (økt 23, luke 6 klargjort på branch `luke6`, bygd oppå `luke5-samlet`, ikke i `main`): luke 6 satt til
   `open` i `kalender/doors.js` («NATTFRAKT» – «Rakettsleden over Trondheim», farge `#23407e`, bilde
   `kalender/img/luke6.webp` laget fra en ekte frame: sleden med en pakke i tauet over Møllenberg, logoen øverst).
@@ -1878,6 +1882,12 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Ikke gjort: hopperen står fortsatt bak kortet på resultatskjermen (kameraet er urørt). Lyd ikke prøvd.
     Playwright-suitene er ikke kjørt (ikke installert her); `browser_test.py` trykker på «INNSTILLINGER», som
     fortsatt finnes.
+- 2026-12-14 (økt 23, ferdigstilling): mappa er nå `luke5/` (gamle 2D-FROSTLEKENE slettet med `git rm -r luke5`,
+  så `git mv luke5v2 luke5`). Cache `luke5-v4` (rydder `luke5-`), `?v=8`, `G.VERSION` 2.0.0, manifestet beskriver
+  alle tre øvelsene. Stiene i `tools/` peker på `luke5/`. Lagring beholder `l5v2_` (ingen kollisjon med gamle
+  `l5_`-rekorder). Node-suitene: hopp 76/76, skiskyting 50/50 (curling: se under). Røyktest i nettleser:
+  kalenderen og alle seks lukene uten konsollfeil, alle tre øvelsene åpner fra tittelen. Alle `ASSETS` i alle
+  `sw.js` finnes på disk. Flettet til `main` sammen med luke 6.
 
 ---
 
@@ -1946,3 +1956,7 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Ikoner og lukebilde laget fra ekte frames i nettleseren.
   - Ikke gjort / usikkert: ytelse på ekte nettbrett ikke målt (73k trekanter, ~33 tegnekall, 1–6 ms JS per
     frame på PC); par-tidene er satt for mennesker og ikke prøvd av et menneske ennå.
+- 2026-12-14 (økt 23, til `main`): Erlend har prøvd luka. `luke6` (som også har `luke5-samlet` i seg) flettet inn i
+  `main` og pushet i én push uten `[skip netlify]`, sammen med FROSTLEKENE 2 (se luke 5 v2-loggen).
+  - Småretting før det: bestemt form på lastene i meldinger og oppgavetekst (`G.DEFN`), gnister rundt de gjemte
+    stjernene, «GOD JUL!» og større fyrverkeri før resultatet på siste bane, `<noscript>` på norsk.

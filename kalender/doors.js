@@ -55,7 +55,7 @@ window.KALENDER_DOORS = [
     status: 'open',
     href: 'luke5/',
     title: 'FROSTLEKENE',
-    subtitle: 'Skihopp, skøyter, skiskyting og slalåm',
+    subtitle: 'Skihopp, skiskyting og curling',
     color: '#a8761a',
     thumb: 'kalender/img/luke5.webp',
   },

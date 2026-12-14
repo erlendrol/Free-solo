@@ -4,7 +4,7 @@
 // (random < novice < good < expert, prone and standing, three pulses), the rivals' race (realistic times, spreads,
 // shooting, range times, determinism, levels), whole player races driven by bots on both control schemes (skill
 // gradient, game time, no-input completes), and the scheme comparison that chose STAV.
-// usage: node luke5v2/tools/biathlon_test.js [n=80]
+// usage: node luke5/tools/biathlon_test.js [n=80]
 const load = require('./load.js');
 const G = load(['biathlon_course.js', 'biathlon_sim.js']);
 const BI = G.BI;

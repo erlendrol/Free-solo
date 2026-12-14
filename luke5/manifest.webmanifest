@@ -1,14 +1,14 @@
 {
   "name": "Frostlekene",
   "short_name": "Frostlekene",
-  "description": "Et vinterstevne for 1–4 spillere: skihopp, skøyter, skiskyting og slalåm under nordlyset.",
+  "description": "Vinterleker under nordlyset: skihopp, skiskyting og curling.",
   "lang": "nb",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#060a1c",
-  "theme_color": "#060a1c",
+  "background_color": "#04060f",
+  "theme_color": "#04060f",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

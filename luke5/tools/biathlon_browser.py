@@ -3,11 +3,11 @@
 # rhythm = attack; the range: touch = hold the breath, drag = aim, lift = shot, a quick swipe down and a second finger
 # = lower the rifle (no shot); pause button, Android back, Escape; a whole race to the results (the event's own bots
 # on the controls, logic fast-forwarded); results buttons; range practice; the calendar link; no console errors.
-# usage: (python3 -m http.server 8112 in the repo root) python3 luke5v2/tools/biathlon_browser.py [views...]
+# usage: (python3 -m http.server 8112 in the repo root) python3 luke5/tools/biathlon_browser.py [views...]
 import asyncio, sys, os, json
 from playwright.async_api import async_playwright
 PORT = os.environ.get('BI_PORT', '8112')
-URL = f'http://127.0.0.1:{PORT}/luke5v2/skiskyting-dev.html'
+URL = f'http://127.0.0.1:{PORT}/luke5/skiskyting-dev.html'
 ALL = {'ff': (1280, 690, 2), 'tab': (1280, 800, 2), 'tabp': (800, 1180, 2), 'php': (412, 780, 2.625)}
 PICK = [a for a in sys.argv[1:] if a in ALL] or list(ALL)
 fails, count = [], [0]

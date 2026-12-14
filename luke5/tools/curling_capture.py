@@ -1,5 +1,5 @@
 # Deterministic frame sequences + contact sheets of the curling event for review.
-# usage: (python3 -m http.server 8111 in the repo root) python3 luke5v2/tools/curling_capture.py [outdir=/tmp/curling_capture] [scenes] [views]
+# usage: (python3 -m http.server 8111 in the repo root) python3 luke5/tools/curling_capture.py [outdir=/tmp/curling_capture] [scenes] [views]
 #   scenes: draw, takeout, sweep, overview (default all); views: tab (1280x690@2), phone (412x780@2) (default both)
 # Each scene is a scripted, seeded situation (?scen=... in the event, or a CPU-vs-CPU demo for the overview). The game is
 # stepped frame by frame (G.capture) on a tiny canvas until a mark's condition holds, then one frame is rendered at full
@@ -8,7 +8,7 @@ import asyncio, sys, os, base64, io
 from playwright.async_api import async_playwright
 from PIL import Image, ImageDraw
 PORT = os.environ.get('CURL_PORT', '8111')
-URL = f'http://127.0.0.1:{PORT}/luke5v2/curling-dev.html'
+URL = f'http://127.0.0.1:{PORT}/luke5/curling-dev.html'
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/curling_capture'
 SCENES = (sys.argv[2] if len(sys.argv) > 2 else 'draw,takeout,sweep,overview').split(',')
 VIEWS = {'tab': (1280, 690, 2), 'phone': (412, 780, 2)}

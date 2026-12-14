@@ -2,7 +2,7 @@
 // Node tests for the jump physics: hill geometry, determinism, no NaN, take-off/flight/landing sensitivities,
 // score ranges, the skill gradient (random < novice < good < expert, clearly spread) on every hill, the control-scheme
 // comparison (glide vs pulse) and a compensation calibration report (gate and wind points vs. distance).
-// usage: node luke5v2/tools/jump_test.js [n=150]
+// usage: node luke5/tools/jump_test.js [n=150]
 const load = require('./load.js');
 const G = load();
 const N = +(process.argv[2] || 150);

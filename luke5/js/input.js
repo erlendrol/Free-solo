@@ -1,9 +1,7 @@
 'use strict';
-/* Input: pointers (any number of fingers, each remembers where it went down), keys and gamepads. Pointer and
-   key events are forwarded to the scene; the event scenes read held fingers per zone. */
+/* Input: pointers (each finger tracked), keyboard, gamepads (stick + buttons). Events go to the scene. */
 (function () {
   const G = window.G;
-
   const I = (G.input = {
     pointers: new Map(),
     keys: new Set(),
@@ -11,14 +9,12 @@
     lastDevice: 'keyboard',
     onGesture: null,
     gpPrev: [],
+    pad: { x: 0, y: 0, brake: 0, gas: 0, active: false },
 
     toGame(e) {
       const r = G.canvas.getBoundingClientRect();
-      return { x: ((e.clientX - r.left) / Math.max(1, r.width)) * G.W, y: ((e.clientY - r.top) / Math.max(1, r.height)) * G.H };
+      return { x: ((e.clientX - r.left) / r.width) * G.W, y: ((e.clientY - r.top) / r.height) * G.H };
     },
-    // number of fingers currently down whose zone tag is z
-    held(z) { let n = 0; for (const p of I.pointers.values()) if (p.zone === z) n++; return n; },
-    keyHeld(codes) { for (const c of codes) if (I.keys.has(c)) return true; return false; },
 
     init() {
       const cv = G.canvas;
@@ -36,14 +32,13 @@
       window.addEventListener('blur', () => I.releaseAll());
       cv.addEventListener('contextmenu', (e) => e.preventDefault());
       document.addEventListener('gesturestart', (e) => e.preventDefault());
-
       cv.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
         const p = I.toGame(e);
         if (e.pointerType !== 'mouse') { I.touchSeen = true; I.lastDevice = 'touch'; } else I.lastDevice = 'mouse';
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        const ptr = { id: e.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y, t0: performance.now(), type: e.pointerType, zone: null };
+        const ptr = { id: e.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y, t0: performance.now(), type: e.pointerType };
         I.pointers.set(e.pointerId, ptr);
         gesture();
         if (G.scene && G.scene.onPointerDown) G.scene.onPointerDown(ptr);
@@ -55,7 +50,10 @@
         ptr.x = p.x; ptr.y = p.y;
         if (G.scene && G.scene.onPointerMove) G.scene.onPointerMove(ptr);
       });
+      // audio may only start from a user activation: for touch that is pointerup/touchend, not pointerdown
+      window.addEventListener('touchend', gesture, { passive: true });
       const up = (e) => {
+        if (e.type === 'pointerup') gesture();
         const ptr = I.pointers.get(e.pointerId);
         if (!ptr) return;
         I.pointers.delete(e.pointerId);
@@ -66,7 +64,6 @@
       cv.addEventListener('lostpointercapture', up);
       cv.addEventListener('wheel', (e) => { if (G.scene && G.scene.onWheel) { e.preventDefault(); G.scene.onWheel(e.deltaY); } }, { passive: false });
     },
-
     releaseAll() {
       for (const ptr of [...I.pointers.values()]) {
         I.pointers.delete(ptr.id);
@@ -78,25 +75,31 @@
     poll() {
       let pads = [];
       try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { pads = []; }
+      let ax = 0, br = 0, gas = 0, any = false;
       for (let gi = 0; gi < (pads ? pads.length : 0); gi++) {
         const gp = pads[gi];
         if (!gp) continue;
+        any = true;
         const prev = I.gpPrev[gi] || [];
         const now = gp.buttons.map((b) => !!(b && (b.pressed || b.value > 0.5)));
-        // A = action, B = back, LB/RB = left/right foot, d-pad = arrows, Start = pause
-        const map = { 0: 'GpA', 1: 'Escape', 4: 'GpL', 5: 'GpR', 6: 'GpL', 7: 'GpR', 9: 'KeyP', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+        const map = { 0: 'GpA', 1: 'GpB', 2: 'GpX', 3: 'GpY', 4: 'GpLB', 5: 'GpRB', 8: 'GpBack', 9: 'GpStart', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
         for (const k in map) {
           const i = +k;
           if (!!now[i] !== !!prev[i]) {
             I.lastDevice = 'gamepad';
-            const code = map[k] + (gi > 0 && /^Gp/.test(map[k]) ? gi : '');
-            if (now[i]) I.keys.add(code); else I.keys.delete(code);
             if (I.onGesture && now[i]) I.onGesture();
-            if (G.scene && G.scene.onKey) G.scene.onKey(code, !!now[i], { pad: gi });
+            if (now[i]) I.keys.add(map[k]); else I.keys.delete(map[k]);
+            if (G.scene && G.scene.onKey) G.scene.onKey(map[k], !!now[i], { pad: gi });
           }
         }
         I.gpPrev[gi] = now;
+        const x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+        if (Math.abs(x) > 0.12) { ax = x; I.lastDevice = 'gamepad'; }
+        if (Math.abs(y) > 0.12) { I.pad.y = y; I.lastDevice = 'gamepad'; } else I.pad.y = 0;
+        const lt = gp.buttons[6] ? gp.buttons[6].value : 0, rt = gp.buttons[7] ? gp.buttons[7].value : 0;
+        br = Math.max(br, lt, now[1] ? 1 : 0); gas = Math.max(gas, rt);
       }
+      I.pad.active = any; I.pad.x = ax; I.pad.brake = br; I.pad.gas = gas;
     },
   });
 })();

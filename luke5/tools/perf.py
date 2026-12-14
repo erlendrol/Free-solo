@@ -1,60 +1,48 @@
-# Frame-time measurement per event with CPU throttling (CDP Emulation.setCPUThrottlingRate) while bots play.
-# usage: (python3 -m http.server $L5_PORT in repo root, default 8108) python3 luke5/tools/perf.py [throttle=4] [mode=1|0|cpu] [views...]
-# mode 1 = AUTO quality adapts, 0 = fixed quality (L5_Q), cpu = canvas shrunk to a few pixels so CPU rasterisation
-# drops out and what is left is JavaScript + canvas commands (what the tablet's CPU pays when its GPU rasterises).
-# Env: L5_Q=auto|high|medium|low, L5_EV=hopp,skoyter,skiskyting,slalam,title, L5_GPU=1 (SwiftShader with an
-# accelerated canvas = the GPU code path; absolute times are meaningless there, compare only).
-import asyncio, sys, os
+# Performance: frame cost while a bot jumps (inrun, flight with the beams/snow/crowd in view, the stadium).
+# usage: (server on $L5_PORT, default 8110) python3 luke5/tools/perf.py [mode=gpu|cpu] [views=1280x690@2] [qualities=high,medium,low]
+#   gpu: full resolution on SwiftShader (pixels on the CPU here, so absolute times are pessimistic; compare steps)
+#   cpu: the canvases are shrunk to a few pixels, leaving JS + WebGL command cost per frame (what a tablet's CPU pays)
+# Every measured frame is rendered and forced to complete (a 1-pixel readPixels) so the timings are per frame.
+import asyncio, sys, os, json
 from playwright.async_api import async_playwright
-PORT = os.environ.get('L5_PORT', '8108')
-URL = f'http://127.0.0.1:{PORT}/luke5/index.html'
-THR = float(sys.argv[1]) if len(sys.argv) > 1 else 4
-MODE = sys.argv[2] if len(sys.argv) > 2 else '1'
-ALL = {'tab': (1280, 800, 2), 'ff': (1280, 690, 2), 'phone': (412, 915, 2.625)}
-PICK = sys.argv[3:] or ['tab', 'phone']
-EVS = os.environ.get('L5_EV', 'hopp,skoyter,skiskyting,slalam,title').split(',')
-SECS = float(os.environ.get('L5_SECS', '7'))
-
-async def run(b, name, evn):
-    w, h, dpr = ALL[name]
+PORT = os.environ.get('L5_PORT', '8110')
+MODE = sys.argv[1] if len(sys.argv) > 1 else 'gpu'
+VIEWS = (sys.argv[2] if len(sys.argv) > 2 else '1280x690@2').split(',')
+QS = (sys.argv[3] if len(sys.argv) > 3 else 'high,medium,low').split(',')
+HILL = os.environ.get('L5_HILL', 'fly')
+async def run(b, view, q):
+    wh, dpr = view.split('@'); w, h = (int(v) for v in wh.split('x')); dpr = float(dpr)
     ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=True, is_mobile=True)
-    await ctx.add_init_script("(() => { const raf = window.requestAnimationFrame.bind(window); let last = 0; window.__iv = []; window.requestAnimationFrame = (cb) => raf((ts) => { if (last) { window.__iv.push(ts - last); if (window.__iv.length > 900) window.__iv.shift(); } last = ts; cb(ts); }); })();")
     page = await ctx.new_page()
-    errs = []
-    page.on('pageerror', lambda e: errs.append(str(e)))
-    q = f'?scene=view&ev={evn}&t=2&seed=4' if evn != 'title' else '?fresh=1'
-    if evn == 'skiskyting': q = f'?scene=view&ev={evn}&t=8&seed=4'
-    await page.goto(URL + q)
-    await page.wait_for_timeout(700)
-    if os.environ.get('L5_Q'):
-        await page.evaluate("q => { G.settings.quality = q; G.applyQuality(true); }", os.environ['L5_Q'])
-    if MODE != '1': await page.evaluate("G.watchPerf = () => {}")
+    await page.goto(f'http://127.0.0.1:{PORT}/luke5/index.html?scene=jump&mode=demo&skill=expert&hill={HILL}&seed=41&greenAt=0.3&capture=1&q={q}')
+    await page.wait_for_timeout(1200)
     if MODE == 'cpu': await page.evaluate("G.MAX_PX = 2e4; G.resize(true)")
-    # image memory referenced per frame (Chrome rasterises synchronously above ~32 MB): count unique images drawn
-    await page.evaluate("""(()=>{ const c = G.ctx, d = c.drawImage.bind(c); let seen = new Set(), mb = 0; window.__mb = [];
-      c.drawImage = function (img) { if (!seen.has(img)) { seen.add(img); mb += (img.width * img.height * 4) / 1048576; } return d.apply(null, arguments); };
-      const tick = () => { window.__mb.push(mb); if (window.__mb.length > 300) window.__mb.shift(); seen = new Set(); mb = 0; requestAnimationFrame(tick); }; requestAnimationFrame(tick); })()""")
-    cdp = await ctx.new_cdp_session(page)
-    await cdp.send('Emulation.setCPUThrottlingRate', {'rate': THR})
-    await page.wait_for_timeout(int(SECS * 1000))
-    res = await page.evaluate("""(()=>{
-      const st = (a)=>{ a=a.slice().sort((x,y)=>x-y); return {p50:+a[Math.floor(a.length*0.5)].toFixed(1), p95:+a[Math.floor(a.length*0.95)].toFixed(1)}; };
-      const i = window.__iv.slice(-Math.min(window.__iv.length, 300)), slow = i.filter(v => v > 25).length;
-      const mb = window.__mb.slice(-200).sort((x,y)=>x-y);
-      return {js: st(G.frameMs.slice(-300)), iv: st(i), slow: Math.round(100 * slow / Math.max(1,i.length)) + '%', canvas: G.canvas.width+'x'+G.canvas.height, q: G.q().id, steps: G.perf.log.slice(-2), mb: mb.length ? [+mb[Math.floor(mb.length/2)].toFixed(1), +mb[mb.length-1].toFixed(1)] : null};
-    })()""")
-    await cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
-    print(f"{name:6s} {evn:10s} x{THR}: js p50/p95 {res['js']['p50']}/{res['js']['p95']} ms  interval p50/p95 {res['iv']['p50']}/{res['iv']['p95']} ms >25ms {res['slow']}  {res['canvas']} {res['q']} img MB/frame p50/max {res['mb']} {res['steps']} {errs[:1]}")
+    res = await page.evaluate("""() => {
+      const gl = G.gl3d.gl, px = new Uint8Array(4), out = { inrun: [], flight: [], outrun: [] }, st = { inrun: [0, 0], flight: [0, 0], outrun: [0, 0] };
+      G.stepFrames(300, 1/60, false);   // to the gate and the start (no rendering)
+      for (let i = 0; i < 1400; i++) {
+        const J = G.scene.J;
+        const k = G.scene.state !== 'live' ? null : J.phase === 'inrun' ? 'inrun' : J.phase === 'air' && J.airT > 0.8 ? 'flight' : (J.phase === 'landed' || J.phase === 'fall') ? 'outrun' : null;
+        const render = k && out[k].length < 60;
+        const t0 = performance.now();
+        G.stepFrames(1, 1/60, render ? undefined : false);
+        if (render) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); out[k].push(performance.now() - t0); st[k][0] = Math.max(st[k][0], G.gl3d.stats.draws); st[k][1] = Math.max(st[k][1], G.gl3d.stats.tris); }
+        if (G.scene.state !== 'live') break;
+      }
+      const q = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1) : null; };
+      const r = {};
+      for (const k in out) r[k] = { p50: q(out[k], 0.5), p95: q(out[k], 0.95), n: out[k].length, draws: st[k][0], tris: st[k][1] };
+      r.canvas = G.glCanvas.width + 'x' + G.glCanvas.height; r.q = G.q().id; r.aa = G.gl3d.aa;
+      return r;
+    }""")
     await ctx.close()
-
+    line = f"{MODE} {view} {q:6s} {res['canvas']:>9s} aa={res['aa']} | " + ' | '.join(f"{k} p50 {res[k]['p50']} p95 {res[k]['p95']} ms ({res[k]['draws']} draws, {res[k]['tris'] // 1000}k tris)" for k in ('inrun', 'flight', 'outrun'))
+    print(line, flush=True)
+    return line
 async def main():
     async with async_playwright() as p:
-        if os.environ.get('L5_GPU'):
-            b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', env=dict(os.environ, CHROMIUM_FULL_AS_SHIPPED='1'),
-                args=['--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'])
-        else:
-            b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--autoplay-policy=no-user-gesture-required'])
-        for v in PICK:
-            for e in EVS: await run(b, v, e)
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+        for v in VIEWS:
+            for q in QS: await run(b, v, q)
         await b.close()
 asyncio.run(main())

@@ -1,11 +1,16 @@
 'use strict';
-/* UI helpers: text, frosted panels, buttons with icons, a tiny menu controller (touch, mouse, keyboard),
-   and the logo. All sizes in CSS pixels scaled by G.u. */
+/* UI helpers (from KJELKENATT): text, frosted panels, buttons with icons, a tiny menu controller (touch, mouse,
+   keyboard, gamepad), the logo and the FPS meter. All sizes in CSS pixels scaled by G.u. */
 (function () {
   const G = window.G;
   const TAU = Math.PI * 2;
   const FAMILY = "system-ui, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
 
+  G.starPath = function (c, x, y, r0, r1, n, rot) {
+    c.beginPath();
+    for (let i = 0; i < n * 2; i++) { const a = rot + (i * Math.PI) / n, r = i % 2 ? r1 : r0; i ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    c.closePath();
+  };
   const UI = (G.ui = {
     font: (px, weight) => `${weight || 700} ${Math.round(px)}px ${FAMILY}`,
     inRect: (r, x, y) => !!r && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h,
@@ -25,6 +30,16 @@
       ctx.fillText(s, x, y);
       if (o.alpha != null) ctx.globalAlpha = 1;
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    },
+    wrap(ctx, s, maxW, size, weight) {
+      ctx.font = UI.font(size, weight);
+      const out = []; let line = '';
+      for (const w of s.split(' ')) {
+        const t = line ? line + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+      }
+      if (line) out.push(line);
+      return out;
     },
     measure(ctx, s, size, weight) { ctx.font = UI.font(size, weight); return ctx.measureText(s).width; },
     // fit text into a width by shrinking the font
@@ -84,13 +99,18 @@
         UI.text(ctx, label, b.x + b.w / 2, y + b.h * 0.8, { size: s2, weight: 800, align: 'center', spacing: 0.6, color: '#e8eeff', sd: 1 });
         return;
       }
+      // label and icon are fitted together (the letter spacing included), so a narrow button keeps both inside.
+      // Buttons that share a row (b.mates) take the smallest size any of them needs: one row, one text size
       let tx = b.x + b.w / 2;
+      const sp = 0.8 * label.length;
+      const fit = (q, l) => { const f = q.fs || (q.big ? 22 : 15) * u; return UI.fitSize(ctx, l, f, Math.max(20, q.w - 16 * u - (q.icon ? f * 1.6 : 0) - 0.8 * l.length), 800); };
+      let s = fit(b, label);
+      if (b.mates) for (const q of b.mates) s = Math.min(s, fit(q, typeof q.label === 'function' ? q.label() : q.label));
       if (b.icon) {
-        const tw = UI.measure(ctx, label, fs, 800), iw = fs * 1.6;
-        UI.icon(ctx, b.icon, tx - (tw + iw) / 2 + iw * 0.3, y + b.h / 2, fs * 0.5, '#ffffff');
+        const tw = UI.measure(ctx, label, s, 800) + sp, iw = s * 1.6;
+        UI.icon(ctx, b.icon, tx - (tw + iw) / 2 + iw * 0.3, y + b.h / 2, s * 0.5, '#ffffff');
         tx += iw / 2;
       }
-      const s = UI.fitSize(ctx, label, fs, b.w - 16 * u - (b.icon ? fs * 1.2 : 0), 800);
       UI.text(ctx, label, tx, y + b.h / 2 + 1, { size: s, weight: 800, align: 'center', spacing: 0.8, color: b.on === false ? '#8892b8' : '#ffffff' });
     },
     // simple line icons (cached as small pictures: no stroke tessellation per frame)
@@ -143,68 +163,60 @@
         case 'lock': ctx.fillRect(-0.55 * s, -0.1 * s, 1.1 * s, 0.85 * s); ctx.beginPath(); ctx.arc(0, -0.15 * s, 0.35 * s, Math.PI, TAU); ctx.stroke(); break;
         case 'star': G.starPath(ctx, 0, 0.05 * s, 0.8 * s, 0.35 * s, 5, -Math.PI / 2); ctx.fill(); break;
         case 'gift': ctx.fillRect(-0.6 * s, -0.25 * s, 1.2 * s, 0.95 * s); ctx.fillRect(-0.7 * s, -0.5 * s, 1.4 * s, 0.3 * s); ctx.fillStyle = '#ffd34a'; ctx.fillRect(-0.1 * s, -0.5 * s, 0.2 * s, 1.2 * s); ctx.beginPath(); ctx.ellipse(-0.22 * s, -0.62 * s, 0.22 * s, 0.13 * s, -0.5, 0, TAU); ctx.ellipse(0.22 * s, -0.62 * s, 0.22 * s, 0.13 * s, 0.5, 0, TAU); ctx.fill(); break;
+        case 'car':
+          ctx.beginPath(); ctx.moveTo(-0.85 * s, 0.25 * s); ctx.lineTo(-0.7 * s, -0.12 * s); ctx.lineTo(-0.38 * s, -0.5 * s); ctx.lineTo(0.38 * s, -0.5 * s); ctx.lineTo(0.7 * s, -0.12 * s); ctx.lineTo(0.85 * s, 0.25 * s); ctx.closePath(); ctx.fill();
+          ctx.fillRect(-0.85 * s, 0.2 * s, 0.32 * s, 0.4 * s); ctx.fillRect(0.53 * s, 0.2 * s, 0.32 * s, 0.4 * s); break;
+        case 'radio':
+          ctx.strokeRect(-0.8 * s, -0.4 * s, 1.6 * s, 1.0 * s); L([[-0.5, -0.4], [0.4, -0.85]]);
+          ctx.beginPath(); ctx.arc(0.38 * s, 0.1 * s, 0.22 * s, 0, TAU); ctx.fill(); ctx.fillRect(-0.6 * s, -0.12 * s, 0.6 * s, 0.1 * s); ctx.fillRect(-0.6 * s, 0.1 * s, 0.6 * s, 0.1 * s); ctx.fillRect(-0.6 * s, 0.32 * s, 0.6 * s, 0.1 * s); break;
+        case 'road':
+          ctx.beginPath(); ctx.moveTo(-0.25 * s, -0.8 * s); ctx.lineTo(0.25 * s, -0.8 * s); ctx.lineTo(0.8 * s, 0.8 * s); ctx.lineTo(-0.8 * s, 0.8 * s); ctx.closePath(); ctx.stroke();
+          ctx.fillRect(-0.05 * s, -0.55 * s, 0.1 * s, 0.25 * s); ctx.fillRect(-0.06 * s, -0.1 * s, 0.12 * s, 0.3 * s); ctx.fillRect(-0.07 * s, 0.42 * s, 0.14 * s, 0.32 * s); break;
+        case 'continue': L([[-0.6, 0], [0.5, 0]]); L([[0.05, -0.5], [0.6, 0], [0.05, 0.5]]); break;
         case 'info': ctx.beginPath(); ctx.arc(0, 0, 0.75 * s, 0, TAU); ctx.stroke(); L([[0, -0.05], [0, 0.42]]); ctx.beginPath(); ctx.arc(0, -0.35 * s, 0.09 * s, 0, TAU); ctx.fill(); break;
-        case 'medal':
-          L([[-0.45, -0.85], [-0.05, -0.1]]); L([[0.45, -0.85], [0.05, -0.1]]);
-          ctx.beginPath(); ctx.arc(0, 0.32 * s, 0.45 * s, 0, TAU); ctx.fill(); break;
-        case 'ff': for (const o of [-0.45, 0.25]) { ctx.beginPath(); ctx.moveTo((o - 0.3) * s, -0.6 * s); ctx.lineTo((o + 0.4) * s, 0); ctx.lineTo((o - 0.3) * s, 0.6 * s); ctx.closePath(); ctx.fill(); } break;
+        // the three events: a jumper lying over the skis, a biathlon target, a curling stone
         case 'jump':
-          // a jumper in the V over a slope
-          L([[-0.9, 0.2], [0.9, 0.9]]);
-          ctx.beginPath(); ctx.arc(-0.05 * s, -0.55 * s, 0.17 * s, 0, TAU); ctx.fill();
-          L([[-0.15, -0.35], [0.45, -0.05]]); L([[-0.6, -0.55], [0.75, 0.05]]); L([[-0.5, -0.2], [0.85, 0.3]]); break;
-        case 'skate':
-          ctx.beginPath(); ctx.arc(0.25 * s, -0.7 * s, 0.17 * s, 0, TAU); ctx.fill();
-          L([[0.15, -0.5], [-0.25, -0.05], [0.3, 0.15]]); L([[-0.25, -0.05], [-0.65, 0.35]]); L([[0.3, 0.15], [0.2, 0.62]]);
-          L([[-0.1, 0.72], [0.55, 0.72]]); L([[-0.85, 0.42], [-0.45, 0.2]]); break;
-        case 'rifle':
-          ctx.beginPath(); ctx.arc(0, 0, 0.62 * s, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 0.24 * s, 0, TAU); ctx.fill();
-          L([[-0.95, 0], [-0.7, 0]]); L([[0.7, 0], [0.95, 0]]); L([[0, -0.95], [0, -0.7]]); L([[0, 0.7], [0, 0.95]]); break;
-        case 'gate':
-          L([[-0.6, 0.85], [-0.6, -0.8]]); L([[0.6, 0.85], [0.6, -0.8]]);
-          ctx.fillRect(-0.6 * s, -0.8 * s, 0.5 * s, 0.6 * s); ctx.fillRect(0.1 * s, -0.8 * s, 0.5 * s, 0.6 * s);
-          L([[-0.2, 0.85], [0.25, 0.1]]); break;
-        case 'user': ctx.beginPath(); ctx.arc(0, -0.35 * s, 0.32 * s, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(-0.65 * s, 0.8 * s); ctx.quadraticCurveTo(-0.6 * s, 0.05 * s, 0, 0.05 * s); ctx.quadraticCurveTo(0.6 * s, 0.05 * s, 0.65 * s, 0.8 * s); ctx.closePath(); ctx.fill(); break;
-        case 'cpu':
-          ctx.strokeRect(-0.5 * s, -0.5 * s, s, s); ctx.fillRect(-0.25 * s, -0.25 * s, 0.5 * s, 0.5 * s);
-          for (const o of [-0.25, 0.25]) { L([[o, -0.5], [o, -0.8]]); L([[o, 0.5], [o, 0.8]]); L([[-0.5, o], [-0.8, o]]); L([[0.5, o], [0.8, o]]); } break;
+          L([[-0.88, 0.56], [0.88, 0.2]]);
+          ctx.lineWidth = s * 0.3; L([[-0.36, 0.32], [0.3, -0.2]]);
+          ctx.beginPath(); ctx.arc(0.56 * s, -0.42 * s, 0.2 * s, 0, TAU); ctx.fill(); break;
+        case 'target': ctx.beginPath(); ctx.arc(0, 0, 0.78 * s, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 0.36 * s, 0, TAU); ctx.fill(); break;
+        case 'stone':
+          L([[-0.32, -0.12], [-0.32, -0.56], [0.46, -0.56]]);
+          UI.rr(ctx, -0.82 * s, -0.12 * s, 1.64 * s, 0.82 * s, 0.34 * s); ctx.fill(); break;
         default: break;
       }
       ctx.restore();
     },
-    // the title logo: bold italic letters, a warm gold-to-white face, a dark outline, snow on top and a ribbon of
-    // the five event colours underneath. The letters (with their glow) are cached; only the sparkle moves.
+    // the title logo: chrome letters (an 80s arcade sunset in the metal) with snow on top. Cached as one picture.
     logo(ctx, cx, cy, size, t) {
       const k = G.rs, key = Math.round(size * 4) + ':' + k;
       let L = UI.logoC;
       if (!L || L.key !== key) L = UI.logoC = UI.buildLogo(size, k, key);
       ctx.drawImage(L.c, cx - L.ox, cy - L.oy, L.w, L.h);
-      // a glint that travels across the letters now and then
-      const ph = ((t || 0) * 0.35) % 1.6;
-      if (ph < 1) {
-        const gx = cx - L.tw / 2 + L.tw * ph, S = G.art && G.art.spr;
-        if (S && S.cold) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.8;
-          ctx.drawImage(S.cold, gx - size * 0.45, cy - size * 0.72, size * 0.9, size * 0.9);
-          ctx.globalAlpha = 1;
-          ctx.globalCompositeOperation = 'source-over';
-        }
-      }
       return L.tw;
+    },
+    // how wide the logo's letters are, in units of its size (the font differs between devices, so it is measured)
+    logoRatio() {
+      if (!UI.logoR) {
+        const m = document.createElement('canvas').getContext('2d');
+        m.font = `900 italic 100px ${FAMILY}`; if ('letterSpacing' in m) m.letterSpacing = '3px';
+        UI.logoR = m.measureText('FROSTLEKENE').width / 100;
+      }
+      return UI.logoR;
     },
     buildLogo(size, k, key) {
       const txt = 'FROSTLEKENE';
       const font = `900 italic ${Math.round(size)}px ${FAMILY}`;
-      const setup = (x) => { x.font = font; if ('letterSpacing' in x) x.letterSpacing = size * 0.015 + 'px'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; };
+      const setup = (x) => { x.font = font; if ('letterSpacing' in x) x.letterSpacing = size * 0.03 + 'px'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; };
       const m = document.createElement('canvas').getContext('2d');
       setup(m);
       const w = m.measureText(txt).width;
-      const W = w + size * 1.2, H = size * 2.0, ox = W / 2, oy = size * 0.95;
-      const y = size * 0.34;
+      const W = w + size * 1.4, H = size * 2.1, ox = W / 2, oy = size * 0.95;
+      const y = size * 0.36;
       const glow = UI.soft(W * k, H * k, size * 0.32 * k, (x, f) => {
         x.scale(f * k, f * k); x.translate(ox, oy); setup(x);
-        x.fillStyle = 'rgba(255,190,110,0.5)'; x.fillText(txt, 0, y + size * 0.04);
+        x.fillStyle = 'rgba(60,240,150,0.4)'; x.fillText(txt, size * 0.03, y + size * 0.05);
+        x.fillStyle = 'rgba(90,200,255,0.34)'; x.fillText(txt, -size * 0.03, y - size * 0.03);
       });
       const c = document.createElement('canvas');
       c.width = Math.ceil(W * k); c.height = Math.ceil(H * k);
@@ -212,36 +224,30 @@
       x.drawImage(glow, 0, 0);
       x.setTransform(k, 0, 0, k, ox * k, oy * k);
       setup(x);
-      // a ribbon in the event colours under the letters
-      const cols = ['#d22a3a', '#f2f2f2', '#2464d0', '#f2f2f2', '#d22a3a'];
-      const rw = w * 0.86, rh = size * 0.1, ry = y + size * 0.14;
-      cols.forEach((col, i) => { x.fillStyle = col; x.fillRect(-rw / 2 + (rw / cols.length) * i, ry, rw / cols.length + 0.5, rh); });
-      x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(-rw / 2, ry + rh * 0.6, rw, rh * 0.4);
-      // the letters: shadow, outline, warm face
-      x.fillStyle = 'rgba(10,8,30,0.9)';
-      x.fillText(txt, size * 0.045, y + size * 0.06);
-      x.lineWidth = Math.max(2, size * 0.09); x.lineJoin = 'round'; x.strokeStyle = '#1a1030'; x.strokeText(txt, 0, y);
-      const g = x.createLinearGradient(0, -size * 0.75, 0, y);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.42, '#fff2d0'); g.addColorStop(0.7, '#ffc861'); g.addColorStop(1, '#e8752a');
+      // a deep shadow, then the chrome: sky above the horizon line, a hot sunset below it
+      x.fillStyle = 'rgba(6,8,30,0.95)';
+      x.fillText(txt, size * 0.05, y + size * 0.07);
+      const g = x.createLinearGradient(0, -size * 0.62, 0, y + size * 0.02);
+      // ice above the horizon line, the aurora below it
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#d8f2ff'); g.addColorStop(0.52, '#4a8fe0'); g.addColorStop(0.535, '#0c1a4a');
+      g.addColorStop(0.62, '#2bd98a'); g.addColorStop(0.82, '#8ff0c0'); g.addColorStop(1, '#e8fff4');
       x.fillStyle = g; x.fillText(txt, 0, y);
-      // a thin cool highlight on the upper half
-      x.save(); x.beginPath(); x.rect(-W / 2, -size, W, size * 0.62); x.clip();
-      x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillText(txt, 0, y); x.restore();
+      x.lineWidth = Math.max(1, size * 0.028); x.strokeStyle = 'rgba(255,255,255,0.55)'; x.strokeText(txt, 0, y);
       // snow lying on top of the letters
       x.fillStyle = '#ffffff';
-      const r = G.RNG(11);
+      const r = G.RNG(5);
       let acc = 0;
       for (let i = 0; i < txt.length; i++) {
         const lw = x.measureText(txt[i]).width;
-        const lx = -w / 2 + acc + lw * 0.5 + size * 0.1;
+        const lx = -w / 2 + acc + lw * 0.5 + size * 0.06;
         acc += lw;
-        if (txt[i] === 'O' || txt[i] === 'S') continue;
-        const cw = lw * (0.3 + r() * 0.14);
+        if (txt[i] === 'V' || txt[i] === 'O') continue;
+        const cw = lw * (0.3 + r() * 0.12);
         x.beginPath();
-        x.ellipse(lx - lw * 0.04, -size * 0.385, cw, size * 0.05, 0, Math.PI, TAU);
-        x.ellipse(lx - lw * 0.04, -size * 0.385, cw, size * 0.022, 0, 0, Math.PI);
+        x.ellipse(lx - lw * 0.02, y - size * 0.72, cw, size * 0.05, 0, Math.PI, TAU);
+        x.ellipse(lx - lw * 0.02, y - size * 0.72, cw, size * 0.02, 0, 0, Math.PI);
         x.fill();
-        if (r() < 0.45) { x.beginPath(); x.ellipse(lx + cw * (r() - 0.5), -size * 0.355, size * 0.02, size * 0.045, 0, 0, TAU); x.fill(); }
+        if (r() < 0.5) { x.beginPath(); x.ellipse(lx + cw * (r() - 0.5), y - size * 0.69, size * 0.018, size * 0.045, 0, 0, TAU); x.fill(); }
       }
       return { key, c, w: W, h: H, ox, oy, tw: w };
     },
@@ -348,7 +354,7 @@
       const st = G.stats(90), Q = G.q();
       ovTxt = st ? [
         `${st.fps.toFixed(0)} fps   p95 ${st.p95.toFixed(1)} ms   js ${st.js.toFixed(1)} ms`,
-        `${Q.id}${G.settings.quality === 'auto' ? ' (auto)' : ''}   ${G.canvas.width}x${G.canvas.height}  x${G.rs.toFixed(2)}  bg x${(G.rs * Q.bg).toFixed(2)}`,
+        `${Q.id}${G.settings.quality === 'auto' ? ' (auto)' : ''}   ${G.glCanvas.width}x${G.glCanvas.height}  x${G.rs.toFixed(2)}   draws ${G.gl3d.stats.draws}  tris ${(G.gl3d.stats.tris / 1000).toFixed(0)}k  pts ${((G.gl3d.stats.pts || 0) / 1000).toFixed(1)}k`,
       ] : [];
       const lg = G.perf.log[G.perf.log.length - 1];
       if (lg) ovTxt.push('last: ' + lg);
@@ -359,7 +365,7 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     let w = 0;
     for (const l of ovTxt) w = Math.max(w, ctx.measureText(l).width);
-    const x = G.safe.l + 8, y = G.H - G.safe.b - 8 - ovTxt.length * lh - 8;
+    const x = G.safe.l + 8, y = G.safe.t + 84 * G.u;
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, w + 14, ovTxt.length * lh + 8);
     ctx.fillStyle = '#b8ffb0';
     ovTxt.forEach((l, i) => ctx.fillText(l, x + 7, y + 5 + i * lh));
@@ -386,7 +392,7 @@
       let i = Math.max(0, vis.indexOf(this.buttons[this.focus]));
       if (code === 'ArrowDown' || code === 'ArrowRight' || code === 'Tab') { i = (i + 1) % n; this.focus = this.buttons.indexOf(vis[i]); G.audio.sfx('blip'); return true; }
       if (code === 'ArrowUp' || code === 'ArrowLeft') { i = (i - 1 + n) % n; this.focus = this.buttons.indexOf(vis[i]); G.audio.sfx('blip'); return true; }
-      if (code === 'Enter' || code === 'NumpadEnter' || code === 'GpA') { const b = vis[i]; if (b) { G.audio.sfx(b.sfx || 'select'); b.action(); } return true; }
+      if (code === 'Enter' || code === 'NumpadEnter' || code === 'GpA' || code === 'Space') { const b = vis[i]; if (b) { G.audio.sfx(b.sfx || 'select'); b.action(); } return true; }
       return false;
     },
     drawButtons(ctx) {

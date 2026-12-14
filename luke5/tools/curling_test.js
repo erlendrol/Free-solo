@@ -3,7 +3,7 @@
 // sweeping, collisions (momentum, energy, angles, spin, chains), no NaN in chaos, the rules (hog, back, side lines,
 // free guard zone, scoring, hammer, blank, extra end), determinism, ice reading, the CPU (shot choice in set
 // situations, CPU vs CPU win rates per level) and the control-scheme comparison (motor-noise model).
-// usage: node luke5v2/tools/curling_test.js [games=24] [sections: phys,rules,ai,ctrl,match]
+// usage: node luke5/tools/curling_test.js [games=24] [sections: phys,rules,ai,ctrl,match]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 function load() {
   const ctx = { console, Math, Date, JSON }; ctx.window = ctx; vm.createContext(ctx);
