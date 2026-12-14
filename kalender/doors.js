@@ -8,7 +8,9 @@
  *   subtitle  én linje om spillet
  *   color     dørens farge (hex)
  *   thumb     lite bilde (ca. 560×420, webp/png) i kalender/img/
- *   en        engelsk tekst: { subtitle } (tittelen er spillets navn og står på begge språk)
+ *   en        engelsk: { title, subtitle, thumb } (title = spillets engelske navn, som spillet selv også bruker;
+ *             thumb = eget bilde når det norske har navnet på seg, laget med kalender/tools/cdp_shot.js)
+ *   net       true = luka har flerspill på nett (hver på sin enhet); kortet får et PÅ NETT-merke
  *
  * Åpne en ny luke: fyll inn href, title, subtitle og thumb og sett status: 'open'
  * (bump så ?v= i index.html og CACHE i sw.js). Lukkede luker skal bare ha n, color og status —
@@ -31,7 +33,7 @@ window.KALENDER_DOORS = [
     href: 'nordlys/',
     title: 'NORDLYS',
     subtitle: 'Julepinball under nordlyset',
-    en: { subtitle: 'Christmas pinball under the northern lights' },
+    en: { title: 'NORTHERN LIGHTS', subtitle: 'Christmas pinball under the aurora' },
     color: '#2456b0',
     thumb: 'kalender/img/luke2.webp',
   },
@@ -41,7 +43,8 @@ window.KALENDER_DOORS = [
     href: 'luke3/',
     title: 'KJELKENATT',
     subtitle: 'Kjelketur fra Gråkallen ned til byen',
-    en: { subtitle: 'Sledging from Gråkallen down to town' },
+    en: { title: 'SLED NIGHT', subtitle: 'Sledging from Gråkallen down to town' },
+    net: true,
     color: '#1f6e4b',
     thumb: 'kalender/img/luke3.webp',
   },
@@ -51,7 +54,8 @@ window.KALENDER_DOORS = [
     href: 'luke4/',
     title: 'HEIMOVER',
     subtitle: 'Julaftenskjøring fra Oslo til Trondheim',
-    en: { subtitle: 'Christmas Eve drive from Oslo to Trondheim' },
+    en: { title: 'HOMEWARD', subtitle: 'Christmas Eve drive from Oslo to Trondheim', thumb: 'kalender/img/luke4-en.webp' },
+    net: true,
     color: '#7a2a1c',
     thumb: 'kalender/img/luke4.webp',
   },
@@ -61,7 +65,7 @@ window.KALENDER_DOORS = [
     href: 'luke5/',
     title: 'FROSTLEKENE',
     subtitle: 'Skihopp, skiskyting og curling',
-    en: { subtitle: 'Ski jumping, biathlon and curling' },
+    en: { title: 'FROST GAMES', subtitle: 'Ski jumping, biathlon and curling', thumb: 'kalender/img/luke5-en.webp' },
     color: '#a8761a',
     thumb: 'kalender/img/luke5.webp',
   },
@@ -71,7 +75,8 @@ window.KALENDER_DOORS = [
     href: 'luke6/',
     title: 'NATTFRAKT',
     subtitle: 'Rakettsleden over Trondheim',
-    en: { subtitle: 'The rocket sleigh over Trondheim' },
+    en: { title: 'NIGHT FREIGHT', subtitle: 'The rocket sleigh over Trondheim', thumb: 'kalender/img/luke6-en.webp' },
+    net: true,
     color: '#23407e',
     thumb: 'kalender/img/luke6.webp',
   },

@@ -4,9 +4,22 @@
 (function () {
   const G = window.G;
   const TAU = Math.PI * 2;
+  // the game's name in the player's language (signs and art in the world keep the Norwegian name)
+  const LOGO = window.KAL && KAL.en ? 'SLED NIGHT' : 'KJELKENATT';
+  if (window.KAL && KAL.en && typeof document !== 'undefined') document.title = LOGO;
   const FAMILY = "system-ui, Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
 
   const UI = (G.ui = {
+    LOGO,
+    // how wide the logo's letters are, in units of its size (measured: the font differs between devices)
+    logoRatio() {
+      if (!UI.logoR) {
+        const m = document.createElement('canvas').getContext('2d');
+        m.font = `900 italic 100px ${FAMILY}`; if ('letterSpacing' in m) m.letterSpacing = '2px';
+        UI.logoR = m.measureText(LOGO).width / 100;
+      }
+      return UI.logoR;
+    },
     font: (px, weight) => `${weight || 700} ${Math.round(px)}px ${FAMILY}`,
     inRect: (r, x, y) => !!r && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h,
     rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); },
@@ -178,7 +191,7 @@
       return w;
     },
     buildLogo(size, k, key) {
-      const txt = 'KJELKENATT';
+      const txt = LOGO;
       const font = `900 italic ${Math.round(size)}px ${FAMILY}`;
       const setup = (x) => { x.font = font; if ('letterSpacing' in x) x.letterSpacing = size * 0.02 + 'px'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; };
       const m = document.createElement('canvas').getContext('2d');
@@ -211,7 +224,7 @@
         const lw = x.measureText(txt[i]).width;
         const lx = -w / 2 + acc + lw * 0.5 + size * 0.11;
         acc += lw;
-        if (txt[i] === 'J' || txt[i] === 'A') continue;
+        if (txt[i] === 'J' || txt[i] === 'A' || txt[i] === ' ') continue;
         const cw = lw * (0.34 + r() * 0.12);
         x.beginPath();
         x.ellipse(lx - lw * 0.04, -size * 0.355, cw, size * 0.045, 0, Math.PI, TAU);

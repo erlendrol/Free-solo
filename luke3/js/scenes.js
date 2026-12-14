@@ -94,7 +94,7 @@
       if (this.focus >= buttons.length || !this.kb) this.focus = buttons.indexOf(this.raceBtn);
     },
     logoY() { return G.H * (G.portrait ? 0.2 : 0.2) + G.safe.t * 0.5; },
-    logoSize() { return Math.min(G.W * (G.portrait ? 0.115 : 0.085), G.H * 0.14); },
+    logoSize() { return Math.min(G.W * (G.portrait ? 0.115 : 0.085), G.H * 0.14, G.W * 0.86 / (UI().logoRatio() + 0.3)); },
     tapY() { return G.portrait ? G.H * 0.47 : G.H * 0.49; },
     go(fresh) {
       const saved = G.savedRun();
@@ -464,7 +464,7 @@
       const u = G.u, W = G.W, H = G.H;
       backdrop(ctx, 0.6);
       const lines = [
-        ['KJELKENATT', 34, '#ffffff'], ['', 10],
+        [UI().LOGO, 34, '#ffffff'], ['', 10],
         ['A sled ride on Christmas Eve', 16, '#cfe0ff'], ['from Skistua and Gråkallen, through Bymarka,', 16, '#cfe0ff'], ['past Theisendammen and Byåsen,', 16, '#cfe0ff'], ['down to Bakklandet and the cathedral.', 16, '#cfe0ff'], ['', 24],
         ['MADE BY', 12, '#a8b4e0'], ['Claude', 22, '#ffffff'], ['for door 3 of the calendar, December 2026', 14, '#cfe0ff'], ['', 24],
         ['EVERYTHING ON SCREEN', 12, '#a8b4e0'], ['is painted by code while you play —', 16, '#cfe0ff'], ['no images, no samples, no fonts to download.', 16, '#cfe0ff'], ['', 24],

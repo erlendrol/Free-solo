@@ -1032,7 +1032,7 @@
       const u = G.u;
       UI.dim(ctx, 0.25);
       const ty = Math.max(G.safe.t + 22 * u, this.buttons[0].y - 92 * u);
-      UI.text(ctx, 'FROSTLEKENE', G.W / 2, ty, { size: 12 * u, weight: 900, color: H.ICE, spacing: 3, align: 'center', shadow: false });
+      UI.text(ctx, UI.LOGO, G.W / 2, ty, { size: 12 * u, weight: 900, color: H.ICE, spacing: 3, align: 'center', shadow: false });
       UI.text(ctx, T('SKISKYTING', 'BIATHLON'), G.W / 2, ty + 34 * u, { size: 40 * u, weight: 900, align: 'center', spacing: 2 });
       UI.text(ctx, T('Sprint 10 km under lyskasterne', 'Sprint 10 km under the floodlights'), G.W / 2, ty + 64 * u, { size: 13 * u, weight: 700, align: 'center', color: H.DIM });
       this.drawBtns(ctx, this.buttons, this.focus);

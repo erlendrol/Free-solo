@@ -10,6 +10,7 @@
   const TXT = {
     no: {
       sub: 'en liten adventskalender', doors: 'Luker', soon: 'Kommer snart', tap: 'Trykk for å åpne', play: 'Spill',
+      net: 'På nett', netLong: 'Kan spilles sammen på nett, hver på sin enhet',
       door: (n) => `Luke ${n}`, doorSoon: (n) => `Luke ${n}: kommer snart`, doorTap: (n) => `Luke ${n}: trykk for å åpne`,
       days: (d) => `<b>${d}</b> dager til julaften`, tomorrow: 'I morgen er det <b>julaften</b>!',
       today: '<b>God jul!</b> Det er julaften i dag', newYear: '<b>Godt nytt år!</b>', xmas: '<b>God jul!</b>', month: 'Desember',
@@ -20,6 +21,7 @@
     },
     en: {
       sub: 'a little advent calendar', doors: 'Doors', soon: 'Coming soon', tap: 'Tap to open', play: 'Play',
+      net: 'Online', netLong: 'Can be played together online, each on their own device',
       door: (n) => `Door ${n}`, doorSoon: (n) => `Door ${n}: coming soon`, doorTap: (n) => `Door ${n}: tap to open`,
       days: (d) => `<b>${d}</b> days until Christmas Eve`, tomorrow: 'Tomorrow is <b>Christmas Eve</b>!',
       today: '<b>Merry Christmas!</b> It is Christmas Eve', newYear: '<b>Happy New Year!</b>', xmas: '<b>Merry Christmas!</b>', month: 'December',
@@ -31,6 +33,8 @@
   };
   const tx = (k, ...a) => { const v = (TXT[KAL.lang] || TXT.no)[k]; return typeof v === 'function' ? v(...a) : v; };
   const sub = (d) => (KAL.en && d.en && d.en.subtitle) || d.subtitle || '';
+  const ttl = (d) => (KAL.en && d.en && d.en.title) || d.title || '';
+  const pic = (d) => (KAL.en && d.en && d.en.thumb) || d.thumb || '';
 
   // ---------- storage (localStorage with an in-memory fallback) ----------
   const mem = {};
@@ -162,15 +166,16 @@
   function inside(d) {
     const box = el('div', 'inside');
     box.innerHTML =
-      `<div class="thumb">${d.thumb ? `<img src="${esc(d.thumb)}" alt="" decoding="async" draggable="false">` : ''}<span class="badge">${d.n}</span></div>` +
-      `<div class="info"><h2 class="gtitle">${esc(d.title)}</h2><p class="gsub">${esc(sub(d))}</p></div>` +
+      `<div class="thumb">${pic(d) ? `<img src="${esc(pic(d))}" alt="" decoding="async" draggable="false">` : ''}<span class="badge">${d.n}</span>` +
+      `${d.net ? `<span class="net" aria-hidden="true" title="${esc(tx('netLong'))}">${icon('i-net')}${esc(tx('net'))}</span>` : ''}</div>` +
+      `<div class="info"><h2 class="gtitle${ttl(d).length > 11 ? ' long' : ''}">${esc(ttl(d))}</h2><p class="gsub">${esc(sub(d))}</p></div>` +
       `<span class="play">${icon('i-play')}${esc(tx('play'))}</span>`;
     return box;
   }
 
   function label(d) {
     if (d.status !== 'open') return tx('doorSoon', d.n);
-    return opened.has(d.n) ? `${tx('door', d.n)}: ${d.title}. ${sub(d)}`.trim() : tx('doorTap', d.n);
+    return opened.has(d.n) ? `${tx('door', d.n)}: ${ttl(d)}. ${sub(d)}${d.net ? '. ' + tx('netLong') : ''}`.trim() : tx('doorTap', d.n);
   }
 
   function build() {

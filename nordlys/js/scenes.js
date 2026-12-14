@@ -4,6 +4,9 @@
   const G = window.G;
   const D = G.dmd;
   const F = () => G.font;
+  // the game's name in the player's language (the playfield art, the lit letters and the display keep NORDLYS)
+  const NAME = KAL.t('NORDLYS', 'NORTHERN LIGHTS');
+  if (KAL.en) document.title = NAME;
 
   // ---------- UI helpers ----------
   const UI = (G.ui = {
@@ -38,9 +41,13 @@
       const label = typeof b.label === 'function' ? b.label() : b.label;
       F().draw(ctx, label, x + b.w / 2, y + Math.round((b.h - 7 * sc) / 2) + (pressed ? 1 : 0), focused ? '#ffffff' : '#eef0ff', { align: 'center', scale: sc, shadow: '#000000' });
     },
-    logo(ctx, cx, y, scale) {
+    logo(ctx, cx, y, scale, maxW) {
       const rows = ['#c890ff', '#a070ff', '#60e0ff', '#40ffb0', '#3cff9a', '#b8ffd8', '#ffffff'];
-      const txt = 'NORDLYS';
+      const txt = NAME;
+      // the English name is twice as long: a step smaller where it would not fit, on the same middle line
+      let s = scale;
+      while (s > 1 && maxW && F().width(txt, s) > maxW) s--;
+      y += Math.round((scale - s) * 3.5); scale = s;
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [2, 2], [1, 2], [2, 1]]) F().draw(ctx, txt, cx + dx * scale / 2, y + dy * scale / 2, '#05060c', { align: 'center', scale });
       F().draw(ctx, txt, cx, y, rows, { align: 'center', scale });
     },
@@ -148,7 +155,7 @@
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(backglass, x, y, w, h);
     ctx.imageSmoothingEnabled = false;
-    UI.logo(ctx, x + w / 2, y + 8, w >= 170 ? 3 : 2);
+    UI.logo(ctx, x + w / 2, y + 8, w >= 170 ? 3 : 2, w - 8);
     UI.small(ctx, 'A CHRISTMAS PINBALL', x + w / 2, y + (w >= 170 ? 34 : 26), '#ffe8a0', 'center');
     if (h > 150) UI.text(ctx, 'GOD JUL', x + w / 2, y + h - 22, Math.floor(G.sceneTime * 1.5) % 4 ? '#ff6070' : '#ffd36a', 'center', w >= 170 ? 2 : 1);
     return h + 8;
@@ -214,7 +221,7 @@
         UI.dim(ctx, G.retro() ? 0.45 : 0.55);
         drawDmd(ctx);
         if (!G.retro()) { const g = ctx.createRadialGradient(G.W / 2, this.logoY + 14, 4, G.W / 2, this.logoY + 14, 120); g.addColorStop(0, 'rgba(40,255,160,0.22)'); g.addColorStop(0.5, 'rgba(120,80,255,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, this.logoY - 60, G.W, 150); }
-        UI.logo(ctx, G.W / 2, this.logoY, 4);
+        UI.logo(ctx, G.W / 2, this.logoY, 4, G.W - 12);
         UI.small(ctx, 'A CHRISTMAS PINBALL', G.W / 2, this.logoY + 34, '#ffe8a0', 'center');
       } else {
         drawDmd(ctx);
@@ -877,7 +884,7 @@
   // ================= CREDITS =================
   // the credits are English in both languages; the player's name from the calendar, in letters the font can draw
   const CREDITS = [
-    ['NORDLYS', '#ffd36a', 2], ['A CHRISTMAS PINBALL', '#9cc4ff'], ['', ''],
+    [NAME, '#ffd36a', 2], ['A CHRISTMAS PINBALL', '#9cc4ff'], ['', ''],
     ['TABLE, CODE, PIXELS AND SOUND', '#8a92b8'], ['CLAUDE', '#ffffff'], ['', ''],
     ['MADE IN DECEMBER 2026', '#8a92b8'], ['AS A CHRISTMAS PRESENT FOR', '#8a92b8'], [G.font.fold(KAL.NAME) || 'YOU', '#ffd36a', 2], ['', ''],
     ['MUSIC', '#8a92b8'], ['MORKETID THEME - ORIGINAL', '#ffffff'], ['DECK THE HALLS - TRADITIONAL', '#ffffff'], ['GOOD KING WENCESLAS - TRADITIONAL', '#ffffff'], ['', ''],

@@ -30,7 +30,7 @@
     // ---------- top left: the bug ----------
     bug(ctx, title, sub) {
       const u = G.u, x = G.safe.l + 10 * u, y = G.safe.t + 8 * u;
-      UI.text(ctx, 'FROSTLEKENE', x + 2 * u, y + 8 * u, { size: 10.5 * u, weight: 900, color: ICE, spacing: 2, shadow: false });
+      UI.text(ctx, UI.LOGO, x + 2 * u, y + 8 * u, { size: 10.5 * u, weight: 900, color: ICE, spacing: 2, shadow: false });
       const w = Math.max(UI.measure(ctx, title, 14 * u, 900) + 30 * u, 140 * u);
       H.plate(ctx, x, y + 16 * u, w, 25 * u);
       H.t(ctx, title, x + 14 * u, y + 28.5 * u, 14 * u, { w: 900 });

@@ -24,7 +24,7 @@
     // ---------- always-on bug: event + hill, top left ----------
     bug(ctx, title, sub) {
       const u = G.u, x = G.safe.l + 10 * u, y = G.safe.t + 10 * u;
-      UI.text(ctx, 'FROSTLEKENE', x + 2 * u, y + 9 * u, { size: 11 * u, weight: 900, color: ICE, spacing: 2, shadow: false });
+      UI.text(ctx, UI.LOGO, x + 2 * u, y + 9 * u, { size: 11 * u, weight: 900, color: ICE, spacing: 2, shadow: false });
       const w = Math.max(UI.measure(ctx, title, 14 * u, 900) + 30 * u, 150 * u);
       H.bugR = x + w;
       H.plate(ctx, x, y + 18 * u, w, 26 * u);

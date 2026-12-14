@@ -218,7 +218,7 @@
       // the room for the words: the screen's width (portrait) or what is left of the buttons (English is longer)
       const room = port ? G.W - G.safe.l - G.safe.r - 24 * u : 2 * Math.min(lx - G.safe.l, this.buttons[0].x - lx) - 24 * u;
       const ttl = KAL.t('SKIHOPP', 'SKI JUMPING');
-      UI.text(ctx, 'FROSTLEKENE', lx, ly - size * 0.78, { size: 12 * u, weight: 900, align: 'center', color: '#8fe0ff', spacing: 3, shadow: false });
+      UI.text(ctx, UI.LOGO, lx, ly - size * 0.78, { size: 12 * u, weight: 900, align: 'center', color: '#8fe0ff', spacing: 3, shadow: false });
       UI.text(ctx, ttl, lx, ly, { size: UI.fitSize(ctx, ttl, size, room - 3 * ttl.length, 900), weight: 900, align: 'center', spacing: 3, sd: 2.5 });
       const hn = this.hill.name + ' · FROSTHEIM';
       UI.text(ctx, hn, lx, ly + size * 0.82, { size: UI.fitSize(ctx, hn, 14 * u, room - 3 * hn.length, 800), weight: 800, align: 'center', color: '#bfe4ff', spacing: 3 });

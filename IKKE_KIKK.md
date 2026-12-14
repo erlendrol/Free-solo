@@ -385,11 +385,12 @@ ved første oppstart, og engelsk tekst overalt.
     rulleteksten, femteplassen i standard-rekordlista er de tre første bokstavene i navnet (reserve REN). Malte
     bannere (GOD JUL på bakglasset, MØRKETID, stedsnavn) er beholdt. Egen `G.font.fold()`.
   - Luke 6 (nattfrakt): alt oversatt (brett TEST FLIGHT … MIDNIGHT, baner TOWN LOOP/THE QUAY/THE SPIRE, DUEL, AIR
-    RACE, RED/BLUE/GREEN/PURPLE, CPU EASY/MEDIUM/FAST, tider og plasser etter språket); logo, stedsnavn og skilt beholdt.
+    RACE, RED/BLUE/GREEN/PURPLE, CPU EASY/MEDIUM/FAST, tider og plasser etter språket); stedsnavn og skilt beholdt
+    (logoen er engelsk fra økt 26, se under).
   - Luke 3 (kjelkenatt): NISSERENNET → ELF RACE, KJELKETUR → SLED RIDE, PÅ NETT → ONLINE, kjelkene WHEEL SLED /
     WOOD SLED / TOBOGGAN / BUM BOARD, farger, CPU EASY/MEDIUM/HARD, sprett-ordene (SHOVE!, BOING!, BONK!, PASSED!),
     gradene BARN ELF … SANTA CLAUS, utstyret. `race.js` og `progress.js` kjører også i node uten KAL og bruker en
-    vaktet `say(no, en)` (norsk som reserve); felles løpsord i `G.raceWords`. Logo, stedsnavn (også i gradene, f.eks.
+    vaktet `say(no, en)` (norsk som reserve); felles løpsord i `G.raceWords`. Stedsnavn (også i gradene, f.eks.
     GRÅKALLEN ELF), MÅL-skiltet på portalen og PULK er beholdt. Luka nevner aldri spilleren, så ingen navn. Mye av
     turtekstene var engelske fra før; norsk modus beholder den blandingen nøyaktig. Overskriften i løpsoppsettet er
     sentrert mellom TILBAKE og PÅ NETT i stående; tikker, mistet-vert-linjer, mesterlinja, slagordet og undertittelen
@@ -398,7 +399,7 @@ ved første oppstart, og engelsk tekst overalt.
     POWER/WEIGHT/TOP SPEED/SNOW GRIP, biltyper og omtaler), radioen (TUNE IN, RADIO OFF/ENGINE ONLY), HUD (TIME, LEG
     TIME, XMAS EVE, GO!), bannerne (CRASH!, OUCH!, SLIPSTREAM, CHECKPOINT, PICK A ROAD, HOME!, FINISH!) og
     resultatkortene. `G.colorName(c)` i `data.js` gir lakknavnet på språket (VAKTRØD → GUARD RED …; brukes av garasjen
-    og lobbyen). Logo, steds-/etappe-/rutenavn, bilnavn, radiokanaler, sanger og skilt er beholdt. Luka nevner ikke
+    og lobbyen). Steds-/etappe-/rutenavn, bilnavn, radiokanaler, sanger og skilt er beholdt. Luka nevner ikke
     spilleren (navnet brukes bare i PÅ NETT-lobbyen). Radioskjermens RADIO AV-linje tilpasses nå teksten som faktisk
     tegnes (gikk over knappen i liggende, også på norsk). Fargeknappen i lobbyen tegner navnet selv, ved siden av
     prikken (TITANIUM SILVER havnet under den).
@@ -411,14 +412,35 @@ ved første oppstart, og engelsk tekst overalt.
     SHOOTING RANGE, styringene BALANCE / GLIDE / PULSE, ekte curling-ord (DRAW, GUARD, TAKE-OUT, FREEZE, HAMMER,
     BLANK END), PRONE / STANDING / PENALTY LOOP, DU → YOU. Desimaltegn (`G.DEC`) og ordenstall (`G.ord`: 3rd / 3.) i
     `core.js`. Alt i selve verden er norsk (skilt, bannere, BAKKEREKORD-tavla, curling-tavla RØD/GUL, storskjermen i
-    skiskytingen), og FROSTLEKENE, FROSTHEIM, stedsnavn og rivalnavn. Spilleren er DU/YOU, ingen navn. Nettleser-
+    skiskytingen, også FROSTLEKENE der), og FROSTHEIM, stedsnavn og rivalnavn. Spilleren er DU/YOU, ingen navn. Nettleser-
     testene åpner `&lang=no`. Hjelpeskjermen: bunnlinja brytes over flere linjer på smale skjermer (gikk utenfor i
     390×844, også på norsk), og takt-forklaringene får en tredje linje når det er høyde (takt 3 ble kuttet i stående).
+- **Spillnavnene på engelsk (økt 26)** — Erlend ville ha navnene oversatt så de blir forståelige: NORDLYS → NORTHERN
+  LIGHTS, KJELKENATT → SLED NIGHT, HEIMOVER → HOMEWARD, FROSTLEKENE → FROST GAMES, NATTFRAKT → NIGHT FREIGHT (BOXING
+  DAY '91 var engelsk fra før). I kalenderen `en.title` i `doors.js` (helper `ttl(d)`, titler over 11 tegn får klassen
+  `long` med litt mindre skrift). I spillene en `LOGO`-konstant øverst i `luke3–6/js/ui.js` (`UI.LOGO`, og
+  `document.title`) som logoen, rulleteksten og HUD-ene bruker; `logoRatio()` måler den, og tittelskjermene i luke 3 og
+  4 har fått et breddetak på logoen (engelsk er lengre). Nordlys: `NAME` i `scenes.js`, pikselogoen skrus ned et
+  hakk om gangen til den passer (bakglass-panelet og tittelen). Beholdt på norsk: alt som er en del av verden
+  (pinballmaskinens skilt og bokstavlys N-O-R-D-L-Y-S, prikkskjermen, storskjermen i skiskytingen, skilt i luke 3/4/6).
+- **Nettmerket (økt 26)** — `net: true` på lukene som kan spilles på nett, hver på sin enhet (3 NISSERENNET, 4
+  PÅ NETT, 6 DUELL/KAPPFLYGING). Kalenderen tegner en liten pille «PÅ NETT» / «ONLINE» med ikonet `i-net` (tre buer,
+  i rotens `index.html`) nede til høyre på lukebildet; den lange forklaringen er `title` og står i lenkas aria-label.
+  Minst 9 px skrift (lukene er små på en mobil på tvers).
+- **Engelske lukebilder (økt 26)** — der det norske bildet har navnet på seg (luke 4, 5, 6) finnes `luke<N>-en.webp`
+  (`en.thumb` i `doors.js`, helper `pic(d)`, i `ASSETS` i rot-`sw.js`). Laget fra ekte frames med
+  `node kalender/tools/cdp_shot.js <url> <ut.webp> [js|@fil.js] [ventetid] [b] [h]`: hodeløs Edge over
+  DevTools-protokollen (Node 22+, ingen Playwright/PIL), 800×600 CSS-px med skala 2, nettleseren skalerer ned og
+  koder 560×420 webp selv. Oppskriftene står øverst i skriptet; `thumb_luke5.js` (aurora-kameraet i view-scenen med
+  en V-stil-hopper rett foran og navnet i samme stil som det norske bildet, følger `?lang=`) og `thumb_luke6.js`
+  (tittelskjermen uten knapper og tekstlinjer). Luke 1–3 har ikke navnet i bildet og bruker samme bilde på begge språk.
 
 ## Åpne en luke
 I `kalender/doors.js`, f.eks. luke 3:
 `{ n: 3, status: 'open', href: 'luke3/', title: '…', subtitle: '…', color: '#1f6e4b', thumb: 'kalender/img/luke3.webp' }`,
 legg bildet i `kalender/img/` og i `ASSETS` i `sw.js`, bump `?v=` i `index.html` og `CACHE` i `sw.js`.
+Engelsk: `en: { title, subtitle }` (+ `thumb` hvis bildet har navnet på seg), og `net: true` hvis luka kan spilles på
+nett. Spillets eget navn på engelsk settes i lukas `js/ui.js` (`LOGO`).
 
 ## Service workers
 - `/sw.js` (cache `kalender-vN`) har samme URL som den gamle fotball-SW-en i roten og erstatter den
@@ -487,6 +509,17 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   nettleseren: dialogen ved `?fresh=1`, forhåndsvisning av språket, engelsk etter lagring («A gift from Claude to
   Testnavn · Christmas 2026», «10 days until Christmas Eve», «TAP TO OPEN»), kompakt i 844×390 (kortet 58–333 px, ingen
   sidelengs rulling), 390×844 og 1280×800. `test_kalender.py` ikke kjørt (Playwright finnes ikke på denne PC-en).
+- 2026-12-14 (økt 26, branch `flerspill`): Erlend testet nettspillet («Funket veldig bra»), men falt ut da telefonen
+  byttet fra wifi til 5G. Svar: ikke fordi serveren var lokal (signaleringen går via offentlige MQTT-meglere); bytte av
+  nett gir ny IP-adresse, og WebRTC-forbindelsen har ingen ICE-restart eller automatisk gjeninnkobling ennå — det samme
+  skjer fra Netlify. Ønsket så: «Oversett også alle spill navnene, slik at de er mer forståelige, og merk de lukene som
+  har nettspill i seg» → engelske spillnavn i kalenderen og spillene, nettmerket og engelske lukebilder, se «Navn og
+  språk» over. `?v=9`, rot-SW `kalender-v9` (tre nye bilder i `ASSETS`); nordlys `?v=8`/`nordlys-v8`, luke3
+  `?v=9`/`luke3-v9`, luke4 `?v=5`/`luke4-v5`, luke5 `?v=10`/`luke5-v6`, luke6 `?v=5`/`luke6-v5`. Sjekket i nettleseren:
+  kalenderen på begge språk i 390×844, 844×390 og 1280×800 (alle titler får plass, merket på 3/4/6, riktige bilder),
+  tittelskjermene i alle seks lukene på engelsk i begge retninger og på norsk (uendret), HUD/menyer i luke 5. Node-
+  testene kjørt på nytt, alle grønne: nordlys rulestest; luke3 progress/physics/terrain/race_test (600 renn per nivå);
+  luke4 track_test/sim_test; luke5 curling_test 24 (69), jump_test 80 (76), biathlon_test 80; luke6 sim_test/kapp_test.
 
 ---
 
