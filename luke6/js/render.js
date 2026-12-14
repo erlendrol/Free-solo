@@ -121,7 +121,7 @@
     //      ghost: {x, y, a, yaw, k, col} | null, beacons: [{x, y, h, col, a}], lights: [[x, y, z, r, cr, cg, cb] x up to 4],
     //      shades: [[x, y, w, a]], parts, snow: 0..1, wind,
     //      others: [{x, y, a, yaw, tl, tr, col, show, lights: [3 lights]}] (the other sleighs of a race),
-    //      gates: [{x, y, r, yaw, kind: 'next' | 'fin' | 'later' | 'done'}] }
+    //      gates: [mesh] (the gates of a race, in world coordinates: G.SLED.gates) }
     frame(cam, o) {
       const E = G.gl3d, gl = E.gl, L = this.L, Q = G.q();
       const w = G.glCanvas.width, h = G.glCanvas.height;
@@ -201,12 +201,10 @@
         E.u4v(P, 'u_lp', LPo); E.u4v(P, 'u_lc', LCo);
         this.drawSled(P, s);
       }
-      // the gates of a race: rings of light
+      // the gates of a race: flag poles (meshes in world coordinates)
       if (o.gates && o.gates.length) {
-        E.u4v(P, 'u_lp', LP); E.u4v(P, 'u_lc', LC);
-        const K = G.SLED.mesh.ring;
-        for (const g of o.gates) { this.model(P, g.x, g.y, 0, 0, g.yaw || 0, g.r); E.draw(K[g.kind] || K.later); }
-        E.m4(P, 'u_model', IDENT);
+        E.u4v(P, 'u_lp', LP); E.u4v(P, 'u_lc', LC); E.m4(P, 'u_model', IDENT);
+        for (const m of o.gates) E.draw(m);
       }
       for (const c of o.cargo || []) {
         if (!c.show) continue;

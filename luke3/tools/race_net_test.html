@@ -12,7 +12,10 @@
 // every human seat, and the copies are compared: how far a guest's riders jump when a host snapshot arrives, and
 // that everyone gets the same results. Then a second race, a guest leaving in the middle (?leave), and the host
 // closing the room. Open /luke3/tools/race_net_test.html (?n=2 for two guests). window.result = { ok, lines }.
+// As over the internet: ?lag=60&jitter=40&loss=0.03 (every message waits lag + 0..jitter ms on its way, each hop; the
+// snapshots are lost now and then).
 const P = new URLSearchParams(location.search), NG = +(P.get('n') || 1), LEAVE = P.has('leave');
+const LAG = +(P.get('lag') || 0), JIT = +(P.get('jitter') || 0), LOSS = +(P.get('loss') || 0);
 const out = document.getElementById('out'), lines = [], t0 = performance.now();
 const log = (s) => { lines.push(((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  ' + s); out.textContent = lines.join('\n'); };
 let fails = 0;
@@ -54,6 +57,18 @@ function measure(W) {
   };
   return st;
 }
+// a slow network: every message waits before it goes (in order on the reliable channel)
+function slowNet(W) {
+  const proto = W.RTCDataChannel.prototype, send = proto.send;
+  proto.send = function (d) {
+    if (this.readyState !== 'open') return send.call(this, d);
+    if (!this.ordered && Math.random() < LOSS) return;
+    const now = performance.now();
+    let at = now + LAG + Math.random() * JIT;
+    if (this.ordered) at = this._due = Math.max(at, this._due || 0);
+    setTimeout(() => { if (this.readyState === 'open') try { send.call(this, d); } catch (e) { /* closed */ } }, at - now);
+  };
+}
 const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
 
 (async () => {
@@ -61,6 +76,7 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
   const all = [hf, ...gfs];
   check(await until(() => all.every((f) => f.contentWindow.G && f.contentWindow.G.scene && f.contentWindow.G.scenes.raceNet), 20000), 'alle kopiene av spillet lastet');
   const H = hf.contentWindow.G, Gs = gfs.map((f) => f.contentWindow.G);
+  if (LAG || JIT || LOSS) { for (const f of all) slowNet(f.contentWindow); log('     treg linje: ' + LAG + ' ms + 0–' + JIT + ' ms per strekning, ' + (LOSS * 100).toFixed(0) + ' % av øyeblikksbildene forsvinner'); }
   // the host makes a room
   H.setScene('raceNet', { back: 'title' });
   H.scene.makeRoom();

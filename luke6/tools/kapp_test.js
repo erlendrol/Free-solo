@@ -39,15 +39,32 @@ const ok = (c, msg) => { if (!c) { fails++; console.log('  FAIL ' + msg); } else
 for (const c of K.COURSES) {
   if (only.length && only.indexOf(c.id) < 0) continue;
   const W = K.build(c.id);
-  // the gates: in free air (no solid inside the ring, a little margin), inside the level, under the thin air
-  const hit = { d: 0, nx: 0, ny: 0, P: null };
+  // the gates: a wide gap in free air (the sleigh fits through the middle, nothing solid on the line between the
+  // tips), inside the level, below the thin air, over the water; not too close to the gate before
   for (const g of W.gates) {
-    let solid = null;
-    for (const P of W.polys) if (S.circleHit(P, g.x, g.y, g.r + 0.3, hit)) { solid = P.tag + ' ' + P.x0.toFixed(0) + '..' + P.x1.toFixed(0); break; }
-    ok(!solid, c.id + ' gate ' + (g.i + 1) + ' (' + g.x + ', ' + g.y + ') is in free air' + (solid ? ' (touches ' + solid + ')' : ''));
-    ok(g.x - g.r > W.x0 && g.x + g.r < W.x1, c.id + ' gate ' + (g.i + 1) + ' inside the level');
-    ok(g.y + g.r < W.top + 2, c.id + ' gate ' + (g.i + 1) + ' under the thin air (top ' + W.top + ')');
-    ok(!W.inWater(g.x, g.y - g.r), c.id + ' gate ' + (g.i + 1) + ' over the water');
+    const name = c.id + ' gate ' + (g.i + 1) + ' (' + g.x + ', ' + g.y + ' ' + g.axis + ')';
+    ok(g.gap >= 6, name + ' has a wide gap (' + g.gap.toFixed(1) + ' m)');
+    ok(K.circleFree(W, g.x, g.y, 1.8), name + ': the sleigh fits through the middle');
+    let line = true;
+    for (let t = 0; t <= 1; t += 0.05) if (!K.circleFree(W, G.lerp(g.a[0], g.b[0], t), G.lerp(g.a[1], g.b[1], t), 0.5)) line = false;
+    ok(line, name + ': nothing solid between the tips');
+    ok(Math.min(g.a[0], g.b[0]) - 3 > W.x0 && Math.max(g.a[0], g.b[0]) + 3 < W.x1, name + ' inside the level');
+    ok(Math.max(g.a[1], g.b[1]) < W.top + 2, name + ' under the thin air (top ' + W.top + ')');
+    ok(!W.inWater(g.x, Math.min(g.a[1], g.b[1]) - 0.5), name + ' over the water');
+    const p = W.gates[g.i - 1];
+    if (p) ok(Math.hypot(g.x - p.x, g.y - p.y) >= 20, name + ' is at least 20 m from the gate before');
+    ok(g.poles.every((q) => q.len >= 0.5 && q.len <= 14.5), name + ': poles ' + g.poles.map((q) => q.len.toFixed(1)).join(' / '));
+  }
+  // crossing the line between the tips counts, beside it does not, and either way through counts
+  {
+    const g = W.gates[0], R = new K.GateRun(W, { slot: 0 });
+    R.go();
+    // (half a metre on one side, 10 m/s across, for a tenth of a second)
+    const fly = (x, y, k) => { R.F.x = x - g.nx * 0.5 * k; R.F.y = y - g.ny * 0.5 * k; R.F.vx = g.nx * 10 * k; R.F.vy = g.ny * 10 * k; for (let i = 0; i < 24; i++) R.step(false, false); };
+    fly(g.b[0] + g.ux * 1.5, g.b[1] + g.uy * 1.5, 1);
+    ok(R.next === 0, c.id + ': passing beside the tip of gate 1 does not count');
+    fly(g.x, g.y, -g.dir);
+    ok(R.next === 1, c.id + ': through gate 1 (the other way) counts');
   }
   ok(W.pads.home && !Object.keys(W.cargo).length && !W.stars.length && !Object.keys(W.zones).length, c.id + ': the town without loads, zones or stars');
   // the robot flies it: every skill, all four start places

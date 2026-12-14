@@ -60,7 +60,7 @@
       const items = [
         it('SPILL', 'play', () => G.setScene('levels', {}), true),
         it('DUELL', 'duel', () => G.setScene('duelSetup', {})),
-        it('KAPPFLYGING', 'ring', () => G.setScene('kappNet', {})),
+        it('KAPPFLYGING', 'gate', () => G.setScene('kappNet', {})),
         it('HVORDAN', 'help', () => G.setScene('help', {})),
         it('INNSTILLINGER', 'gear', () => G.setScene('settings', {})),
         it('KALENDER', 'cal', () => G.toCalendar()),
@@ -219,7 +219,7 @@
         'Krasj eller tom tank: tilbake til siste plattform, og 5 sekunder legges til tiden.',
         'Hver bane har en gullstjerne gjemt et sted. Finner du alle ti …',
         'DUELL: 2–4 spillere flyr samme bane etter tur på samme enhet. Raskeste tid får flest poeng, og lederen flyr med som spøkelse.',
-        'KAPPFLYGING: alle i lufta samtidig, hver på sin enhet på samme wifi (eller mot CPU). Fly gjennom portene i rekkefølge – den røde og hvite er mål.',
+        'KAPPFLYGING: alle i lufta samtidig, hver på sin enhet på samme wifi (eller mot CPU). Fly mellom flaggstengene i rekkefølge – nummeret står på flaggene, og målet har rutete flagg.',
         touch ? 'Tilbake-knappen eller pauseknappen øverst til høyre gir pause.' : 'Esc = pause, R = start banen på nytt. Spillkontroll: LB/RB eller LT/RT.',
       ];
       const pw = Math.min(W - 30 * u, 640 * u), fs = Math.min(15 * u, 14 + (u - 1) * 6);

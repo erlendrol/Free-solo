@@ -796,6 +796,12 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     spilltrafikk direkte mellom enhetene over WebRTC-datakanaler (STUN fra Google), så på hjemmenettet holder den seg
     der. Verten er navet. Egen klokke (`room.now()` = vertens tid), ping, «bye» når noen lukker. Versjonssjekk: ulik
     utgave → «Last siden på nytt på begge». Rommet låses under et renn.
+  - **Over internett** (vurdert i økt 25): virker allerede når WebRTC kommer gjennom rutere med bare STUN (de fleste
+    hjemmenett); på mobilnett med delt adresse (CGNAT/symmetrisk NAT) trengs en TURN-relé, som ikke finnes ennå. Netlify
+    kan ikke være relé selv, men en Netlify Function kan dele ut kortlivede TURN-nøkler fra en TURN-tjeneste (krever
+    konto; hemmeligheten i en Netlify-miljøvariabel, aldri i repoet). Med 60–100 ms per strekning og 3 % tap (testen
+    under) blir resultatet likt overalt, men en gjests hopp når verten 1 strekning sent, så rettelsene vokser (p99
+    ~0,45 m mot 0,06 m på wifi, ~40 over 0,5 m per renn). Tekstene sier fortsatt «samme wifi».
 - **Kontroller:** touch = fire skjermkvadranter (fargede hjørneknapper med nissens farge og kjelke; CPU-hjørner er
   mindre og dempet), fire samtidige fingre virker hver for seg. Tastatur A / ↑ / Space / Enter (W også når bare én
   spiller). Gamepad: A på pad nr. *i* = spiller nr. *i*. Med bare én menneskelig spiller hopper et trykk hvor som helst.
@@ -934,7 +940,8 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   ingen kjører gjennom en annen på bakken, ingen stopper/ruller bakover, 60–90 s, flokken samlet, lederen passeres i
   lufta ved en topp i 6–30 % av motbakkene, de bak har mer fart inn i bakken, hver kjelke vinner 17–33 %; skriver også
   lederbytter i motbakker og hvor ofte noen kryper.
-- `luke3/tools/race_net_test.html` (fra økt 24, åpnes i nettleser fra lokal server; `?n=1..3` gjester, `?leave`) —
+- `luke3/tools/race_net_test.html` (fra økt 24, åpnes i nettleser fra lokal server; `?n=1..3` gjester, `?leave`;
+  som over internett: `?lag=60&jitter=40&loss=0.03`, fra økt 25: hver melding venter lag + 0..jitter ms per strekning) —
   vert og gjester i hver sin ramme lager/blir med i rom via meglerne, velger kjelke, kjører et helt renn med CPU-lik
   spilling på alle menneskeplasser, sammenligner kopiene (rettelse ved øyeblikksbilde, samme resultat), omkamp, en
   gjest som går midt i, verten som stenger. `window.result = { ok, lines }`. `net_test.html`: bare rom/klokke/meldinger.
@@ -1077,6 +1084,9 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     samme løype, nedtelling i takt, samme resultat hos alle, omkamp, gjest som går (CPU tar over), verten stenger.
   - Ikke prøvd på ekte separate enheter ennå (bare rammer på samme PC). Håndtrykket trenger internett (meglerne);
     spilltrafikken går direkte på hjemmenettet. Playwright-testene (`browser_test.py`) ikke kjørt (ikke installert).
+- 2026-12-14 (økt 25, branch `flerspill`): Erlend spurte om flerspill over internett. Ingen endring i spillet (ingen
+  bump); `race_net_test` fikk `?lag/jitter/loss`. Med 60–100 ms per strekning og 3 % tap: ALL OK (samme resultat,
+  omkamp, verten stenger), rettelser ved øyeblikksbilde snitt 0,045 m, p99 0,45–0,48 m, maks ~2 m (se «Over internett»).
 
 ---
 
@@ -1953,24 +1963,33 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   NESTE BANE / SAMME BANE / VELG BANE / AVSLUTT. Rekkefølgen roterer per runde. Duellturer teller ikke på rekorder.
 
 ## KAPPFLYGING (fra økt 24, `js/kapp.js` + `js/kappnet.js` + `js/net.js`, 1–4 på hver sin enhet)
-- Inspirert av sjangeren «portløp med skyvekraft» (egne baner og regler): fly gjennom ringporter i riktig rekkefølge,
+- Inspirert av sjangeren «portløp med skyvekraft» (egne baner og regler): fly mellom flaggportene i riktig rekkefølge,
   opp mot himmelen og ned mellom husene. Uten last, uten tank; krasj = 1,6 s, så står sleden stille i lufta ved
   siste port til piloten gir gass (klokka går hele tida). Raskeste tid vinner; løpet slutter når alle er i mål eller 45 s etter den første.
 - Baner (`K.COURSES`, bygd på brettene i race-modus: `levels.build(id, {race:true})` uten last/soner/stjerner):
-  **BYRUNDEN** (Møllenberg, 13 porter), **KAIA** (Solsiden, 9), **SPIRET** (Nidarosdomen, 9). Ringene: gull = neste, rød = mål,
-  bleke = senere, svak grønn = tatt; tall/MÅL ved ringene, pil med avstand til neste.
+  **BYRUNDEN** (Møllenberg, 13 porter), **KAIA** (Solsiden, 9), **SPIRET** (Nidarosdomen, 9). Pil med avstand til neste.
+- **Flaggportene** (fra økt 25; før det ringer): to rød-hvite stenger med en åpning på 9 m (`K.HW` = 4,5 m hver vei,
+  kortere der en vegg er nærmere) og et flagg med portnummeret (5×3-piksler) på hver stang; målporten har rutete flagg.
+  Port i baneformat `[x, y, akse?, hw?]`: akse `'v'` = loddrett åpning (fly sidelengs gjennom), `'h'` = vannrett (stup
+  eller klatre gjennom); uten akse velges den etter retningen fra porten før til porten etter (`K.shape`). En stang som
+  når en vegg innen 8 m (14 m nedover) festes i den, ellers står den fritt 2,6 m med en lykt på enden. Gjennom = sledens
+  sentrum krysser linja mellom stangtuppene (`K.crosses`), begge veier. Utseende etter tilstand (`SK.gates`, bufret per
+  bane): neste = gull med lysende flagg og en lysrekke over åpningen (rødlig ved mål), senere = bleke, tatt = svakt grønne.
+  Stupporter: BYRUNDEN 4 og 7, KAIA 8, SPIRET 3 (mellom domtårnene) og 6.
 - Rom som i NISSERENNET: LAG ROM → kode, BLI MED → tast kode. Verten styrer plassene (RØD er verten; de tre andre
   CPU / AV, eller en gjest), bane og CPU-nivå (ROLIG / MIDDELS / RASK). FLY! → felles nedtelling på vertens klokke.
   Alene i rommet = løp mot CPU-piloter (uten nett).
 - Hver enhet flyr sin egen slede lokalt (ingen forsinkelse på egen styring); 20 ganger i sekundet sender hver sin
-  posisjon til verten, som sender alle til alle. De andre tegnes 140 ms bak i tid, mellom to meldinger (glatt), med
-  opptil 0,25 s fremskriving om en melding uteblir. CPU-pilotene flyr hos verten. Mål og plasseringer avgjøres av
+  posisjon til verten, som sender alle til alle. De andre tegnes minst 140 ms bak i tid, mellom to meldinger (glatt),
+  med opptil 0,25 s fremskriving om en melding uteblir. Kommer meldingene senere (over internett), tegnes de lenger bak:
+  hvor sent meldingene kommer følges (raskt opp, sakte ned), og forsinkelsen settes til det + 70 ms (maks 450 ms). CPU-pilotene flyr hos verten. Mål og plasseringer avgjøres av
   verten (`fin` → `res`, `over`). Sledene kolliderer ikke med hverandre.
 - HUD: bane og «PORT n / N», klokke, plasseringsliste, navnelapper over de andre, kantpiler når de er utenfor bildet.
   Pause: løpet går videre (unntatt alene mot CPU). Verten: AVBRYT LØPET FOR ALLE / STENG ROMMET; gjesten: FORLAT.
   Resultat: verten STENG / NY BANE / OMKAMP; gjesten venter på verten.
 - **CPU-piloten** (`K.GateBot`): planlegger en fartsvektor mot neste port (rett linje når den er fri, ellers langs et
-  avstandsfelt rundt hindringene, `K.nav`), med fart den rekker å bremse fra og sving mot porten etter; egen
+  avstandsfelt rundt hindringene, `K.nav`), med fart den rekker å bremse fra og sving mot porten etter; sikter på punktet
+  i åpningen (godt inn fra tuppene) med kortest vei videre, og holder farten nede nok til å rekke inn i åpningen sidelengs; egen
   fartsregulator over motorene; rygger ut etter støt; står den fast i 12 s, settes den tilbake. Nivå `K.SKILL`.
 
 ## Kontroller
@@ -2013,10 +2032,12 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
 
 ## Verktøy (`luke6/tools/`)
 - `node luke6/tools/sim_test.js [assist] [ids...]` — fysikksjekker + robotpiloten flyr alle baner (ALL OK).
-- `node luke6/tools/kapp_test.js` (fra økt 24) — kappflygingens regler (porter i rekkefølge, mål, krasj → siste port,
+- `node luke6/tools/kapp_test.js` (fra økt 24) — portene (åpning ≥ 6 m i fri luft, ingenting mellom tuppene, i brettet,
+  under tynn luft, over vannet, minst 20 m mellom; ved siden av tuppen teller ikke, begge veier gjennom teller),
+  kappflygingens regler (porter i rekkefølge, mål, krasj → siste port,
   hold, framdrift), og CPU-piloten flyr hver bane på hvert nivå fra alle fire startplasser (maks 1 krasj, 2 på RASK).
 - `luke6/tools/kapp_net_test.html` (fra økt 24, i nettleser fra lokal server; `?n=1..3` gjester, `?leave`,
-  `?course=byrunden|kaia|spiret`) — vert og gjester i rammer lager/blir med i rom, alle sledene flys av CPU-piloten,
+  `?course=byrunden|kaia|spiret`; som over internett: `?lag=60&jitter=40&loss=0.03`, fra økt 25) — vert og gjester i rammer lager/blir med i rom, alle sledene flys av CPU-piloten,
   måler hvor de andre tegnes mot der de faktisk var, samme resultat overalt, omkamp, gjest som går, verten stenger.
 - `lan_server.py` (som luke 5), `core-node.js`/`load.js` (node-laster for testene).
 
@@ -2051,3 +2072,16 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Ikke prøvd på ekte separate enheter ennå (bare rammer på samme PC, uten ekte wifi-forsinkelse). Håndtrykket trenger
     internett (meglerne); spilltrafikken går direkte på hjemmenettet. Lydene gjenbrukes (port = pipeklokka,
     nedtelling = blipp, mål = fanfare); ingen egne lyder for modusene. Lyd ikke lyttet på.
+- 2026-12-14 (økt 25, branch `flerspill`): Erlend testet og syntes ringene var litt vriene → porter/flagg man passerer
+  mellom, med god avstand og tall på flaggene (bilde av et gammelt portløp som inspirasjon). `?v=3`, SW-cache `luke6-v3`.
+  - **Flaggportene** (se KAPPFLYGING): `buildRing` ut, `buildGate` + `SK.gates` inn; gjennom = krysse linja mellom
+    tuppene. Nye stupporter (BYRUNDEN 4 og 7, KAIA 8, SPIRET 6), BYRUNDEN 4 flyttet til (128, 33), 7 til (215, 9).
+    Ikonet i menyen er nå en port; hjelpeteksten forklarer flaggene.
+  - **CPU-piloten** sikter rett gjennom et punkt i åpningen og bremser så den rekker inn sidelengs (før: bommet og
+    snudde). **kapp_test** ALL OK med nye portsjekker, 0 krasj: BYRUNDEN ~81 / 67 / 62 s, KAIA ~79 / 68 / 66 s,
+    SPIRET ~105 / 92 / 87 s (ROLIG / MIDDELS / RASK).
+  - **Nett over internett:** de andre tegnes nå lenger bak når meldingene kommer sent (se KAPPFLYGING), og
+    `kapp_net_test` fikk `?lag/jitter/loss`. ALL OK på wifi-fart; med 60–100 ms per strekning og 3 % tap (3 gjester,
+    BYRUNDEN): snitt 0,04 m, p99 0,14 m, tegnet ~0,19 s (vert) / ~0,3 s (gjester) bak; med 120–200 ms og 8 % tap
+    (SPIRET, gjest som går): p99 0,18 m, alt OK. Om internett generelt: se «Over internett» under NISSERENNET (luke 3).
+  - Sett i nettleser: alle portene på alle tre banene på nært hold, menyikon, hjelpetekst (liggende og stående).

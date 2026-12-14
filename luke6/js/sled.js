@@ -222,27 +222,89 @@
     B.cyl([0, -0.05, 0], 0.43, 0.44, 0.08, 14, [0.85, 0.1, 0.08]);
     return B;
   }
-  // ---------- a gate of the race: a ring of light (radius 1, in the x-y plane; scaled to the gate) ----------
-  // stripes of two colours around it; the vertex alpha makes them glow (emissive)
-  function buildRing(c1, c2) {
-    const B = mb(), N = 36, n = 8, R = 1, r = 0.085;
-    for (let i = 0; i < N; i++) {
-      const col = Math.floor(i / 3) % 2 ? c2 : c1;
-      B.need((n + 1) * 2);
-      const base = B.count;
-      for (const a of [i / N * TAU, (i + 1) / N * TAU]) {
-        const ca = Math.cos(a), sa = Math.sin(a);
-        for (let j = 0; j <= n; j++) {
-          const b = j / n * TAU, cb = Math.cos(b), sb = Math.sin(b);
-          B.vWorld((R + r * cb) * ca, (R + r * cb) * sa, r * sb, cb * ca, cb * sa, sb, col);
+  // ---------- the gates of a race (built per course, in world coordinates; K.shape says where everything goes) ----------
+  // Two candy-striped poles pointing away from the gap, a lamp on each tip, and on each pole near the tip a flag with
+  // the gate's number in lit blocks (the finish: chequered). The next gate also gets a string of little lights across
+  // the gap. Three looks: next (gold flags), later (blue), done (dim green).
+  const FONT = {
+    0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'],
+    3: ['111', '001', '111', '001', '111'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'],
+    6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '010', '010'], 8: ['111', '101', '111', '101', '111'],
+    9: ['111', '101', '111', '001', '111'],
+  };
+  const LOOK = {
+    next: { cloth: [1, 0.76, 0.22, 0.5], ink: [0.32, 0.05, 0.02, 0], lamp: [1, 0.85, 0.4, 0.95], pole: 0.22, white: [1, 1, 1, 0.65] },
+    later: { cloth: [0.16, 0.3, 0.78, 0.16], ink: [0.92, 0.95, 1, 0.55], lamp: [0.7, 0.8, 1, 0.35], pole: 0.08, white: [1, 1, 1, 0.3] },
+    done: { cloth: [0.14, 0.3, 0.2, 0.04], ink: [0.55, 0.8, 0.62, 0.1], lamp: [0.45, 0.85, 0.55, 0.12], pole: 0.02, white: [0.7, 0.75, 0.72, 0.06] },
+  };
+  function buildGate(g, kind) {
+    const B = mb(), L = LOOK[kind], fin = g.fin;
+    const RED_P = [0.85, 0.08, 0.06, L.pole], WHITE_P = [0.95, 0.95, 0.92, L.pole];
+    const FW = 2.2, FH = 1.7, PX = 0.22;
+    for (const p of g.poles) {
+      // the pole, in red and white stripes of 0.4 m
+      const n = Math.max(1, Math.round(p.len / 0.4));
+      for (let k = 0; k < n; k++) {
+        const s0 = p.len * k / n, s1 = p.len * (k + 1) / n;
+        B.beam([p.x + p.ox * s0, p.y + p.oy * s0, 0], [p.x + p.ox * s1, p.y + p.oy * s1, 0], 0.075, 0.075, k % 2 ? WHITE_P : RED_P);
+      }
+      // the lamp on the tip; a smaller one where a free pole ends
+      ball(B, [p.x, p.y, 0], 0.3, 0.3, 0.3, L.lamp, 10, 6);
+      if (!p.anchored) ball(B, [p.x + p.ox * p.len, p.y + p.oy * p.len, 0], 0.2, 0.2, 0.2, L.lamp, 8, 5);
+      // the flag: along the pole from 0.3 m off the tip, out to the side (vertical poles: the way the race goes;
+      // level poles: hanging down)
+      const vert = p.oy !== 0, sx = vert ? g.nx * g.dir || 1 : 0, sy = vert ? 0 : -1;
+      const along = (s, w) => [p.x + p.ox * s + sx * w, p.y + p.oy * s + sy * w];
+      const s0 = 0.3, s1 = 0.3 + (vert ? FH : FW), w1 = vert ? FW : FH;
+      // corners of the cloth (as a thin box), and a frame to place the number on it (u right, v up on screen)
+      const c0 = along(s0, 0.08), c1 = along(s1, 0.08), c2 = along(s1, w1), c3 = along(s0, w1);
+      const xs = [c0[0], c1[0], c2[0], c3[0]], ys = [c0[1], c1[1], c2[1], c3[1]];
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      if (fin) {
+        // chequered: 5 x 4 squares
+        const nu = 5, nv = 4;
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+          const col = (i + j) % 2 ? [0.04, 0.04, 0.05, 0] : L.white;
+          B.aabb(x0 + (x1 - x0) * i / nu, y0 + (y1 - y0) * j / nv, -0.03, x0 + (x1 - x0) * (i + 1) / nu, y0 + (y1 - y0) * (j + 1) / nv, 0.03, col);
+        }
+      } else {
+        B.aabb(x0, y0, -0.03, x1, y1, 0.03, L.cloth);
+        // the number, in blocks on the front (and the back, mirrored so it reads right from behind too: not needed,
+        // the camera is always in front)
+        const txt = String(g.i + 1), w = txt.length * 3 * PX + (txt.length - 1) * PX, h = 5 * PX;
+        let cx = (x0 + x1) / 2 - w / 2;
+        const cy = (y0 + y1) / 2 + h / 2;
+        for (const ch of txt) {
+          const F = FONT[ch];
+          for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
+            if (F[r][c] !== '1') continue;
+            const qx = cx + c * PX, qy = cy - (r + 1) * PX;
+            B.quad([qx, qy, 0.035], [qx + PX, qy, 0.035], [qx + PX, qy + PX, 0.035], [qx, qy + PX, 0.035], L.ink, [0, 0, 1]);
+          }
+          cx += 4 * PX;
         }
       }
-      for (let j = 0; j < n; j++) B.quadI(base + j, base + n + 1 + j, base + n + 2 + j, base + j + 1);
     }
-    // four little lamps around it
-    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + TAU / 8; ball(B, [Math.cos(a) * R, Math.sin(a) * R, 0], 0.16, 0.16, 0.16, [1, 0.95, 0.8, 0.9], 8, 5); }
+    // a string of little lights across the gap of the next gate
+    if (kind === 'next') {
+      const n = Math.max(2, Math.round(g.gap / 0.8));
+      for (let k = 1; k < n; k++) {
+        const t = k / n;
+        ball(B, [G.lerp(g.a[0], g.b[0], t), G.lerp(g.a[1], g.b[1], t), 0], 0.09, 0.09, 0.09, fin ? [1, 0.4, 0.3, 0.8] : [1, 0.92, 0.7, 0.8], 6, 4);
+      }
+    }
     return B;
   }
+  // the meshes of a course's gates (kept: the same course looks the same every race)
+  const gateCache = {};
+  SK.gates = function (W) {
+    const id = W.course.id;
+    if (!gateCache[id]) {
+      const E = G.gl3d;
+      gateCache[id] = W.gates.map((g) => ({ next: E.mesh(buildGate(g, 'next').data()), later: E.mesh(buildGate(g, 'later').data()), done: E.mesh(buildGate(g, 'done').data()) }));
+    }
+    return gateCache[id];
+  };
   // the players' colours (duel and race): 1 red (the usual sleigh), 2 blue, 3 green, 4 purple
   G.PLAYERS = [
     { name: 'RØD', css: '#ff6a5a', col: [1, 0.36, 0.3] },
@@ -264,13 +326,6 @@
     };
     for (const t in G.TAG) { SK.mesh.gift[t] = M(buildGift(t)); SK.mesh.crate[t] = M(buildCrate(t)); }
     SK.mesh.bodyCol = PAL.map((p) => (p ? M(buildBody(p)) : SK.mesh.body));
-    // the gates: the next one (gold and warm white), the finish (red and white), later ones (pale), passed ones (faint)
-    SK.mesh.ring = {
-      next: M(buildRing([1, 0.72, 0.2, 0.75], [1, 0.95, 0.8, 0.8])),
-      fin: M(buildRing([1, 0.18, 0.14, 0.75], [1, 0.97, 0.92, 0.8])),
-      later: M(buildRing([0.45, 0.6, 0.95, 0.16], [0.75, 0.85, 1, 0.16])),
-      done: M(buildRing([0.3, 0.8, 0.45, 0.05], [0.5, 0.9, 0.6, 0.05])),
-    };
   };
   SK.cargoMesh = (C) => C.kind === 'gift' ? SK.mesh.gift[C.tag] || SK.mesh.gift.red : C.kind === 'crate' ? SK.mesh.crate[C.tag] || SK.mesh.crate.red : SK.mesh[C.kind];
 })();

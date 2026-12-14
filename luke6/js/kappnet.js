@@ -11,7 +11,8 @@
   const G = window.G, S = G.SIM, K = G.KAPP, UI = G.ui;
   const APP = 'luke6-kapp';
   const SNAP = 0.05;      // s between position messages
-  const BEHIND = 140;     // ms: the others are drawn this far in the past
+  const BEHIND = 140;     // ms: the others are drawn at least this far in the past (further when their messages come
+                          // later, as over the internet: see push)
   const LAST = 45;        // s after the first one home, the race closes
   const START = 4000;     // ms from FLY! to the start
   const WHY = {
@@ -339,11 +340,11 @@
     }
     visuals(dt) {
       super.visuals(dt);
-      // sparkles drift off the next gate
+      // sparkles drift off the lamps on the tips of the next gate
       const g = this.W.gates[this.M.next];
       if (g && Math.random() < dt * 30 * G.q().parts) {
-        const a = Math.random() * Math.PI * 2;
-        this.fx.add(g.x + Math.cos(a) * g.r, g.y + Math.sin(a) * g.r, 0.3, Math.cos(a) * 0.5, Math.sin(a) * 0.5 + 0.3, 0, { kind: 1, size: 0.3 + Math.random() * 0.3, bright: 2.4, life: 0.6 + Math.random() * 0.5, c: [1, 0.8, 0.35], drag: 1.5 });
+        const t = Math.random() < 0.5 ? g.a : g.b, a = Math.random() * Math.PI * 2;
+        this.fx.add(t[0] + Math.cos(a) * 0.3, t[1] + Math.sin(a) * 0.3, 0.3, Math.cos(a) * 0.6, Math.sin(a) * 0.6 + 0.3, 0, { kind: 1, size: 0.3 + Math.random() * 0.3, bright: 2.4, life: 0.6 + Math.random() * 0.5, c: g.fin ? [1, 0.45, 0.35] : [1, 0.8, 0.35], drag: 1.5 });
       }
       this.sc.othersVisuals(dt);
     }
@@ -362,6 +363,7 @@
       this.solo = this.host && !m.kinds.some((k) => k === 'guest');
       this.seats = m.kinds.map((kind, i) => ({ i, kind, n: (m.ns && m.ns[i]) || 0, on: kind !== 'off', buf: [], fin: null, left: false, next: 0, flags: 0, vis: null, last: null }));
       if (this.host) for (const q of this.seats) if (q.kind === 'cpu') { q.R = new K.GateRun(W, { slot: q.i }); q.bot = new K.GateBot(q.R, K.SKILL[m.skill] || K.SKILL[1]); }
+      this.lag = 0; this.behind = Math.max(BEHIND, N.behind || 0);
       this.phase = 'count'; this.result = null; this.firstFin = 0; this.sendT = 0; this.menu = false; this.lost = null; this.overT = 0;
       this.inL = this.inR = this.keysL = this.keysR = false; this.ptrSide = new Map(); this.showHalves = 4;
       this.buttons = []; this.lastCount = 9; this.places = []; this.goT = 0; this.clockStop = null; this.myPlace = 0;
@@ -514,6 +516,9 @@
       if (b.length && s[9] <= b[b.length - 1][9]) return;
       b.push(s); if (b.length > 40) b.shift();
       q.next = s[7]; q.flags = s[8];
+      // how late the messages come (host clock): quick to follow a late one, slow to forget it
+      const late = this.now() - s[9];
+      this.lag += (late - this.lag) * (late > this.lag ? 0.25 : 0.005);
     },
     onNetLeave(i) {
       const q = this.seats[i];
@@ -545,7 +550,11 @@
     },
     othersVisuals(dt) {
       if (!this.seats) return;
-      const T = this.now() - BEHIND, fx = this.run.fx, Q = G.q(), cam = this.run.cam;
+      // drawn far enough behind that the next message is usually there already (on a home network: BEHIND)
+      const want = G.clamp(this.lag + 70, BEHIND, 450);
+      this.behind += (want - this.behind) * Math.min(1, dt * (want > this.behind ? 2 : 0.3));
+      this.N.behind = this.behind;
+      const T = this.now() - this.behind, fx = this.run.fx, Q = G.q(), cam = this.run.cam;
       for (const q of this.seats) {
         if (q.i === this.me || !q.on) continue;
         const s = q.left ? null : q.R ? sample(q.R, 0) : this.interp(q, T);
@@ -576,9 +585,10 @@
     },
     decorate(o) {
       const W = this.W, next = this.R.next, n = W.gates.length, t = this.run.t;
-      o.gates = W.gates.map((g, i) => ({ x: g.x, y: g.y, r: g.r, yaw: 0.28 * Math.sin(t * 0.7 + i * 1.3), kind: i < next ? 'done' : i === next ? (i === n - 1 ? 'fin' : 'next') : 'later' }));
+      const M = G.SLED.gates(W);
+      o.gates = W.gates.map((g, i) => M[i][i < next ? 'done' : i === next ? 'next' : 'later']);
       const g = W.gates[next];
-      if (g && o.lights.length < 4) o.lights.push([g.x, g.y, 1.2, 3.2 * g.r, 1.3, 0.95, 0.4]);
+      if (g && o.lights.length < 4) o.lights.push([g.x, g.y, 1.2, 0.9 * g.gap + 2, 1.3, 0.95, 0.4]);
       o.others = [];
       for (const q of this.seats) {
         const v = q.vis;
@@ -595,11 +605,6 @@
       const u = G.u, sf = G.safe, W = G.W, H = G.H, run = this.run, F = this.R.F, Wd = this.W, n = Wd.gates.length;
       const g = { inL: this.inL, inR: this.inR, showHalves: this.showHalves, sp: run.sp, gap: run.gap };
       if (this.phase !== 'over') { G.HUD.halves(ctx, g); G.HUD.warn(ctx, F, g); }
-      // the numbers of the next two gates, by the rings
-      for (let k = this.R.next; k < Math.min(n, this.R.next + 2); k++) {
-        const q = Wd.gates[k], p = G.R.toScreen([q.x, q.y + q.r + 0.9, 0]);
-        if (p && p.x > 0 && p.x < W && p.y > 0 && p.y < H) UI.text(ctx, k === n - 1 ? 'MÅL' : String(k + 1), p.x, p.y, { size: (k === this.R.next ? 17 : 13) * u, weight: 900, align: 'center', color: k === this.R.next ? '#ffe08a' : '#a8b8e8', alpha: k === this.R.next ? 1 : 0.7 });
-      }
       // the others: a name over the sleigh, or a marker at the edge when out of sight
       for (const q of this.seats) {
         const v = q.vis;

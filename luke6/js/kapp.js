@@ -1,7 +1,9 @@
 'use strict';
 /* KAPP (pure logic, runs in node): KAPPFLYGING, a race through gates over the town, in the spirit of the old
-   cave-flying races: up into the sky through some rings of light, down between the roofs through others, in a fixed
-   order; the last one is the finish. A course is one of the levels' towns without its loads, plus the gates.
+   cave-flying races: up into the sky through some gates, down between the roofs through others, in a fixed order;
+   the last one is the finish. A gate is two striped flag poles with the gate's number on their flags: fly between
+   the tips of the poles (either way). A pole points away from the gap and runs on to a wall or roof when there is
+   one near (else it ends in a lamp in the air). A course is one of the levels' towns without its loads, plus the gates.
    GateRun = one sleigh in a race: its gates, its clock, its crashes. After a crash it waits in the air at the last
    gate it passed (or on the start pad) until its pilot gives gas; there is no fuel to think about.
    GateBot = the robot pilot of a GateRun (the CPU racers, and the tests that prove every course can be flown). */
@@ -9,19 +11,21 @@
   const G = window.G, S = G.SIM;
   const K = (G.KAPP = {});
 
-  // gates: [x, y, r = 3]. The base level's ceiling (thin air) can be raised with top.
+  // gates: [x, y, axis, half width]. axis 'v': the flags above and below the gap (fly through sideways); 'h': left
+  // and right (fly up or down through); left out: across the way from the gate before to the one after. The gap is
+  // HW m each way from the centre unless a wall is nearer. The base level's ceiling (thin air) can be raised with top.
   K.COURSES = [
     {
       id: 'byrunden', name: 'BYRUNDEN', place: 'Møllenberg', base: 'provetur', top: 66,
-      gates: [[34, 24], [66, 44], [100, 56], [126, 23], [156, 14], [183, 16], [219, 9, 2.8], [185, 34], [140, 50], [95, 30], [69, 15, 2.8], [44, 26], [12, 22, 3.6]],
+      gates: [[34, 24], [66, 44], [100, 56], [128, 33, 'h'], [156, 14], [183, 16], [215, 9], [185, 34], [140, 50], [95, 30], [69, 15], [44, 26], [12, 22]],
     },
     {
       id: 'kaia', name: 'KAIA', place: 'Solsiden', base: 'solsiden', top: 84,
-      gates: [[190, 46], [150, 8], [118, 4, 2.8], [100, 30], [60, 12], [24, 26], [-8, 3, 2.8], [-43, 24], [-74, 18, 3.6]],
+      gates: [[190, 46], [150, 8], [118, 4], [100, 30], [60, 12], [24, 26], [-8, 3], [-25, 14, 'h'], [-74, 18]],
     },
     {
       id: 'spiret', name: 'SPIRET', place: 'Nidarosdomen', base: 'domen', top: 122,
-      gates: [[-14, 24], [15, 12], [41, 40], [77, 38], [111, 100, 3.4], [132, 33], [170, 6, 2.6], [202, 18], [240, 28, 3.6]],
+      gates: [[-14, 24], [15, 12], [41, 40, 'h'], [77, 38], [111, 100], [132, 33], [170, 6], [202, 18], [240, 28]],
     },
   ];
   K.byId = (id) => K.COURSES.find((c) => c.id === id) || K.COURSES[0];
@@ -32,10 +36,42 @@
     const W = G.LEVELS.build(c.base, { race: true });
     W.course = c; W.name = c.name; W.place = c.place;
     if (c.top) W.top = c.top;
-    W.gates = c.gates.map((g, i) => ({ i, x: g[0], y: g[1], r: g[2] || 3 }));
+    W.gates = c.gates.map((g, i) => ({ i, x: g[0], y: g[1], ax: g[2] || null, hw: g[3] || HW }));
+    for (const g of W.gates) shape(W, g);
     W.fuel = 1e9;
     return W;
   };
+  const HW = 4.5, POLE = 2.6;
+  K.HW = HW;
+  // a gate's shape: which way it stands, where its two tips are (a = the low / left one), and the poles
+  function shape(W, g) {
+    const n = W.gates.length, p = g.i ? W.gates[g.i - 1] : { x: W.pads.home.x, y: W.pads.home.y + 3 }, q = W.gates[g.i + 1];
+    const dx = q ? q.x - p.x : g.x - p.x, dy = q ? q.y - p.y : g.y - p.y;
+    g.axis = g.ax || (Math.abs(dx) >= Math.abs(dy) ? 'v' : 'h');
+    const ux = g.axis === 'v' ? 0 : 1, uy = g.axis === 'v' ? 1 : 0;
+    g.ux = ux; g.uy = uy; g.nx = -uy; g.ny = ux;
+    // the way the race goes through it (along the normal): +1 or -1
+    g.dir = (dx * g.nx + dy * g.ny) < 0 ? -1 : 1;
+    // how far the gap reaches each way: up to hw, and 1.2 m short of a wall
+    const reach = (sx, sy) => {
+      for (let s = 0.5; s <= g.hw + 1.2; s += 0.25) if (!circleFree(W, g.x + sx * s, g.y + sy * s, 0.5)) return Math.max(0.6, s - 1.2);
+      return g.hw;
+    };
+    const r0 = reach(-ux, -uy), r1 = reach(ux, uy);
+    g.a = [g.x - ux * r0, g.y - uy * r0]; g.b = [g.x + ux * r1, g.y + uy * r1];
+    g.gap = r0 + r1;
+    g.fin = g.i === n - 1;
+    // the poles: from each tip outwards, on to the first wall or roof (a mast down to a roof may be 14 m long, others
+    // 8 m: longer ones look like a barrier), else POLE m long with a lamp at the end
+    g.poles = [[g.a, -ux, -uy], [g.b, ux, uy]].map(([t, ox, oy]) => {
+      let len = POLE, anchored = false;
+      for (let s = 0.3, max = oy < 0 ? 14 : 8; s <= max; s += 0.25) {
+        if (!circleFree(W, t[0] + ox * s, t[1] + oy * s, 0.08)) { len = s + 0.35; anchored = true; break; }
+      }
+      return { x: t[0], y: t[1], ox, oy, len, anchored };
+    });
+  }
+  K.shape = shape;
   // the start places on the home pad (no two sleighs on top of each other; they do not touch in the air either)
   K.startSpot = function (W, slot) {
     const p = W.pads.home, k = [-1.5, -0.5, 0.5, 1.5][slot & 3], w = Math.min(3, (p.x1 - p.x0 - 3.8) / 3);
@@ -43,12 +79,25 @@
   };
 
   // the distance from a point to a segment
+  // does the step p -> q cross the segment a -> b
+  const side = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  K.crosses = function (px, py, qx, qy, a, b) {
+    const d1 = side(a[0], a[1], b[0], b[1], px, py), d2 = side(a[0], a[1], b[0], b[1], qx, qy);
+    if ((d1 > 0 && d2 > 0) || (d1 < 0 && d2 < 0) || (d1 === 0 && d2 === 0)) return false;
+    const d3 = side(px, py, qx, qy, a[0], a[1]), d4 = side(px, py, qx, qy, b[0], b[1]);
+    return !((d3 > 0 && d4 > 0) || (d3 < 0 && d4 < 0));
+  };
   const segDist = (px, py, ax, ay, bx, by) => {
     const ex = bx - ax, ey = by - ay, l = ex * ex + ey * ey;
     const t = l > 1e-9 ? G.clamp(((px - ax) * ex + (py - ay) * ey) / l, 0, 1) : 0;
     return Math.hypot(px - ax - ex * t, py - ay - ey * t);
   };
   K.segDist = segDist;
+  // the part of the gate's line at least m in from both tips
+  K.inner = function (g, m) {
+    const k = Math.min(m, g.gap / 2 - 0.3);
+    return [[g.a[0] + g.ux * k, g.a[1] + g.uy * k], [g.b[0] - g.ux * k, g.b[1] - g.uy * k]];
+  };
 
   // ---------- one sleigh in a race ----------
   class GateRun {
@@ -86,10 +135,10 @@
       if (this.pending && !F.dead) { F.crash(this.pending); ev.push(F.events[F.events.length - 1]); }
       this.pending = null;
       const g = this.gate;
-      if (g && !F.dead && segDist(g.x, g.y, x0, y0, F.x, F.y) < g.r) {
+      if (g && !F.dead && K.crosses(x0, y0, F.x, F.y, g.a, g.b)) {
         this.next++;
         const fin = this.next >= W.gates.length;
-        ev.push({ type: 'gate', i: g.i, x: g.x, y: g.y, left: W.gates.length - this.next, fin });
+        ev.push({ type: 'gate', i: g.i, x: F.x, y: F.y, left: W.gates.length - this.next, fin });
         if (fin && !this.done) { this.done = true; this.finT = this.time; ev.push({ type: 'finish', time: this.time }); }
       }
       if (F.dead) {
@@ -147,15 +196,15 @@
   function dijkstra(N, g) {
     // (doubles: a float32 copy of a distance would no longer match the one in the heap)
     const { nx, ny, free, cost } = N, n = nx * ny, D = new Float64Array(n).fill(1e9);
-    // the cells inside the ring start at 0
+    // the cells on the line between the tips (a little in from them) start at 0
     const heap = [];
     const push = (k, d) => { heap.push([d, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-    const [ci, cj] = N.cellOf(g.x, g.y), rr = Math.ceil(g.r / NAV);
+    const [a, b] = K.inner(g, 1), [ci, cj] = N.cellOf(g.x, g.y), rr = Math.ceil((g.gap / 2 + 2) / NAV);
     for (let j = cj - rr; j <= cj + rr; j++) for (let i = ci - rr; i <= ci + rr; i++) {
       if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
       const [px, py] = N.pos(i, j);
-      if (Math.hypot(px - g.x, py - g.y) <= g.r * 0.7) { const k = j * nx + i; D[k] = 0; push(k, 0); }
+      if (segDist(px, py, a[0], a[1], b[0], b[1]) <= 1.3) { const k = j * nx + i; D[k] = 0; push(k, 0); }
     }
     const nb = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
     while (heap.length) {
@@ -224,11 +273,31 @@
       for (let d = 1; d <= max; d++) if (!circleFree(W, x + ux * d, y + uy * d, 1.9)) return d - 1;
       return max;
     }
+    // where to fly through the gate: the point on its line (well in from the tips: more so when the sleigh slides
+    // sideways along the line) with the shortest way on to the gate after it; the aim is a little past that point,
+    // straight on from the sleigh (so the line from the sleigh crosses the gate right there)
+    through(g) {
+      const F = this.R.F, g2 = this.R.W.gates[g.i + 1], vu = Math.abs(F.vx * g.ux + F.vy * g.uy);
+      const [a, b] = K.inner(g, 1.6 + Math.min(1.6, 0.25 * vu));
+      let best = null;
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, px = G.lerp(a[0], b[0], t), py = G.lerp(a[1], b[1], t);
+        const d = Math.hypot(px - F.x, py - F.y) + (g2 ? Math.hypot(g2.x - px, g2.y - py) : 0);
+        if (!best || d < best[0]) best = [d, px, py];
+      }
+      const dx = best[1] - F.x, dy = best[2] - F.y, l = Math.hypot(dx, dy);
+      if (l > 0.8) return [best[1] + dx / l * 1.4, best[2] + dy / l * 1.4];
+      const s = (F.x - g.x) * g.nx + (F.y - g.y) * g.ny, k = s > 0 ? -1 : s < 0 ? 1 : g.dir;
+      return [best[1] + g.nx * k * 1.4, best[2] + g.ny * k * 1.4];
+    }
     // the speed to fly at: as fast as the skill allows, but slow enough to brake (or turn) in time at the point ahead
     speed(d, sEnd) { return Math.min(this.v, Math.sqrt(sEnd * sEnd + 2 * this.A * Math.max(0, d))); }
     aim(px, py, s) {
       const F = this.R.F, dx = px - F.x, dy = py - F.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
       this.target[0] = px; this.target[1] = py;
+      // no faster along the line than its climb and dive limits allow (else it keeps the sideways speed it has and
+      // sweeps past the point)
+      if (Math.abs(uy) > 0.05) s = Math.min(s, (uy < 0 ? 8 : 9) / Math.abs(uy));
       // (and against the sideways drift it has now, so it does not sweep past the point on a curve)
       const lat = Math.min(l, 6) / 6 * (F.vx * -uy + F.vy * ux) * this.lead;
       this.vel[0] = ux * s + uy * lat; this.vel[1] = uy * s - ux * lat; this.vmax = s;
@@ -244,12 +313,23 @@
       const g2 = R.W.gates[g.i + 1];
       // straight at the gate when nothing is in the way: through its middle, at a speed it can still turn (or stop)
       // after it, towards the gate after that
-      if (this.clear(F.x, F.y, g.x, g.y, 1.9)) {
+      const [tx, ty] = this.through(g);
+      if (this.clear(F.x, F.y, tx, ty, 1.9)) {
         this.mode = 'direct'; this.path = [];
-        const dx = g.x - F.x, dy = g.y - F.y, dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist;
-        let sEnd = Math.sqrt(2 * A * Math.max(0, this.rayFree(g.x, g.y, ux, uy, 30) - 2));
-        if (g2) { const ex = g2.x - g.x, ey = g2.y - g.y, el = Math.hypot(ex, ey) || 1; sEnd = Math.min(sEnd, this.v * (0.4 + 0.6 * Math.max(0, (ux * ex + uy * ey) / el))); }
-        this.aim(g.x, g.y, Math.max(3, this.speed(dist - g.r * 0.5, sEnd)));
+        const dx = tx - F.x, dy = ty - F.y, dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist;
+        let sEnd = Math.sqrt(2 * A * Math.max(0, this.rayFree(tx, ty, ux, uy, 30) - 2));
+        if (g2) { const ex = g2.x - tx, ey = g2.y - ty, el = Math.hypot(ex, ey) || 1; sEnd = Math.min(sEnd, this.v * (0.4 + 0.6 * Math.max(0, (ux * ex + uy * ey) / el))); }
+        let sp = Math.max(3, this.speed(dist - 1, sEnd));
+        // it has to be between the tips when it reaches the gate's line: slow enough to get there sideways in time
+        const [ia, ib] = K.inner(g, 1.6), lo = (ia[0] - g.x) * g.ux + (ia[1] - g.y) * g.uy, hi = (ib[0] - g.x) * g.ux + (ib[1] - g.y) * g.uy;
+        const pu = (F.x - g.x) * g.ux + (F.y - g.y) * g.uy, vu = F.vx * g.ux + F.vy * g.uy;
+        const D = pu < lo ? lo - pu : pu > hi ? pu - hi : 0;
+        if (D > 0) {
+          const vt = pu < lo ? vu : -vu, a = 0.7 * Math.min(4.4, this.acc), tn = (-vt + Math.sqrt(vt * vt + 2 * a * D)) / a;
+          const dn = Math.abs((g.x - F.x) * g.nx + (g.y - F.y) * g.ny), cn = Math.abs(ux * g.nx + uy * g.ny);
+          sp = Math.min(sp, Math.max(2, dn / tn / Math.max(0.3, cn)));
+        }
+        this.aim(tx, ty, sp);
         return;
       }
       const path = this.walk(g);

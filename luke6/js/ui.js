@@ -184,7 +184,11 @@
           for (const [dx, k] of [[-0.38, 0.85], [0.38, 1]]) { ctx.globalAlpha = k; ctx.beginPath(); ctx.arc(dx * s, -0.32 * s, 0.24 * s, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(dx * s, 0.62 * s, 0.42 * s, Math.PI, TAU); ctx.fill(); }
           ctx.globalAlpha = 1;
           break;
-        case 'ring': ctx.beginPath(); ctx.ellipse(0, 0, 0.5 * s, 0.78 * s, 0, 0, TAU); ctx.stroke(); L([[-0.95, 0.1], [0.35, 0.1]]); L([[0.05, -0.2], [0.35, 0.1], [0.05, 0.4]]); break;
+        case 'gate':
+          // two poles with a flag each, and an arrow through the gap
+          L([[-0.5, -0.85], [-0.5, 0.85]]); L([[0.5, -0.85], [0.5, 0.85]]);
+          ctx.fillRect(-0.95 * s, -0.85 * s, 0.45 * s, 0.4 * s); ctx.fillRect(0.5 * s, -0.85 * s, 0.45 * s, 0.4 * s);
+          L([[-0.85, 0.3], [0.85, 0.3]]); L([[0.5, 0.02], [0.85, 0.3], [0.5, 0.58]]); break;
         case 'info': ctx.beginPath(); ctx.arc(0, 0, 0.75 * s, 0, TAU); ctx.stroke(); L([[0, -0.05], [0, 0.42]]); ctx.beginPath(); ctx.arc(0, -0.35 * s, 0.09 * s, 0, TAU); ctx.fill(); break;
         // the three events: a jumper lying over the skis, a biathlon target, a curling stone
         case 'jump':
