@@ -1,5 +1,5 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'luke3-v9';
+const CACHE = 'luke3-v10';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/lang.js', './js/core.js', './js/terrain.js', './js/world.js', './js/race.js', './js/net.js', './js/progress.js', './js/art.js', './js/render.js', './js/audio.js',

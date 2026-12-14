@@ -8,7 +8,10 @@
    they are now (the last message carried forward by their speed, eased in), in their own car and colour, with their
    name over them. Cars nudge each other (each device moves only its own car), they never crash into each other.
    Each one counts its own time from the start; the race ends when everyone is over the line, or 45 seconds after the
-   first one. Text in both languages (KAL.t). */
+   first one. Text in both languages (KAL.t).
+   A device that loses its link (a phone moving from wifi to the mobile network) keeps its seat for a while (net.js):
+   it drives on alone, the others do not see its car, and when it is back the host sends what it missed (the start, who
+   is over the line, who has left, the result) and the guest says again what the host missed (its finish). */
 (function () {
   const G = window.G;
   const UI = () => G.ui;
@@ -16,6 +19,7 @@
   const APP = 'luke4-race';
   const SNAP = 0.05;      // s between position messages
   const LAST = 45;        // s after the first one over the line, the race closes
+  const STALE = 1000;     // ms without a message: that car is not solid (it may be far ahead by now)
   const START = 4500;     // ms from KJØR! to the start
   const TAGS = ['#ffcf5a', '#7ab8ff', '#7dffa8', '#ff8ad0'];
   const CPU_NAMES = [['NISSEN', 'SANTA'], ['REVEN', 'THE FOX'], ['ELGEN', 'THE MOOSE'], ['GAUPA', 'THE LYNX']];
@@ -50,14 +54,14 @@
       N.cpu = st.cpu === 0 ? 0 : 1;
       const cpu = Array.isArray(st.seats) ? st.seats : ['cpu', 'cpu', 'off'];
       N.seats = [Object.assign({ kind: 'local', name: myName() }, myCar())].concat([1, 2, 3].map((i) => N.cpuSeat(i, cpu[i - 1] === 'off' ? 'off' : 'cpu')));
-      N.room = G.Net.host(APP, { max: 3, onPeer: (id) => N.peerIn(id), onMsg: (id, m) => N.msg(id, m), onLeave: (id) => N.peerOut(id) });
+      N.room = G.Net.host(APP, { max: 3, onPeer: (id) => N.peerIn(id), onMsg: (id, m) => N.msg(id, m), onLeave: (id) => N.peerOut(id), onAway: (id) => N.peerAway(id), onBack: (id) => N.peerBack(id) });
       N.code = N.room.code;
       return N;
     }
     static join(code) {
       const N = new Session(false);
       N.code = code;
-      N.room = G.Net.join(APP, code, { onOpen: () => { N.status = 'waiting'; }, onMsg: (id, m) => N.msg(id, m), onLost: (why) => N.lostHost(why), onFail: (why) => N.failed(why) });
+      N.room = G.Net.join(APP, code, { onOpen: () => { N.status = 'waiting'; }, onMsg: (id, m) => N.msg(id, m), onLost: (why) => N.lostHost(why), onFail: (why) => N.failed(why), onAway: () => N.hostAway(), onBack: () => N.hostBack() });
       return N;
     }
     // a CPU driver: its own name, and a car that is not the host's
@@ -70,7 +74,7 @@
     kind(q) { return q.kind === 'local' ? 'host' : q.kind; }
     guests() { return this.seats.filter((q) => q.kind === 'guest').length; }
     save() { G.store.set('net', { leg: this.leg, traffic: this.traffic, cpu: this.cpu, seats: this.seats.slice(1).map((q) => (q.kind === 'guest' ? q.was || 'cpu' : q.kind)) }); }
-    list() { return this.seats.map((q) => ({ k: this.kind(q), n: q.n || 0, name: q.name, car: q.car, color: q.color })); }
+    list() { return this.seats.map((q) => ({ k: this.kind(q), n: q.n || 0, name: q.name, car: q.car, color: q.color, a: q.away ? 1 : 0 })); }
 
     // ---- host ----
     peerIn(id) {
@@ -88,6 +92,22 @@
       this.seats[i] = this.cpuSeat(i, this.seats[i].was || 'cpu');
       this.sendLobby();
       if (G.scene && G.scene.onNetLeave) G.scene.onNetLeave(i);
+    }
+    // a guest's link went down: its seat waits for it
+    peerAway(id) {
+      const i = this.seatOf(id);
+      if (i < 0) return;
+      this.seats[i].away = true;
+      this.sendLobby();
+      if (G.scene && G.scene.onNetAway) G.scene.onNetAway(i);
+    }
+    // ... and it is back: the lobby, and what the scene has to tell it
+    peerBack(id) {
+      const i = this.seatOf(id);
+      if (i < 0) { this.peerIn(id); return; }
+      this.seats[i].away = false;
+      this.sendLobby();
+      if (G.scene && G.scene.onNetBack) G.scene.onNetBack(i, id);
     }
     lobbyFor(peer) { return { t: 'lobby', seats: this.list(), me: this.seatOf(peer), leg: this.leg, traffic: this.traffic, cpu: this.cpu, code: this.code }; }
     sendLobby() { if (this.host) for (const id of this.room.peerIds()) this.room.send(id, this.lobbyFor(id)); }
@@ -134,20 +154,32 @@
       }
       switch (m.t) {
         case 'lobby':
-          this.seats = (m.seats || []).map((q) => ({ kind: q.k, n: q.n, name: q.name, car: q.car, color: q.color }));
+          this.seats = (m.seats || []).map((q) => ({ kind: q.k, n: q.n, name: q.name, car: q.car, color: q.color, away: !!q.a }));
           this.me = m.me; this.leg = m.leg; this.traffic = m.traffic; this.cpu = m.cpu; this.status = 'lobby';
           // once: who we are and what we drive
           if (!this.told && this.me >= 0) { this.told = true; this.mine(); }
           break;
         case 'nofree': this.failed('full'); break;
         case 'busy': this.failed('busy'); break;
-        case 'start': G.setScene('netDrive', { net: m }); break;
+        case 'start': {
+          // (sent again when we come back: the race we are in already goes on)
+          const sc = G.scene;
+          if (G.sceneName === 'netDrive' && sc.m && sc.m.seed === m.seed && sc.m.at === m.at) break;
+          G.setScene('netDrive', { net: m });
+          break;
+        }
         case 'tolobby': G.setScene('netLobby', {}); break;
         default: if (G.scene && G.scene.onNet) G.scene.onNet(id, m);
       }
     }
+    hostAway() { this.awayNow = true; if (G.scene && G.scene.onNetAway) G.scene.onNetAway(-1); }
+    hostBack() {
+      this.awayNow = false;
+      this.mine();                                       // (the host may have had to give the seat away and take us in again)
+      if (G.scene && G.scene.onNetHostBack) G.scene.onNetHostBack();
+    }
     lostHost(why) {
-      this.status = 'lost'; this.err = why;
+      this.status = 'lost'; this.err = why; this.awayNow = false;
       if (G.raceNet === this) G.raceNet = null;
       if (G.scene && G.scene.onNetLost) G.scene.onNetLost(why);
     }
@@ -197,6 +229,8 @@
     onNetFail(why) { this.go('code', (WHY[why] || WHY.noconnect)(this.code)); },
     onNetLost(why) { this.go('menu', (why === 'bye' ? WHY.bye : WHY.lost)()); },
     onNetLeave() { this.layout(); },
+    // (host) a guest is back: it may still be in a race that ended while it was away
+    onNetBack(i, id) { G.raceNet.room.send(id, { t: 'tolobby' }); },
     // this device's car (and colour) from the lobby: the garage's choice is changed too
     nextCar() {
       const S = G.settings;
@@ -374,7 +408,8 @@
       const u = G.u, W = G.W, s = G.safe, t = G.sceneTime, L = this.L, host = N.host, ui = UI();
       title(L_('ROM ', 'ROOM ') + N.code, s.t + 34 * u, '#ffe08a');
       const guests = N.guests();
-      const info = host ? (!N.open() ? L_('Åpner rommet …', 'Opening the room …') : guests ? guests + L_(guests === 1 ? ' gjest er med' : ' gjester er med', guests === 1 ? ' guest has joined' : ' guests have joined') : L_('Venter på gjester … (eller kjør mot CPU)', 'Waiting for guests … (or race the CPU)')) : L_('Venter på at verten starter …', 'Waiting for the host to start …');
+      const info = host ? (!N.open() ? L_('Åpner rommet …', 'Opening the room …') : guests ? guests + L_(guests === 1 ? ' gjest er med' : ' gjester er med', guests === 1 ? ' guest has joined' : ' guests have joined') : L_('Venter på gjester … (eller kjør mot CPU)', 'Waiting for guests … (or race the CPU)'))
+        : N.awayNow ? L_('Mistet nettet – kobler til igjen … ', 'Lost the network – reconnecting … ') + Math.ceil(N.room.awayLeft()) + ' s' : L_('Venter på at verten starter …', 'Waiting for the host to start …');
       const sub = host ? L_('De andre: PÅ NETT → BLI MED → ', 'The others: ONLINE → JOIN → ') + N.code : '';
       const a = host && guests ? 1 : 0.65 + 0.35 * Math.sin(t * 3);
       const iy = L.two ? s.t + 62 * u : s.t + 70 * u;
@@ -399,7 +434,8 @@
           ui.text(ctx, cn, L.sx + 46 * u, y + L.rh * 0.73, { size: ui.fitSize(ctx, cn, 11 * u, nw - 14 * u, 700), weight: 700, color: '#c9d6f5' });
         }
         ctx.globalAlpha = 1;
-        if (!toggle) ui.text(ctx, who(k, i, N.me), L.sx + L.cw - 14 * u, y + L.rh / 2 + 1, { size: 12.5 * u, weight: 900, align: 'right', color: mine ? '#ffe08a' : k === 'guest' || k === 'host' ? '#ffffff' : '#a8b4e0' });
+        if (q.away && !mine) ui.text(ctx, L_('BORTE …', 'AWAY …'), L.sx + L.cw - 14 * u, y + L.rh / 2 + 1, { size: 12.5 * u, weight: 900, align: 'right', color: '#ffb0a0', alpha: 0.6 + 0.4 * Math.sin(t * 4) });
+        else if (!toggle) ui.text(ctx, who(k, i, N.me), L.sx + L.cw - 14 * u, y + L.rh / 2 + 1, { size: 12.5 * u, weight: 900, align: 'right', color: mine ? '#ffe08a' : k === 'guest' || k === 'host' ? '#ffffff' : '#a8b4e0' });
       }
       // the leg
       const leg = G.LEGS[N.leg], a2 = host ? 48 * u : 8 * u;
@@ -434,7 +470,7 @@
       if (!N || !m || (!N.host && N.me < 0)) { G.setScene('netLobby', {}); return; }
       this.N = N; this.m = m; this.host = N.host; this.me = N.host ? 0 : N.me;
       const S = G.settings;
-      this.seats = m.seats.map((q, i) => ({ i, kind: q.k, name: q.name || '?', car: q.car, color: q.color, n: q.n || 0, on: q.k !== 'off', fin: null, left: false, last: null, vis: null, finAt: 0 }));
+      this.seats = m.seats.map((q, i) => ({ i, kind: q.k, name: q.name || '?', car: q.car, color: q.color, n: q.n || 0, on: q.k !== 'off', fin: null, left: false, away: !!q.a, last: null, vis: null, finAt: 0 }));
       this.solo = this.host && !m.seats.some((q) => q.k === 'guest');
       const mine = this.seats[this.me];
       this.d = this.makeDrive(this.me, mine.car, S.gearbox);
@@ -452,7 +488,7 @@
       this.hintA = G.progress.d.howto ? 1.2 : 4; this.lastCount = 9; this.forkWarn = false;
       this.manualTouch = d.gearbox === 'manual' && G.input.touchSeen;
       this.phase = 'count'; this.result = null; this.firstFin = 0; this.sendT = 0; this.menu = false; this.lost = null; this.overT = 0;
-      this.places = []; this.myPlace = 0; this.clockStop = null;
+      this.places = []; this.myPlace = 0; this.clockStop = null; this.overList = null;
       G.hud.layout();
       G.wakeLock.acquire();
       G.input.calibrateTilt();
@@ -527,7 +563,7 @@
           const list = [[0].concat(mine)];
           for (const q of this.seats) {
             if (q.d) list.push([q.i].concat(sample(q.d, T)));
-            else if (q.kind === 'guest' && q.last && !q.left) list.push([q.i].concat(q.last));
+            else if (q.kind === 'guest' && q.last && !q.left && !q.away) list.push([q.i].concat(q.last));
           }
           this.N.room.broadcast({ t: 'sn', p: list }, true);
         } else this.N.room.toHost({ t: 'st', s: mine }, true);
@@ -542,10 +578,12 @@
     // the others' cars now: from their last message, carried forward by their speed and eased in (so a new message
     // never makes them jump); the CPU cars on the host are where their own simulation has them
     othersNow(dt, T) {
+      const cut = !this.host && this.N.awayNow;          // no word from the host: the others are where we last saw them
       for (const q of this.seats) {
         if (q.i === this.me || q.d || !q.on) continue;
         const s = q.last;
         if (!s || q.left) { q.vis = null; continue; }
+        if (q.away || cut) continue;
         const age = G.clamp((T - s[6]) / 1000, 0, 0.6), tz = s[0] + s[2] * age;
         let v = q.vis;
         if (!v || Math.abs(tz - v.z) > 40) v = q.vis = { z: tz, x: s[1], v: s[2], yaw: s[3] };
@@ -559,20 +597,22 @@
         v.brake = !!(s[4] & 1); v.spin = !!(s[4] & 2); v.side = s[5];
         if (s[4] & 4 && !q.finAt) q.finAt = T;
       }
-      // every local simulation gets the others' cars (no nudges from a car that is over the line or gone), and ours
-      // gets the pictures
+      // every local simulation gets the others' cars (no nudges from a car that is over the line or gone, nor from one
+      // we have not heard from for a second: it stands where it was last seen and would hold up whoever comes behind),
+      // and ours gets the pictures
       const cars = [];
       for (const q of this.seats) {
-        if (!q.on || q.left) continue;
+        if (!q.on || q.left || ((q.away || cut) && q.i !== this.me)) continue;
         const p = this.stateOf(q);
         if (!p) continue;
         const d = q.i === this.me ? this.d : q.d;
         const done = d ? d.state === 'finish' || d.state === 'done' : !!q.finAt;
-        cars.push({ i: q.i, z: p.z, x: p.x, v: p.v, yaw: p.yaw, side: d ? d.side : p.side, brake: d ? p.brake > 0.05 || done : p.brake, gone: done, hide: !d && q.finAt && T - q.finAt > 2500, key: q.car + '|' + q.color });
+        const stale = !d && q.i !== this.me && (!q.last || T - q.last[6] > STALE);
+        cars.push({ i: q.i, z: p.z, x: p.x, v: p.v, yaw: p.yaw, side: d ? d.side : p.side, brake: d ? p.brake > 0.05 || done : p.brake, gone: done || stale, hide: !d && q.finAt && T - q.finAt > 2500, key: q.car + '|' + q.color });
       }
       for (const x of [this.d].concat(this.seats.filter((q) => q.d).map((q) => q.d))) {
         const self = x === this.d ? this.me : this.seats.find((q) => q.d === x).i;
-        x.others = cars.filter((c) => c.i !== self);
+        x.others = cars.filter((c) => c.i !== self); x.seat = self;
       }
       this.d.ghosts = cars.filter((c) => c.i !== this.me && !c.hide).map((c) => ({ ghost: true, i: c.i, key: c.key, z: c.z, x: c.x, yaw: c.yaw, brake: c.brake, side: c.side }));
     },
@@ -638,6 +678,7 @@
     },
     endRace() {
       const list = this.seats.filter((q) => q.on).map((q) => { const p = this.stateOf(q); return [q.i, q.fin ? q.fin.time : null, q.left ? 1 : 0, Math.round(Math.max(0, this.finZ - (p ? p.z : 0)))]; });
+      this.overList = list;
       this.N.room.broadcast({ t: 'over', list });
       this.showResult(list);
     },
@@ -666,7 +707,8 @@
           for (const r of m.fin || []) { const q = this.seats[r[0]]; if (q && !q.fin) { q.fin = { time: r[1] }; if (q.i !== this.me) this.banner(q.name + L_(' er i mål!', ' is over the line!'), null, { life: 2, y: 0.32, color: TAGS[q.i], key: 'fin' + q.i }); } }
           if (m.first) this.firstFin = m.first;
           break;
-        case 'gone': { const q = this.seats[m.s]; if (q) { q.left = true; q.vis = null; this.banner(q.name + L_(' forlot løpet', ' left the race'), null, { life: 2, y: 0.32, color: '#c9d6f5' }); } break; }
+        case 'gone': { const q = this.seats[m.s]; if (q && !q.left) { q.left = true; q.vis = null; if (!m.quiet) this.banner(q.name + L_(' forlot løpet', ' left the race'), null, { life: 2, y: 0.32, color: '#c9d6f5' }); } break; }
+        case 'away': { const q = this.seats[m.s]; if (q && q.i !== this.me) { q.away = !!m.on; if (!m.on) { q.last = null; q.vis = null; } if (m.on && !m.quiet) this.banner(q.name + L_(' mistet nettet …', ' lost the network …'), null, { life: 2.2, y: 0.32, color: '#c9d6f5' }); } break; }
         case 'over': this.showResult(m.list || []); break;
         default: break;
       }
@@ -684,6 +726,36 @@
       this.N.room.broadcast({ t: 'gone', s: i });
     },
     onNetLost(why) { this.lost = why || 'lost'; this.menu = false; this.layoutLost(); },
+    // a link is down. Host: a guest's (its car stops being drawn; the others are told). Guest: ours to the host (i < 0:
+    // we drive on alone, and say so on the screen)
+    onNetAway(i) {
+      const q = this.seats[i];
+      if (!q) return;
+      q.away = true;
+      this.banner(q.name + L_(' mistet nettet …', ' lost the network …'), null, { life: 2.2, y: 0.32, color: '#c9d6f5' });
+      this.N.room.broadcast({ t: 'away', s: i, on: 1 });
+    },
+    // (host) it is back: tell it everything it may have missed; the start comes first (a guest already in this race
+    // keeps going, one that missed a rematch joins it now)
+    onNetBack(i, id) {
+      const q = this.seats[i], R = this.N.room;
+      if (!q) return;
+      q.away = false; q.last = null; q.vis = null;          // (its next message puts it where it is now)
+      R.broadcast({ t: 'away', s: i, on: 0 }, false, id);
+      R.send(id, this.m);
+      R.send(id, { t: 'res', fin: this.seats.filter((o) => o.fin).map((o) => [o.i, o.fin.time]), first: this.firstFin });
+      for (const o of this.seats) {
+        if (o.left) R.send(id, { t: 'gone', s: o.i, quiet: 1 });
+        else if (o.away) R.send(id, { t: 'away', s: o.i, on: 1, quiet: 1 });
+      }
+      if (this.overList) R.send(id, { t: 'over', list: this.overList });
+    },
+    // (guest) the host is back: what it missed from us, and the others are put where its next message says
+    onNetHostBack() {
+      const q = this.seats[this.me];
+      if (q && q.fin) this.N.room.toHost({ t: 'fin', time: q.fin.time });
+      for (const o of this.seats) if (o.i !== this.me && !o.d) { o.last = null; o.vis = null; }
+    },
 
     // ---------- drawing ----------
     render(ctx) {
@@ -709,6 +781,17 @@
       if (this.menu) this.drawMenu(ctx);
       if (this.phase === 'over' && this.overT > 1.2 && !this.lost) this.drawResult(ctx);
       if (this.lost) this.drawLost(ctx);
+      else if (!this.host && this.N.awayNow) this.drawAway(ctx);
+    },
+    // (guest) no link to the host: we drive on, and try to come back
+    drawAway(ctx) {
+      const u = G.u, ui = UI(), W = G.W, left = Math.ceil(this.N.room.awayLeft());
+      // (under the places list while driving: the road and the car are below it, the dashboard at the bottom)
+      const y = this.phase === 'over' ? G.safe.t + 26 * u : Math.max(G.safe.t + 92 * u, (this.listBottom || 0) + 22 * u), txt = L_('Mistet nettet – kobler til igjen …', 'Lost the network – reconnecting …');
+      const fs = ui.fitSize(ctx, txt, 15 * u, W - 60 * u, 900), w = Math.min(W - 24 * u, ui.measure(ctx, txt, fs, 900) + 60 * u);
+      ui.fillRR(ctx, W / 2 - w / 2, y - 20 * u, w, 50 * u, 12 * u, 'rgba(40,10,10,0.78)', 'rgba(255,170,150,0.6)', 1.5);
+      ui.text(ctx, txt, W / 2, y, { size: fs, weight: 900, align: 'center', color: '#ffd0c0', alpha: 0.7 + 0.3 * Math.sin(G.time * 5) });
+      ui.text(ctx, L_('Kjør videre! ', 'Keep driving! ') + left + ' s', W / 2, y + 19 * u, { size: 12 * u, weight: 800, align: 'center', color: '#ffe8de' });
     },
     // the others' names over their cars (the places list at the top left says who is how far behind)
     drawTags(ctx) {
@@ -736,12 +819,14 @@
         ui.text(ctx, nm, x + 34 * u, y, { size: ui.fitSize(ctx, nm, 12.5 * u, 92 * u, 800), weight: 800, color: mine ? '#ffe08a' : TAGS[o.i], sd: 1.5 });
         let st = '';
         if (q.left) st = L_('UTE', 'OUT');
+        else if (q.away && !mine) st = L_('BORTE …', 'AWAY …');
         else if (q.fin) st = fmt(q.fin.time);
         else if (!mine && me) { const dz = Math.round(o.z - me.z); st = (dz >= 0 ? '▲ ' : '▼ ') + Math.abs(dz) + ' m'; }
-        if (st) ui.text(ctx, st, x + 196 * u, y, { size: 12 * u, weight: 800, align: 'right', color: '#e8eeff', sd: 1.5 });
+        if (st) ui.text(ctx, st, x + 196 * u, y, { size: 12 * u, weight: 800, align: 'right', color: q.away && !mine && !q.left ? '#ffb0a0' : '#e8eeff', sd: 1.5 });
         ctx.globalAlpha = 1;
         y += 18 * u;
       }
+      this.listBottom = y;
     },
     // ---------- the menu while racing (the race goes on unless it is you against the CPU) ----------
     openMenu() {

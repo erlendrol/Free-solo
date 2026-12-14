@@ -424,7 +424,7 @@ ved første oppstart, og engelsk tekst overalt.
   hakk om gangen til den passer (bakglass-panelet og tittelen). Beholdt på norsk: alt som er en del av verden
   (pinballmaskinens skilt og bokstavlys N-O-R-D-L-Y-S, prikkskjermen, storskjermen i skiskytingen, skilt i luke 3/4/6).
 - **Nettmerket (økt 26)** — `net: true` på lukene som kan spilles på nett, hver på sin enhet (3 NISSERENNET, 4
-  PÅ NETT, 6 DUELL/KAPPFLYGING). Kalenderen tegner en liten pille «PÅ NETT» / «ONLINE» med ikonet `i-net` (tre buer,
+  PÅ NETT, 6 KAPPFLYGING; DUELL er på samme enhet). Kalenderen tegner en liten pille «PÅ NETT» / «ONLINE» med ikonet `i-net` (tre buer,
   i rotens `index.html`) nede til høyre på lukebildet; den lange forklaringen er `title` og står i lenkas aria-label.
   Minst 9 px skrift (lukene er små på en mobil på tvers).
 - **Engelske lukebilder (økt 26)** — der det norske bildet har navnet på seg (luke 4, 5, 6) finnes `luke<N>-en.webp`
@@ -520,6 +520,14 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   tittelskjermene i alle seks lukene på engelsk i begge retninger og på norsk (uendret), HUD/menyer i luke 5. Node-
   testene kjørt på nytt, alle grønne: nordlys rulestest; luke3 progress/physics/terrain/race_test (600 renn per nivå);
   luke4 track_test/sim_test; luke5 curling_test 24 (69), jump_test 80 (76), biathlon_test 80; luke6 sim_test/kapp_test.
+- 2026-12-14 (økt 26 forts., branch `flerspill`): Erlend spurte hva en gjeninnkobling innebærer og sa ja til å bygge
+  den i luke 3, 4 og 6 før alt går samlet til main. **Gjeninnkobling** i `net.js` (lik i luke 3, 4 og 6) og i
+  NISSERENNET, HEIMOVER og KAPPFLYGING, se avsnittene under hver luke. Testsidene fikk `&drop=guest|host[&black=ms]`.
+  luke3 `?v=10`/`luke3-v10`, luke4 `?v=6`/`luke4-v6`, luke6 `?v=6`/`luke6-v6`. Resultater i lukenes logger.
+- 2026-12-15 (økt 26, til `main`): Erlend: «Commit til main så får vi se». Hele `flerspill` (økt 24–26: flerspill på
+  nett i luke 3, 4 og 6, engelske navn, nettmerket, gjeninnkobling) spolt fram på `main` i én push; siste commit uten
+  `[skip netlify]`. Wifi → 5G på ekte telefon er ikke prøvd ennå; uten TURN-relé kan noen mobilnett stoppe den
+  direkte forbindelsen.
 
 ---
 
@@ -899,6 +907,28 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     spilltrafikk direkte mellom enhetene over WebRTC-datakanaler (STUN fra Google), så på hjemmenettet holder den seg
     der. Verten er navet. Egen klokke (`room.now()` = vertens tid), ping, «bye» når noen lukker. Versjonssjekk: ulik
     utgave → «Last siden på nytt på begge». Rommet låses under et renn.
+  - **Gjeninnkobling** (fra økt 26, `net.js` + spillenes nettdel; Erlend falt ut da mobilen gikk fra wifi til 5G: ny
+    IP-adresse = WebRTC-forbindelsen dør). En forbindelse som tier i `QUIET` 5 s regnes som borte, men plassen holdes i
+    `GRACE` 25 s: verten legger gjesten i `room.gone` og kaller `onAway(id)`, gjesten setter `room.away` og kaller
+    `onAway()`, og begge sparker meldingssentralene (`kick()`, maks hvert 3. s; også på `online` og
+    `navigator.connection` `change`). Gjesten sier `hello` igjen med `k` = antall forbindelser den har hatt; verten tar
+    imot en kjent gjest selv i et låst eller fullt rom, og en `hello` med høyere `k` enn den åpne forbindelsen betyr at
+    den gamle er død (gjesten merket det først). Ny forbindelse → `onBack` på begge sider (gjesten: `room.links` > 1).
+    Etter `GRACE` → `onLeave(id, 'lost')` / `onLost('lost')` som før. `close()` sender `_bye` på hver forbindelse og
+    i tillegg via sentralene («leave» fra gjesten, «closed» fra verten til alle), og lukker forbindelsene og sentralene
+    400 ms senere så hilsenen rekker ut (en forbindelse som bare lukkes, ser ut som tapt nett og ventes på; med
+    forsinkelse i testen gikk `_bye` tapt og gjestene ventet 25 s). En ny forbindelse som ikke har hørt noe på den
+    uordnede kanalen etter `DEAF` 2,5 s (pingene går der), bygges om (`room.deaf` teller). `room.isAway(id)`,
+    `room.awayLeft()` (sekunder igjen).
+    Spill uten `onAway` virker som før (brudd = ute). Hver enhet kjører videre alene i mellomtiden, og når den er
+    tilbake, sender verten det den gikk glipp av: startmeldingen først (er gjesten i samme løp, kjører den videre; et
+    nytt løp har startet → den hopper inn i det), så resultater, hvem som er ute/borte, og «over» hvis løpet er slutt.
+    I lobbyen sendes den tilbake til lobbyen. Begrensning: uten TURN-relé kan 5G med delt adresse fortsatt stenge.
+    - **Nisserennet:** verten setter en CPU-nisse (`RaceBot`) på plassen så lenge gjesten er borte («MISTET NETTET · CPU
+      KJØRER SÅ LENGE», hjørnet viser BORTE · CPU), og tar den bort når den er tilbake («ER TILBAKE»). Gjesten kjører
+      sin egen kopi videre (rød linje «Mistet nettet – kobler til igjen … N s»); ved retur glemmes trykkene verten
+      aldri fikk (`resync`: `pn` = vertens `pc`, tom `pend`), og første øyeblikksbilde setter alt på plass. Et renn som
+      starter mens noen er borte, får CPU på plassen fra start. Lobbyen: BORTE … på plassen, gjesten ser nedtellingen.
   - **Over internett** (vurdert i økt 25): virker allerede når WebRTC kommer gjennom rutere med bare STUN (de fleste
     hjemmenett); på mobilnett med delt adresse (CGNAT/symmetrisk NAT) trengs en TURN-relé, som ikke finnes ennå. Netlify
     kan ikke være relé selv, men en Netlify Function kan dele ut kortlivede TURN-nøkler fra en TURN-tjeneste (krever
@@ -1206,6 +1236,21 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     29 → 19 / 27,5 → 18 / 27 → 17 % (de høye sprettene over lederen er borte; dyttet bakfra alene gir +2,6 poeng, målt
     med det skrudd av), alle kjelker vinner 20–32 % (VANSKELIG: AKEBRETT 32 %, før 23 % — innenfor 17–33, følg med).
     `race_net_test` med 60 + 0–40 ms og 3 % tap: ALT OK, rettelser snitt 0,053 m, p99 0,45–0,47 m.
+- 2026-12-14 (økt 26 forts., branch `flerspill`): **Gjeninnkobling i NISSERENNET PÅ NETT** (se avsnittet; `net.js`
+  felles med luke 4 og 6). `racenet.js`: `peerAway/peerBack`, `hostAway/hostBack`, `a` per plass i lobbyen, `startMsg`
+  sendes igjen, `start` for samme renn ignoreres, lobbyen sender en som kommer tilbake fra et renn til lobbyen.
+  `racescenes.js`: `onNetAway` (CPU-nisse på plassen, `away[]`, tikker), `onNetBack` (start, `cpu`, `over`/`res`/
+  `podium` etter tilstand), `onNetHostBack` → `resync` i `loadSnap`, `drawAway`, BORTE · CPU i hjørnet, `res` som
+  kommer igjen viser ikke resultatet på nytt. `race_net_test.html` fikk `&drop=guest|host[&black=ms]` (fremdriften
+  i mørket sammenlignes med de andres, for tre kopier i én side går saktere enn sanntid; målingene hopper over bruddet).
+  `?n=2&drop=guest`: ALT OK (merket etter 5,0 s, CPU på plassen, tilbake 2,4 s etter, kopiene like 0,00 m, hoppene telles
+  igjen, rettelser p99 0,07 m). `?n=2&drop=host`: ALT OK (tilbake 2,4 s etter, 0,00 m, p99 0,08 m). NB: en test i en
+  bakgrunnsfane i nettleserpanelet går i sakte film og feiler (bare kjør den i fanen som vises).
+  - Sett i nettleser under bruddet: det røde feltet (`G.safe.t + 132u`) dekket gjestens egen kjelke og kantpila i et
+    lite vindu → flyttet opp rett under pauseknappen (`96u`); tikkeren flytter seg ned under feltet så lenge det vises.
+  - Etter siste `net.js` (DEAF, hilsen via sentralene): `drop=guest` ALT OK (tilbake 3,7 s etter, 0,00 m, hoppene
+    når fram igjen), `drop=host` ALT OK. `race_test.js 600` ALL OK (vinn 20–32 % på alle nivåer; med bare 60 renn per
+    nivå kan VANSKELIG havne utenfor 17–33 % av tilfeldighet — kjør med 600).
 
 ---
 
@@ -1365,10 +1410,21 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
 - **Dytting, ikke krasj** (`G.Drive.stepOthers`, `d.others`): hver enhet flytter bare sin egen bil. Inn i noens
   hekk = legg deg bak i deres fart −1 m/s; truffet bakfra = deres fart +0,8; sideveis = sprett ut og −1,5 % fart.
   Biler som er i mål eller på den andre grenen dyttes ikke, og en bil i mål forsvinner 2,5 s etter streken.
+  Fra økt 26: en bil vi ikke har hørt fra på `STALE` 1 s er ikke fast (den står der den sist ble sett og ville holdt
+  igjen den som kommer bak), og to biler mer enn `DEEP` 2,2 m inni hverandre skilles etter plassnummer (`d.seat`, den
+  laveste er foran; bare farten justeres, ingen flytting). Før kunne begge se den andre en halvmeter foran seg, legge
+  seg bak og bremse ned til den, om og om igjen til stopp — og videre bakover (simulert: −7 km på 8 s).
 - Plasslista øverst til venstre (navn, ▲/▼ meter til deg, eller tiden i mål), «KLAR …» før 3-2-1, «I MÅL!» med
   plass, «Løpet stenges om N s» (45 s etter den første), resultatkort (plass, navn, bil, tid, + etter vinneren,
   «IKKE I MÅL (n m)»). Verten: STENG / NY ETAPPE / OMKAMP; gjesten: FORLAT. Pauseknappen åpner en meny der løpet
   går videre (unntatt når verten kjører alene mot CPU: da er det pause). Rekorder lagres ikke fra nettløp.
+- **Gjeninnkobling** (fra økt 26; felles del i `net.js`, se KJELKENATT → NISSERENNET PÅ NETT): mister en gjest nettet,
+  tegnes ikke bilen dens lenger og ingen dyttes av den, de andre får «X mistet nettet …» og plasslista viser BORTE …;
+  gjesten kjører videre alene med rød linje «Mistet nettet – kobler til igjen …» / «Kjør videre! N s» (uten kontakt
+  vises de andre der de sist var, og dytter ikke). Mister verten nettet, kjører alle videre hver for seg. Ved retur
+  glemmer verten bilens siste posisjon (neste melding setter den riktig) og sender start, resultater, `gone`/`away`
+  stille og `over` hvis løpet er slutt; gjesten sender `fin` på nytt om den kom i mål mens den var borte. `start` som
+  kommer igjen i samme løp (samme seed og `at`) ignoreres.
 - All tekst på norsk og engelsk (`KAL.t`).
 
 ## Arkitektur (`luke4/js/`)
@@ -1394,7 +1450,11 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
   [&lang=en][&traffic=0]` — PÅ NETT ende til ende i én side: vert og gjester i hver sin ramme, navn (også
   «Åsmund-Ødegård» og «Ola <b>»), bilbytte i lobbyen, etappe, startoppstilling uten overlapp, start i takt, «good»-
   boten kjører alle (gjennom scenens styring), hvor nær de tegnede bilene er sannheten, likt resultat overalt, gjest
-  som går, omkamp, verten stenger. `window.result = { ok, lines }`.
+  som går, omkamp, verten stenger. `window.result = { ok, lines }`. Fra økt 26 `&drop=guest|host[&black=9000]`: den
+  enheten mister nettet midt i løpet (datakanalene sender/tar imot ingenting, sentralene stenges og kan ikke åpnes),
+  så sjekkes at de andre merker det og venter, at den kjører videre alene, at den kobler seg til igjen med samme plass,
+  og at de andre ser bilen der den er; målingene av de andre hopper over bruddet og 3 s etter (samme `drop`/`black` i
+  luke 3 `race_net_test.html` og luke 6 `kapp_net_test.html`).
 - `node luke4/tools/track_test.js` — alle etapper og begge ruter: ingen NaN, krumning innenfor biomets grense,
   stigning ≤ 8,5 %, bredder, lyktesoner, kjente sprites, deterministisk, skjøter, sjekkpunkter, veivalg, hjem.
 - `node luke4/tools/sim_test.js [seeds=6]` — akselerasjon/toppfart/turtall/gir per bil, bremselengde, brøytekant,
@@ -1494,6 +1554,25 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
     etappebanneret borte før 3-2-1, de kolliderte i liggende), løpet med navnelapper og plassliste, pause (alene mot
     CPU), resultatkort. Varselet nederst om bilen bak ble fjernet (overlappet fartsmåleren på smale skjermer, og
     plasslista viser det samme).
+- 2026-12-14 (økt 26 forts., branch `flerspill`): **Gjeninnkobling i PÅ NETT** (se avsnittet; `net.js` felles med luke
+  3 og 6). `racenet.js`: `peerAway/peerBack`, `hostAway/hostBack`, `a` per plass i lobbylista, `start` for samme løp
+  ignoreres, lobbyen sender en som kommer tilbake til lobbyen, `netDrive` med `away` per plass, `overList`, meldingen
+  `away`, `onNetAway/onNetBack/onNetHostBack`, `drawAway`, BORTE … i plasslista og lobbyen. `race_net_test.html` fikk
+  `&drop=guest|host[&black=ms]` (over `GRACE`: sjekker at plassen gis opp og gjesten får beskjed). Første kjøringer
+  viste av og til at bilen til den som kom tilbake sto fast i 5 s hos de andre etter gjeninnkoblingen (rettet seg når
+  forbindelsen tidde ut og ble bygd på nytt); tiltak: begge sider glemmer de gamle posisjonene ved retur, og `net.js`
+  bygger om en ny forbindelse som ikke har hørt noe på den uordnede kanalen etter `DEAF` 2,5 s (`room.deaf` teller;
+  testen melder det). Etter tiltakene: `?n=2&drop=guest` ALT OK (×3), `?n=2&drop=host&leg=oslo` ALT OK (×3, p99
+  0,22 m utenom bruddet), `?n=2&drop=guest&black=40000` ALT OK (plassen «ute», gjesten «lost»). To kjøringer der to
+  biler aldri kom i mål avslørte to feller i dyttingen (se «Dytting, ikke krasj»): en frossen bil (bruddet før det er
+  merket, 5 s) holdt igjen den bak, og to biler inni hverandre (den som kom tilbake, var usynlig for de andre i
+  bruddet) bremset hverandre ned til stopp. Rettet med `STALE` og `DEEP`; sim_test ALL OK.
+  Gjesten glemmer de andres posisjoner både når verten er tilbake (`onNetHostBack`) og når `away … on:0` kommer for
+  en av dem; uten posisjon er bilen ikke fast før neste melding (`STALE`). En kjøring med forsinkelse viste også at `_bye` kunne gå tapt når verten stengte, så
+  gjestene ventet ut 25 s → hilsenen går nå også via sentralene, og forbindelsene lukkes 400 ms etter (se `net.js`).
+  Til slutt, med alt inne: `?n=2&drop=guest&lag=60&jitter=40&loss=0.03` ALT OK (×2, p90 0,50 m), `?n=2&drop=host`
+  ALT OK (p99 0,49 m), `?n=3&leave&lag=60&jitter=40&loss=0.03` ALT OK. Det røde feltet sett i nettleser: under
+  plasslista, over bilen.
 
 ---
 
@@ -2156,6 +2235,15 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
 - HUD: bane og «PORT n / N», klokke, plasseringsliste, navnelapper over de andre, kantpiler når de er utenfor bildet.
   Pause: løpet går videre (unntatt alene mot CPU). Verten: AVBRYT LØPET FOR ALLE / STENG ROMMET; gjesten: FORLAT.
   Resultat: verten STENG / NY BANE / OMKAMP; gjesten venter på verten.
+- **Gjeninnkobling** (fra økt 26; felles del i `net.js`, se KJELKENATT → NISSERENNET PÅ NETT): mister en gjest nettet,
+  skjules sleden dens hos de andre («X mistet nettet …», BORTE i plasslista, ingen navnelapp/kantpil) og meldingskøen
+  dens tømmes; den flyr videre alene med rød linje «Mistet nettet – kobler til igjen …» / «Fly videre! N s» (uten
+  kontakt skjules de andre gjestene; CPU-pilotene hos verten også, de flyr der). Ved retur glemmer verten siste
+  posisjon og køen, sender start, resultater (med krasj), `gone`/`away` stille og `over` hvis løpet er slutt;
+  gjesten sender `fin` på nytt om den kom i mål mens den var borte. `start` igjen for samme løp (samme `at` og bane)
+  ignoreres. Lobbyen: BORTE … på plassen og nedtellingslinje hos gjesten. Plasslista måler navnene, så kolonnen til
+  høyre (tid, BORTE, port) aldri renner inn i et langt navn; meldingene tegnes under lista, og det røde feltet ligger
+  nederst på skjermen (over resultatlinjene når noen er i mål), så verken sleden eller lista dekkes.
 - **CPU-piloten** (`K.GateBot`): planlegger en fartsvektor mot neste port (rett linje når den er fri, ellers langs et
   avstandsfelt rundt hindringene, `K.nav`), med fart den rekker å bremse fra og sving mot porten etter; sikter på punktet
   i åpningen (godt inn fra tuppene) med kortest vei videre, og holder farten nede nok til å rekke inn i åpningen sidelengs; egen
@@ -2208,6 +2296,9 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
 - `luke6/tools/kapp_net_test.html` (fra økt 24, i nettleser fra lokal server; `?n=1..3` gjester, `?leave`,
   `?course=byrunden|kaia|spiret`; som over internett: `?lag=60&jitter=40&loss=0.03`, fra økt 25) — vert og gjester i rammer lager/blir med i rom, alle sledene flys av CPU-piloten,
   måler hvor de andre tegnes mot der de faktisk var, samme resultat overalt, omkamp, gjest som går, verten stenger.
+  Fra økt 26 `&drop=guest|host[&black=9000]`: den ene mister nettet midt i løpet (forbindelsene og sentralene
+  stenges), og testen sjekker at de andre merker det og venter, at den flyr videre alene (strekning mot en annen
+  slede), at den kobler seg til igjen med samme plass og at de andre ser sleden der den er nå.
 - `lan_server.py` (som luke 5), `core-node.js`/`load.js` (node-laster for testene).
 
 ## Logg
@@ -2257,3 +2348,12 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Etterpå: lobbyen og hjelpeteksten anbefaler samme wifi, men sier at det går over internett når alle har egen
     IP-adresse (fem linjer i lobbyen; feilmelding fra forrige rom står i stedet for første linje). Sett i 844×390 og
     390×800. Erlend tester over internett selv før noe mer (TURN-relé) bygges.
+- 2026-12-14 (økt 26, branch `flerspill`): engelsk navn og lukebilde (se kalenderloggen). Deretter **gjeninnkobling**
+  i KAPPFLYGING (se avsnittet; `net.js` felles med luke 3 og 4), `?v=6`, SW-cache `luke6-v6`.
+  - `kappnet.js`: `peerAway/peerBack`, `hostAway/hostBack`, `aw` i lobby og start, `start` for samme løp ignoreres,
+    `away`-meldingen, `onNetAway/onNetBack/onNetHostBack`, `overList` sendes igjen, `drawAway`, BORTE i lista og lobbyen.
+  - Sett i nettleser under bruddet: «GRØNNBORTE» rant sammen, meldingen la seg over plasslista og det røde feltet over
+    lista og så over sleden → målt kolonne, meldingene under lista, feltet nederst (sett igjen: dekker ingenting).
+  - **kapp_net_test**: `?n=2&drop=guest` ALT OK (merket etter 5,2 s, fløy 62 m alene mot 61 m for en annen, tilbake
+    2,7 s etter, avvik 1 m, p99 0,05 m), `?n=2&drop=host` ALT OK, og som før `?n=3&leave&lag=60&jitter=40&loss=0.03`
+    ALT OK (p99 0,11 m) på den endelige `net.js` (hilsen også via sentralene, se NISSERENNET PÅ NETT).

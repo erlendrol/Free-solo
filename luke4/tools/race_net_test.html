@@ -16,8 +16,12 @@
 // Open /luke4/tools/race_net_test.html (?n=1..3 guests, ?leg=mjosa, ?lang=en, ?traffic=0).
 // As over the internet: ?lag=60&jitter=40&loss=0.03 (every message waits lag + 0..jitter ms on its way, each hop; the
 // position messages are lost now and then). window.result = { ok, lines }.
+// A phone changing network in the middle of the race: ?drop=guest (the last guest) or ?drop=host goes dark for
+// ?black=9000 ms (nothing in or out on its links, its connections to the brokers cut and none to be had), then comes
+// back: the seat must be kept, the others told, the link made again, and the race end the same everywhere.
 const P = new URLSearchParams(location.search), NG = +(P.get('n') || 2), LEAVE = P.has('leave'), LEG = P.get('leg') || 'mjosa';
 const LAG = +(P.get('lag') || 0), JIT = +(P.get('jitter') || 0), LOSS = +(P.get('loss') || 0), TRAFFIC = P.get('traffic') !== '0';
+const DROP = P.get('drop'), BLACK = +(P.get('black') || 9000), LONG = DROP === 'guest' && BLACK > 31000;   // (longer than the grace: the seat is given up)
 const out = document.getElementById('out'), lines = [], t0 = performance.now();
 const log = (s) => { lines.push(((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  ' + s); out.textContent = lines.join('\n'); };
 let fails = 0;
@@ -44,6 +48,16 @@ function slowNet(W) {
     setTimeout(() => { if (this.readyState === 'open') try { send.call(this, d); } catch (e) { /* closed */ } }, at - now);
   };
 }
+// a device without a network: its links neither send nor hear, and no new connection to the brokers can be made
+function darkable(W) {
+  const proto = W.RTCDataChannel.prototype, send = proto.send, desc = Object.getOwnPropertyDescriptor(proto, 'onmessage');
+  W.__out = 0; W.__in = 0;
+  proto.send = function (d) { if (W.__dark) return; if (!this.ordered) W.__out++; return send.call(this, d); };
+  Object.defineProperty(proto, 'onmessage', { configurable: true, get() { return desc.get.call(this); }, set(f) { desc.set.call(this, typeof f === 'function' ? function (e) { if (W.__dark) return; if (!this.ordered) W.__in++; return f.call(this, e); } : f); } });
+  const WS = W.WebSocket;
+  W.WebSocket = class extends WS { constructor(u, p) { if (W.__dark) throw new Error('offline'); super(u, p); } };
+}
+function goDark(W, room) { W.__dark = true; for (const m of room.mq || []) if (m.ws) { try { m.ws.close(); } catch (e) { /* */ } } }
 const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
 
 // every device's own car is driven by the bot (instead of fingers: the scene's own steering step)
@@ -64,6 +78,7 @@ function autoplay(W) {
   all.forEach((f, k) => { const K = f.contentWindow.KAL; K.name = NAMES[k]; K.NAME = NAMES[k].toLocaleUpperCase(); f.contentWindow.G.settings.car = k % 4; });
   const H = hf.contentWindow.G, Gs = gfs.map((f) => f.contentWindow.G);
   if (LAG || JIT || LOSS) { for (const f of all) slowNet(f.contentWindow); log('     treg linje: ' + LAG + ' ms + 0–' + JIT + ' ms per strekning, ' + (LOSS * 100).toFixed(0) + ' % av posisjonsmeldingene forsvinner'); }
+  if (DROP) for (const f of all) darkable(f.contentWindow);
   H.setScene('netLobby', {});
   H.scene.makeRoom();
   check(await until(() => H.raceNet && H.raceNet.open(), 15000), 'verten åpnet rom ' + (H.raceNet && H.raceNet.code));
@@ -100,6 +115,7 @@ function autoplay(W) {
   check(spread < 250, 'startet i takt (forskjell ' + spread.toFixed(0) + ' ms)');
   // where everyone really was (host clock), and where the copies draw them
   const truth = [[], [], [], []], errs = [], errX = [];
+  let backT = -1e9, dark = false;
   const tRun = performance.now();
   let tagsSeen = 0;
   const watch = setInterval(() => {
@@ -109,8 +125,10 @@ function autoplay(W) {
     for (const s of hs.seats) if (s.d) put(s.i, s.d.p);
     for (const s of gs) if (s.d) put(s.me, s.d.p);
     const look = (sc, Tn) => {
+      // (not while a link is down, nor just after: a car that comes back is eased in from where it was last seen)
+      if (dark || sc.N.awayNow || performance.now() - backT < 3000) return;
       for (const s of sc.seats) {
-        if (s.i === sc.me || !s.vis || s.d || s.finAt || s.left) continue;
+        if (s.i === sc.me || !s.vis || s.d || s.finAt || s.left || s.away) continue;
         const tr = truth[s.i];
         let k = tr.length - 1;
         while (k > 0 && tr[k][0] > Tn) k--;
@@ -131,7 +149,41 @@ function autoplay(W) {
     gl.scenes.netDrive.N.close(); gl.setScene('netLobby', {});
     check(await until(() => hs.seats[seat].left && gs.slice(0, NG - 1).every((s) => s.seats[seat].left), 8000), 'en gjest forlot løpet: verten og de andre fikk vite det');
   }
-  const keep = gs.filter((s, i) => !(LEAVE && i === NG - 1));
+  if (DROP) {
+    await wait(20000);
+    const dg = DROP === 'host' ? hf : gfs[NG - 1], DW = dg.contentWindow, dsc = DW.G.scenes.netDrive, room = DW.G.raceNet.room;
+    const seat = DROP === 'host' ? 0 : Gs[NG - 1].raceNet.me, z0 = dsc.d.p.z, tDark = performance.now();
+    log('     ' + (DROP === 'host' ? 'verten' : 'gjest ' + NG) + ' mister nettet i ' + (BLACK / 1000).toFixed(0) + ' s');
+    goDark(DW, room); dark = true;
+    check(await until(() => (DROP === 'host' ? gs.every((s) => s.N.awayNow) : hs.seats[seat].away && gs.slice(0, NG - 1).every((s) => s.seats[seat].away)), 9000), 'de andre merket bruddet (' + ((performance.now() - tDark) / 1000).toFixed(1) + ' s) og venter på den');
+    check(DROP === 'host' ? gs.every((s) => !s.lost && s.seats[0].kind !== 'left') : !hs.seats[seat].left && Gs[NG - 1].raceNet && !dsc.lost, 'ingen er kastet ut mens de venter');
+    await wait(Math.max(0, BLACK - (performance.now() - tDark)));
+    check(dsc.d.p.z - z0 > 100, 'den som mistet nettet kjørte videre alene (' + (dsc.d.p.z - z0).toFixed(0) + ' m)');
+    if (LONG) {
+      check(hs.seats[seat].left && gs.slice(0, NG - 1).every((s) => s.seats[seat].left), 'etter ventetiden ga de andre opp plassen');
+      check(!!dsc.lost, 'den som var borte fikk vite at forbindelsen er tapt (' + dsc.lost + ')');
+      DW.__dark = false; dark = false;
+    } else {
+    DW.__dark = false;
+    const tLight = performance.now();
+    check(await until(() => (DROP === 'host' ? gs.every((s) => !s.N.awayNow) : !hs.seats[seat].away && !Gs[NG - 1].raceNet.awayNow), 20000), 'koblet til igjen ' + ((performance.now() - tLight) / 1000).toFixed(1) + ' s etter at nettet kom tilbake');
+    backT = performance.now(); dark = false;
+    check((DROP === 'host' ? gs.map((s) => s.N.room.links) : [room.links]).every((k) => k === 2), 'en ny forbindelse, med samme plass i løpet');
+    // its car is where it is again on the others' screens
+    const viewers = DROP === 'host' ? gs : [hs, ...gs.slice(0, NG - 1)];
+    const seen = () => viewers.map((s) => { const o = s.seats[seat]; return o.vis ? Math.round(o.vis.z - dsc.d.p.z) : (o.away ? 'borte' : 'ingen'); });
+    // (what goes out of the device that was away, and comes in on the first of the others: unordered messages)
+    const VW = viewers.map((s) => s.N === H.raceNet ? hf.contentWindow : gfs[gs.indexOf(s)].contentWindow);
+    const o0 = DW.__out, i0 = VW[0].__in, trail = [];
+    const chans = () => [...room.peers.values()].map((P) => (P.open ? 'o' : 'c') + P.rel.readyState[0] + P.fast.readyState[0] + P.fast.bufferedAmount).join(',');
+    const tSee = performance.now();
+    const ok2 = await until(() => { const q0 = viewers[0].seats[seat], T0 = viewers[0].N.room.now(); trail.push(seen().join('/') + ' alder ' + (q0.last ? Math.round(T0 - q0.last[6]) : '-') + ' ut ' + (DW.__out - o0) + ' inn ' + (VW[0].__in - i0) + ' kanal ' + chans() + ' klokke ' + Math.round(room.now() - T0)); return seen().every((d) => typeof d === 'number' && Math.abs(d) < 30); }, 10000);
+    const deaf = [H, ...Gs].reduce((a, g) => a + ((g.raceNet && g.raceNet.room.deaf) || 0), 0);
+    check(ok2, 'de andre ser bilen der den er nå etter ' + ((performance.now() - tSee) / 1000).toFixed(1) + ' s (avvik ' + seen().join(' / ') + ' m' + (deaf ? ', ' + deaf + ' halvdød(e) forbindelse(r) bygd på nytt' : '') + ')');
+    if (!ok2) log('     ' + trail.filter((x, i) => i % 5 === 0).join(' | '));
+    }
+  }
+  const keep = gs.filter((s, i) => !((LEAVE || LONG) && i === NG - 1));
   check(await until(() => hs.phase === 'over' && keep.every((s) => s.phase === 'over'), 260000), 'løpet ble ferdig overalt (' + ((performance.now() - tRun) / 1000).toFixed(0) + ' s)');
   clearInterval(watch);
   const rows = (sc) => sc.result.map((r) => r.i + ':' + r.place + ':' + (r.time == null ? (r.left ? 'ute' : '-') : r.time.toFixed(2))).join(' ');

@@ -724,13 +724,16 @@
     // host had not got yet. Points (gates, the finish) only come from the host.
     netStart(m) {
       const N = this.net, R = this.race;
-      this.at = m.at; this.snapT = 0; this.lastSnapH = -1; this.hostOver = false;
+      this.at = m.at; this.snapT = 0; this.lastSnapH = -1; this.hostOver = false; this.awayBots = {}; this.resync = false;
       this.pend = []; this.pn = [0, 0, 0, 0]; this.pc = [0, 0, 0, 0];
+      this.away = [0, 1, 2, 3].map((i) => !!(N.seats && N.seats[i] && (N.seats[i].away || N.seats[i].a)) && this.mine.indexOf(i) < 0);
       R.netView = true;
       if (N.host) {
         const press = (this.press0 = R.press.bind(R));
         R.press = (seat) => { press(seat); N.room.broadcast({ t: 'p', s: seat }); };
         N.room.locked = true;                 // nobody joins in the middle of a race
+        // a seat whose device is away is ridden by a CPU rider until it is back
+        for (let i = 0; i < 4; i++) if (this.away[i]) { this.awayBots[i] = new G.RaceBot(R, i, this.cfg.level); this.bots.push(this.awayBots[i]); }
       }
     },
     netTick(dt) {
@@ -764,10 +767,17 @@
         case 'res':
           if (!this.hostOver) break;
           this.cup = m.cup;
-          this.finishRace(true);
+          if (this.state !== 'results' && this.state !== 'podium') this.finishRace(true);   // (sent again when we come back)
           break;
         case 'podium': if (this.state === 'results') this.toPodium(); break;
         case 'cpu': this.cfg.humans[m.s] = false; R.riders[m.s].human = false; break;
+        case 'away':
+          if (this.mine.indexOf(m.s) >= 0) break;
+          this.away[m.s] = !!m.on;
+          if (m.quiet) break;
+          this.ticker = m.on ? { text: G.SEATS[m.s].name + KAL.t(' MISTET NETTET · CPU KJØRER SÅ LENGE', ' LOST THE NETWORK · CPU RIDES MEANWHILE'), col: G.SEATS[m.s].light, t: 0 }
+            : { text: G.SEATS[m.s].name + KAL.t(' ER TILBAKE', ' IS BACK'), col: G.SEATS[m.s].light, t: 0 };
+          break;
         default: break;
       }
     },
@@ -775,6 +785,8 @@
       const R = this.race, N = this.net;
       if (this.hostOver || m.h <= this.lastSnapH) return;          // the fast channel may deliver out of order
       this.lastSnapH = m.h;
+      // back after a lost link: the presses the host never got are gone; count ours from what it has
+      if (this.resync) { this.resync = false; this.pend = []; for (const s of this.mine) this.pn[s] = (m.pc && m.pc[s]) || 0; }
       const old = R.riders.map((rd) => [rd.x, rd.y]);
       R.load(m.s);
       if (this.state === 'count' && R.state === 'run') { this.state = 'run'; this.countT = 2.4; }
@@ -802,6 +814,34 @@
       this.net.room.broadcast({ t: 'cpu', s: seat });
       this.ticker = { text: G.SEATS[seat].name + KAL.t(' FALT UT · CPU TAR OVER', ' LEFT · CPU TAKES OVER'), col: G.SEATS[seat].light, t: 0 };
     },
+    // a link is down. Host: a guest's (a CPU rider rides its seat until it is back; everyone is told). Guest (seat < 0):
+    // ours to the host: we ride on our own copy and say so on the screen
+    onNetAway(seat) {
+      if (!this.race || seat < 0 || !this.net) return;
+      if (!this.awayBots) this.awayBots = {};
+      this.away[seat] = true;
+      if ((this.state === 'count' || this.state === 'run') && !this.awayBots[seat]) { this.awayBots[seat] = new G.RaceBot(this.race, seat, this.cfg.level); this.bots.push(this.awayBots[seat]); }
+      this.net.room.broadcast({ t: 'away', s: seat, on: 1 });
+      this.ticker = { text: G.SEATS[seat].name + KAL.t(' MISTET NETTET · CPU KJØRER SÅ LENGE', ' LOST THE NETWORK · CPU RIDES MEANWHILE'), col: G.SEATS[seat].light, t: 0 };
+    },
+    // (host) it is back: its seat is its own again, and it gets what it missed (the start comes first: a guest already
+    // in this race rides on, one that missed the next race joins it now; the snapshots do the rest)
+    onNetBack(seat, id) {
+      const N = this.net;
+      if (!N || !this.race) return;
+      const b = this.awayBots && this.awayBots[seat];
+      if (b) { this.bots = this.bots.filter((x) => x !== b); delete this.awayBots[seat]; }
+      this.away[seat] = false;
+      N.room.broadcast({ t: 'away', s: seat, on: 0 }, false, id);
+      if (N.startMsg) N.room.send(id, N.startMsg);
+      for (let i = 0; i < 4; i++) if (!this.cfg.humans[i] && N.startMsg && N.startMsg.kinds[i] !== 'cpu') N.room.send(id, { t: 'cpu', s: i });
+      if (this.state === 'done' || this.state === 'results' || this.state === 'podium') N.room.send(id, { t: 'over', s: this.race.snap() });
+      if (this.state === 'results' || this.state === 'podium') N.room.send(id, { t: 'res', cup: this.cup });
+      if (this.state === 'podium') N.room.send(id, { t: 'podium' });
+      this.ticker = { text: G.SEATS[seat].name + KAL.t(' ER TILBAKE', ' IS BACK'), col: G.SEATS[seat].light, t: 0 };
+    },
+    // (guest) the host is back: our own presses are counted afresh from the next snapshot
+    onNetHostBack() { this.resync = true; },
     // a guest: the host is gone
     onNetLost() {
       this.net = null;
@@ -911,9 +951,10 @@
       const u = G.u, W = G.W, H = G.H, race = this.race;
       RV.draw(ctx, race);
       this.drawPops(ctx);
-      if (this.state === 'results') { this.drawResults(ctx); return; }
-      if (this.state === 'podium') { this.drawPodium(ctx); return; }
+      if (this.state === 'results') { this.drawResults(ctx); this.drawAway(ctx); return; }
+      if (this.state === 'podium') { this.drawPodium(ctx); this.drawAway(ctx); return; }
       this.drawHud(ctx);
+      this.drawAway(ctx);
       if (this.lost) {
         UI().dim(ctx, 0.6);
         const lost = KAL.t('MISTET KONTAKTEN MED VERTEN', 'LOST CONTACT WITH THE HOST'), why = KAL.t('verten har gått ut av rennet, eller nettet falt bort', 'the host left the race, or the network dropped');
@@ -940,6 +981,19 @@
         UI().text(ctx, KAL.t('PAUSE', 'PAUSED'), W / 2, p.y + 32 * u, { size: 26 * u, weight: 900, align: 'center', spacing: 3 });
         this.drawButtons(ctx);
       }
+    },
+    // (guest) no link to the host: we ride on our own copy, and try to come back. Just under the pause button, above
+    // the riders (the camera keeps them in the middle); the news line moves down under it meanwhile.
+    awayPanel() { const N = this.net; return !!N && !N.host && N.awayNow && !this.lost; },
+    drawAway(ctx) {
+      const N = this.net;
+      if (!this.awayPanel()) return;
+      const u = G.u, W = G.W, left = Math.ceil(N.room.awayLeft()), y = G.safe.t + 96 * u;
+      const txt = KAL.t('Mistet nettet – kobler til igjen …', 'Lost the network – reconnecting …');
+      const fs = UI().fitSize(ctx, txt, 15 * u, W - 60 * u, 900), w = Math.min(W - 24 * u, UI().measure(ctx, txt, fs, 900) + 60 * u);
+      UI().fillRR(ctx, W / 2 - w / 2, y - 20 * u, w, 50 * u, 12 * u, 'rgba(40,10,10,0.78)', 'rgba(255,170,150,0.6)', 1.5);
+      UI().text(ctx, txt, W / 2, y, { size: fs, weight: 900, align: 'center', color: '#ffd0c0', alpha: 0.7 + 0.3 * Math.sin(G.time * 5), shadow: false });
+      UI().text(ctx, left + ' s', W / 2, y + 19 * u, { size: 12 * u, weight: 800, align: 'center', color: '#ffe8de', shadow: false });
     },
     drawPops(ctx) {
       const u = G.u;
@@ -986,7 +1040,7 @@
         UI().text(ctx, st.name, tx, y + Bs * 0.32, { size: 13 * u, weight: 900, spacing: 1, align: al, color: st.light });
         UI().text(ctx, '★ ' + pts + (cup.cup ? '   Σ ' + (cup.totals[st.id] + pts) : ''), tx, y + Bs * 0.66, { size: 14 * u, weight: 900, align: al, color: '#ffe08a' });
         if (here && G.input.lastDevice === 'keyboard' && mine.length > 1) UI().text(ctx, 'KEY ' + st.keyName, tx, y + Bs * 0.94, { size: 11 * u, weight: 800, align: al, color: '#c8d4ff', shadow: false });
-        else if (this.net && human && !here) UI().text(ctx, KAL.t('NETT', 'ONLINE'), tx, y + Bs * 0.94, { size: 10 * u, weight: 800, align: al, color: '#c8d4ff', shadow: false });
+        else if (this.net && human && !here) UI().text(ctx, this.away && this.away[st.id] ? KAL.t('BORTE · CPU', 'AWAY · CPU') : KAL.t('NETT', 'ONLINE'), tx, y + Bs * 0.94, { size: 10 * u, weight: 800, align: al, color: this.away && this.away[st.id] ? '#ffb0a0' : '#c8d4ff', shadow: false });
       }
       // start banner and the latest news
       if (this.banner) {
@@ -996,7 +1050,7 @@
       }
       if (this.ticker) {
         const t = this.ticker, a = t.t < 0.2 ? t.t / 0.2 : 1 - G.smooth((t.t - 1.8) / 0.6);
-        UI().text(ctx, t.text, W / 2, s.t + 92 * u, { size: UI().fitSize(ctx, t.text, 20 * u, W - 24 * u - t.text.length * 2, 900), weight: 900, align: 'center', spacing: 2, color: t.col, alpha: a, sd: 2 });
+        UI().text(ctx, t.text, W / 2, s.t + (this.awayPanel() ? 150 : 92) * u, { size: UI().fitSize(ctx, t.text, 20 * u, W - 24 * u - t.text.length * 2, 900), weight: 900, align: 'center', spacing: 2, color: t.col, alpha: a, sd: 2 });
       }
     },
     drawResults(ctx) {

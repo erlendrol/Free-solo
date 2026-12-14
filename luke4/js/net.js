@@ -8,16 +8,27 @@
    room itself (clock, goodbye).
    (The same file is in luke3/js, luke4/js and luke6/js: each game folder stands on its own.)
 
-   const room = G.Net.host('luke3', { onPeer(id), onMsg(id, m), onLeave(id) });   room.code = '4721'
-   const room = G.Net.join('luke3', '4721', { onOpen(), onMsg('host', m), onLost(), onFail(why) });
+   const room = G.Net.host('luke3', { onPeer(id), onMsg(id, m), onLeave(id), onAway(id), onBack(id) });   room.code = '4721'
+   const room = G.Net.join('luke3', '4721', { onOpen(), onMsg('host', m), onLost(), onFail(why), onAway(), onBack() });
    room.send(id, m, fast) · room.broadcast(m, fast, exceptId) · room.toHost(m, fast) · room.now() (the host's clock,
-   ms) · room.rtt · room.peerIds() · room.close().  fast = unordered, never resent (for snapshots). */
+   ms) · room.rtt · room.peerIds() · room.close().  fast = unordered, never resent (for snapshots).
+   Coming back: a link that goes quiet (a phone moving from wifi to the mobile network gets a new address, and its
+   direct link dies with the old one) is not the end when the game gives onAway. Both sides wait up to GRACE for it:
+   the guest says hello again through the brokers with the same id (and how many links it has had, so the host can tell
+   a new hello from an old one), the host knows the id and makes a new link even in a locked or full room, and both get
+   onBack; the game then sends what was missed. After GRACE it is onLeave (host) / onLost (guest) as before. A goodbye
+   ('_bye', or close()) is never waited for. room.away (guest) / room.isAway(id) (host) · room.awayLeft(id) (s).
+   A new link on which nothing comes through the unordered channel in its first DEAF ms (the pings go that way) is
+   only half up: it is dropped like a lost one, and made again (room.deaf counts them). */
 (function () {
   const G = (window.G = window.G || {});
   const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
   const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
   const PREFIX = 'jx7nisse/';
   const VERSION = 1;
+  const QUIET = 5000;     // ms without a word: the link is gone
+  const GRACE = 25000;    // ms after that, a device that lost its link has to come back
+  const DEAF = 2500;      // ms: a new link that has not heard a ping on its unordered channel by then is half up
   const now = () => performance.now();
   const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -54,6 +65,14 @@
       };
     }
     retry() { if (this.dead) return; clearTimeout(this.rt); this.rt = setTimeout(() => this.open(), 2500); }
+    // a fresh connection now (the network changed: the old socket may hang on to the old address for a long time)
+    kick() {
+      if (this.dead) return;
+      const ws = this.ws;
+      this.ws = null; this.ok = false; clearInterval(this.ping); clearTimeout(this.rt);
+      if (ws) { try { ws.close(); } catch (e) { /* */ } }
+      this.open();
+    }
     // one WebSocket message may hold several packets, or only a part of one
     data(b) {
       const a = new Uint8Array(this.buf.length + b.length);
@@ -119,11 +138,25 @@
       this.offset = 0; this.rtt = 0; this.samples = [];
       this.closed = false; this.max = cb.max || 3;
       this.t0 = now();
+      // coming back after a lost link: the guest counts its links; the host keeps the lost ones for a while
+      this.links = 0; this.away = false; this.awayT = 0; this.gone = new Map(); this.grace = cb.grace || GRACE;
       this.mq = BROKERS.map((u) => new Mqtt(u, (t, s) => this.sig(s)));
       const me = this.base + (isHost ? '/h' : '/c/' + this.id);
       for (const m of this.mq) m.sub(me);
       this.tick = setInterval(() => this.heartbeat(), 400);
       if (!isHost) { this.hello(); this.helloT = setInterval(() => this.hello(), 1200); }
+      // a new network: new connections to the brokers at once
+      this.onNetChange = () => this.kick();
+      try {
+        window.addEventListener('online', this.onNetChange);
+        if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', this.onNetChange);
+      } catch (e) { /* */ }
+    }
+    kick() { if (this.closed || now() - (this.kickT || 0) < 3000) return; this.kickT = now(); for (const m of this.mq || []) m.kick(); }
+    isAway(id) { return this.isHost ? this.gone.has(id) : this.away; }
+    awayLeft(id) {
+      const t0 = this.isHost ? this.gone.get(id) : this.away ? this.awayT : null;
+      return t0 == null ? 0 : Math.max(0, (this.grace - (now() - t0)) / 1000);
     }
     // ---- signalling through the brokers ----
     pubSig(to, obj) {
@@ -147,22 +180,32 @@
       } catch (e) { return; }
       if (!o || o.v !== VERSION) { if (o && o.t === 'hello' && this.isHost) this.pubSig(o.from, { t: 'old' }); return; }
       if (this.isHost) {
-        if (o.t === 'hello') this.offerTo(o.from);
+        if (o.t === 'hello') this.offerTo(o.from, o.k | 0);
         else if (o.t === 'answer') { const P = this.peers.get(o.from); if (P && P.pc.signalingState === 'have-local-offer') P.pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }).then(() => this.flushIce(P)).catch(() => this.drop(P, 'fail')); }
         else if (o.t === 'ice') { const P = this.peers.get(o.from); if (P) this.addIce(P, o.c); }
+        else if (o.t === 'leave') {
+          // (a guest that closed: also through the brokers, in case its goodbye on the link was lost)
+          if (this.gone.has(o.from)) { this.gone.delete(o.from); if (this.cb.onLeave) this.cb.onLeave(o.from, 'bye'); }
+          else { const P = this.peers.get(o.from); if (P && P.open) this.drop(P, 'bye'); }
+        }
       } else {
         if (o.t === 'offer') this.answer(o.sdp);
         else if (o.t === 'ice') { const P = this.peers.get('host'); if (P) this.addIce(P, o.c); }
-        else if (o.t === 'full' || o.t === 'busy' || o.t === 'old') { if (!this.peers.size) this.fail(o.t); }
+        else if (o.t === 'closed') this.lose('bye');            // the host closed the room
+        else if (o.t === 'full' || o.t === 'busy' || o.t === 'old') {
+          // (coming back too late: the host has let the seat go)
+          if (this.links) { if (this.away) this.lose('lost'); } else if (!this.peers.size) this.fail(o.t);
+        }
       }
     }
     hello() {
       if (this.peers.has('host') && this.peers.get('host').open) return;
       const waited = now() - this.t0;
-      if (!this.peers.size && waited > 14000) { this.fail('notfound'); return; }
-      this.pubSig('host', { t: 'hello', from: this.id });
+      if (!this.links && !this.peers.size && waited > 14000) { this.fail('notfound'); return; }
+      this.pubSig('host', { t: 'hello', from: this.id, k: this.links });
     }
     fail(why) { if (this.closed) return; const f = this.cb.onFail; this.close(); if (f) f(why); }
+    lose(why) { if (this.closed) return; const f = this.cb.onLost; this.close(); if (f) f(why); }
     // ---- the peer connection ----
     newPeer(id) {
       const pc = new RTCPeerConnection({ iceServers: ICE });
@@ -174,13 +217,19 @@
       pc.onicecandidate = (e) => { if (e.candidate && P.sent) this.pubSig(to, { t: 'ice', from: this.id, c: e.candidate.toJSON() }); };
       pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') this.drop(P, 'fail'); };
       for (const ch of [P.rel, P.fast]) {
-        ch.onmessage = (e) => this.recv(P, e.data);
+        ch.onmessage = (e) => { if (ch === P.fast) P.heard = true; this.recv(P, e.data); };
         ch.onclose = () => { if (ch === P.rel) this.drop(P, 'closed'); };
       }
       P.rel.onopen = () => {
-        P.open = true; P.last = now();
-        if (this.isHost) { if (this.cb.onPeer) this.cb.onPeer(P.id); }
-        else { this.ping(); if (this.cb.onOpen) this.cb.onOpen(); }
+        P.open = true; P.last = P.openT = now();
+        if (this.isHost) {
+          if (this.gone.has(P.id)) { this.gone.delete(P.id); if (this.cb.onBack) this.cb.onBack(P.id); else if (this.cb.onPeer) this.cb.onPeer(P.id); }
+          else if (this.cb.onPeer) this.cb.onPeer(P.id);
+        } else {
+          const again = this.links++ > 0;
+          this.ping();
+          if (again) { this.away = false; if (this.cb.onBack) this.cb.onBack(); } else if (this.cb.onOpen) this.cb.onOpen();
+        }
       };
       this.peers.set(id, P);
       return P;
@@ -196,15 +245,26 @@
         setTimeout(go, 1000);
       });
     }
-    offerTo(gid) {
-      const old = this.peers.get(gid);
+    offerTo(gid, k) {
+      let old = this.peers.get(gid);
+      // a hello from a guest that has had more links than this one: it lost the link before we noticed
+      if (old && old.open && k > old.k) {
+        this.drop(old, 'gone', true);
+        if (this.cb.onAway) { if (!this.gone.has(gid)) { this.gone.set(gid, now()); this.cb.onAway(gid); } }
+        else if (this.cb.onLeave) this.cb.onLeave(gid, 'gone');
+        old = null;
+      }
       if (old && (old.open || now() - old.t0 < 7000)) return;      // already connected or connecting
       if (old) this.drop(old, 'retry', true);
-      let n = 0;
-      for (const P of this.peers.values()) if (P.open) n++;
-      if (this.locked) { this.pubSig(gid, { t: 'busy' }); return; }
-      if (n >= this.max) { this.pubSig(gid, { t: 'full' }); return; }
+      // one of ours coming back keeps its place, even in a locked or full room
+      if (!this.gone.has(gid)) {
+        let n = 0;
+        for (const P of this.peers.values()) if (P.open) n++;
+        if (this.locked) { this.pubSig(gid, { t: 'busy' }); return; }
+        if (n >= this.max) { this.pubSig(gid, { t: 'full' }); return; }
+      }
       const P = this.newPeer(gid);
+      P.k = k || 0;
       P.pc.createOffer().then((d) => P.pc.setLocalDescription(d)).then(() => this.sendDesc(P, 'offer', gid)).catch(() => this.drop(P, 'fail'));
     }
     answer(sdp) {
@@ -223,6 +283,7 @@
     flushIce(P) { const q = P.iceQ; P.iceQ = []; for (const c of q) P.pc.addIceCandidate(c).catch(() => {}); }
     // ---- messages ----
     recv(P, data) {
+      if (this.closed) return;
       let m;
       try { m = JSON.parse(data); } catch (e) { return; }
       P.last = now();
@@ -263,12 +324,16 @@
         const P = this.peers.get('host');
         // ping often at first (to learn the clock), then twice a second
         if (P && P.open && (this.samples.length < 6 || t - (this.lastPing || 0) > 500)) { this.lastPing = t; this.ping(); }
-        if (P && !P.open && t - P.t0 > 12000) this.fail('noconnect');
+        // a link that will not open: the first time it is the end; on the way back, try again until the grace is out
+        if (P && !P.open && t - P.t0 > 12000) { if (this.links) this.drop(P, 'retry', true); else this.fail('noconnect'); }
+        if (this.away && t - this.awayT > this.grace) { this.lose('lost'); return; }
       }
       for (const P of this.peers.values()) {
-        if (P.open && t - P.last > 5000) this.drop(P, 'timeout');
+        if (P.open && t - P.last > QUIET) this.drop(P, 'timeout');
+        else if (P.open && !P.heard && t - P.openT > DEAF) { this.deaf = (this.deaf || 0) + 1; this.drop(P, 'deaf'); }
         else if (!P.open && this.isHost && t - P.t0 > 15000) this.drop(P, 'fail', true);
       }
+      if (this.isHost) for (const [id, t0] of this.gone) if (t - t0 > this.grace) { this.gone.delete(id); if (this.cb.onLeave) this.cb.onLeave(id, 'lost'); }
     }
     drop(P, why, quiet) {
       if (this.peers.get(P.id) !== P) return;
@@ -276,19 +341,35 @@
       const was = P.open;
       P.open = false;
       try { P.pc.close(); } catch (e) { /* */ }
-      if (quiet || this.closed) return;
-      if (this.isHost) { if (was && this.cb.onLeave) this.cb.onLeave(P.id, why); }
-      else if (was) { const f = this.cb.onLost; this.close(); if (f) f(why); }     // a guest without its host is done
+      if (quiet || this.closed || !was) return;
+      // a goodbye is the end; a link that died may come back (if the game waits for it)
+      const wait = why !== 'bye' && !!this.cb.onAway;
+      if (this.isHost) {
+        if (wait) { this.gone.set(P.id, now()); this.kick(); this.cb.onAway(P.id); }
+        else if (this.cb.onLeave) this.cb.onLeave(P.id, why);
+      } else if (wait) { this.away = true; this.awayT = now(); this.kick(); this.cb.onAway(); }
+      else this.lose(why);                                    // a guest without its host is done
     }
+    // The goodbye goes on every link and through the brokers too (to those away, and in case the one on the link is
+    // lost: a link that just closes looks like a lost network, which is waited for), and the links and brokers are
+    // closed a moment later, so it gets out first.
     close() {
       if (this.closed) return;
       for (const P of this.peers.values()) this.raw(P, { t: '_bye' });
+      if (this.isHost) for (const id of new Set([...this.gone.keys(), ...this.peers.keys()])) this.pubSig(id, { t: 'closed' });
+      else this.pubSig('host', { t: 'leave', from: this.id });
       this.closed = true;
+      try {
+        window.removeEventListener('online', this.onNetChange);
+        if (navigator.connection && navigator.connection.removeEventListener) navigator.connection.removeEventListener('change', this.onNetChange);
+      } catch (e) { /* */ }
       clearInterval(this.tick); clearInterval(this.helloT);
-      for (const P of this.peers.values()) { try { P.pc.close(); } catch (e) { /* */ } }
-      this.peers.clear();
-      for (const m of this.mq || []) m.close();
-      this.mq = null;
+      const peers = [...this.peers.values()], mq = this.mq || [];
+      this.peers.clear(); this.mq = null;
+      setTimeout(() => {
+        for (const P of peers) { try { P.pc.close(); } catch (e) { /* */ } }
+        for (const m of mq) m.close();
+      }, 400);
     }
   }
 

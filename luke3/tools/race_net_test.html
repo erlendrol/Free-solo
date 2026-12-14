@@ -14,8 +14,13 @@
 // closing the room. Open /luke3/tools/race_net_test.html (?n=2 for two guests). window.result = { ok, lines }.
 // As over the internet: ?lag=60&jitter=40&loss=0.03 (every message waits lag + 0..jitter ms on its way, each hop; the
 // snapshots are lost now and then).
+// A lost link (a phone moving from wifi to the mobile network): ?drop=guest|host — that device loses the network for
+// ?black=9000 ms in the middle of the race (nothing in or out, the brokers too), rides on alone, and comes back.
 const P = new URLSearchParams(location.search), NG = +(P.get('n') || 1), LEAVE = P.has('leave');
 const LAG = +(P.get('lag') || 0), JIT = +(P.get('jitter') || 0), LOSS = +(P.get('loss') || 0);
+const DROP = P.get('drop'), BLACK = +(P.get('black') || 9000);
+let dark = false, backT = -1e9;
+const settled = () => !dark && performance.now() - backT > 3000;
 const out = document.getElementById('out'), lines = [], t0 = performance.now();
 const log = (s) => { lines.push(((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  ' + s); out.textContent = lines.join('\n'); };
 let fails = 0;
@@ -48,7 +53,7 @@ function measure(W) {
   sc.loadSnap = function (m) {
     const before = this.race ? this.race.riders.map((r) => [r.x + (r.rox || 0), r.y + (r.roy || 0)]) : null;
     orig.call(this, m);
-    if (!before || this.race.state !== 'run') return;
+    if (!before || this.race.state !== 'run' || !settled()) return;
     this.race.riders.forEach((r, i) => {
       if (r.fin) return;
       const d = Math.hypot(r.x - before[i][0], r.y - before[i][1]);
@@ -69,6 +74,17 @@ function slowNet(W) {
     setTimeout(() => { if (this.readyState === 'open') try { send.call(this, d); } catch (e) { /* closed */ } }, at - now);
   };
 }
+// a device that can lose the network: while W.__dark nothing goes out or comes in on its links, and the brokers are gone
+function darkable(W) {
+  const proto = W.RTCDataChannel.prototype, send = proto.send, desc = Object.getOwnPropertyDescriptor(proto, 'onmessage');
+  proto.send = function (d) { if (W.__dark) return; return send.call(this, d); };
+  Object.defineProperty(proto, 'onmessage', { configurable: true, get() { return desc.get.call(this); }, set(f) { desc.set.call(this, typeof f === 'function' ? function (e) { if (!W.__dark) return f.call(this, e); } : f); } });
+  const WS = W.WebSocket;
+  W.WebSocket = class extends WS { constructor(u, p) { if (W.__dark) throw new Error('offline'); super(u, p); } };
+}
+function goDark(W, room) { W.__dark = true; for (const m of room.mq || []) if (m.ws) { try { m.ws.close(); } catch (e) { /* */ } } }
+// how far apart two copies of the race are (at the same race time)
+function apart(a, b) { let g = 0; for (let i = 0; i < 4; i++) { const ra = a.riders[i], rb = b.riders[i]; if (ra.fin || rb.fin) continue; g = Math.max(g, Math.abs((rb.x - ra.x) - (b.time - a.time) * ra.vx)); } return g; }
 const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
 
 (async () => {
@@ -76,6 +92,7 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
   const all = [hf, ...gfs];
   check(await until(() => all.every((f) => f.contentWindow.G && f.contentWindow.G.scene && f.contentWindow.G.scenes.raceNet), 20000), 'alle kopiene av spillet lastet');
   const H = hf.contentWindow.G, Gs = gfs.map((f) => f.contentWindow.G);
+  if (DROP) for (const f of all) darkable(f.contentWindow);
   if (LAG || JIT || LOSS) { for (const f of all) slowNet(f.contentWindow); log('     treg linje: ' + LAG + ' ms + 0–' + JIT + ' ms per strekning, ' + (LOSS * 100).toFixed(0) + ' % av øyeblikksbildene forsvinner'); }
   // the host makes a room
   H.setScene('raceNet', { back: 'title' });
@@ -106,7 +123,7 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
     for (const g of Gs) {
       const a = hs.race, b = g.scenes.race.race;
       // (a guest that has left keeps its old copy, frozen: skip it)
-      if (!b || a.state !== 'run' || g.sceneName !== 'race' || !g.raceNet) continue;
+      if (!b || a.state !== 'run' || g.sceneName !== 'race' || !g.raceNet || !settled()) continue;
       // compare at the same race time: the guest is ahead or behind by a few ms, so allow for the speed
       for (let i = 0; i < 4; i++) {
         const ra = a.riders[i], rb = b.riders[i];
@@ -120,6 +137,39 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
     const gl = Gs[NG - 1], seat = gl.raceNet.me;
     gl.scenes.race.toMenu();
     check(await until(() => !hs.cfg.humans[seat] && hs.bots.some((b) => b.seat === seat), 8000), 'en gjest gikk midt i rennet: CPU tok over plass ' + seat);
+  }
+  if (DROP) {
+    await wait(20000);
+    const dg = DROP === 'host' ? hf : gfs[NG - 1], DW = dg.contentWindow, dsc = DW.G.scenes.race, room = DW.G.raceNet.room;
+    const seat = DROP === 'host' ? -1 : Gs[NG - 1].raceNet.me, tDark = performance.now(), rt0 = dsc.race.time;
+    const ref = DROP === 'host' ? Gs[0].scenes.race : hs, ht0 = ref.race.time;      // (three copies in one page run slower than real time)
+    log('     ' + (DROP === 'host' ? 'verten' : 'gjest ' + NG + ' (plass ' + seat + ')') + ' mister nettet i ' + (BLACK / 1000).toFixed(0) + ' s');
+    goDark(DW, room); dark = true;
+    const others = Gs.filter((g, i) => DROP === 'host' || i !== NG - 1).map((g) => g.scenes.race);
+    if (DROP === 'host') check(await until(() => Gs.every((g) => g.raceNet.awayNow), 9000), 'gjestene merket bruddet (' + ((performance.now() - tDark) / 1000).toFixed(1) + ' s) og venter på verten');
+    else {
+      check(await until(() => hs.away[seat] && hs.awayBots[seat] && others.every((s) => s.away[seat]), 9000), 'verten merket bruddet (' + ((performance.now() - tDark) / 1000).toFixed(1) + ' s): CPU kjører plass ' + seat + ' så lenge, og de andre vet det');
+      check(hs.cfg.humans[seat], 'plassen er fortsatt gjestens');
+    }
+    check(!dsc.lost && Gs.every((g) => !g.scenes.race.lost), 'ingen er kastet ut mens de venter');
+    await wait(Math.max(0, BLACK - (performance.now() - tDark)));
+    check(dsc.race.time - rt0 > (ref.race.time - ht0) * 0.8 || dsc.state !== 'run', 'den som mistet nettet kjørte videre alene (' + (dsc.race.time - rt0).toFixed(1) + ' s av rennet, de andre ' + (ref.race.time - ht0).toFixed(1) + ' s)');
+    DW.__dark = false;
+    const tLight = performance.now();
+    check(await until(() => (DROP === 'host' ? Gs.every((g) => !g.raceNet.awayNow) : !hs.away[seat] && !DW.G.raceNet.awayNow), 20000), 'koblet til igjen ' + ((performance.now() - tLight) / 1000).toFixed(1) + ' s etter at nettet kom tilbake');
+    check((DROP === 'host' ? Gs.map((g) => g.raceNet.room.links) : [room.links]).every((k) => k === 2), 'en ny forbindelse, med samme plass i rennet');
+    if (DROP !== 'host') check(!hs.awayBots[seat] && hs.bots.every((b) => b.seat !== seat), 'CPU slapp plassen igjen');
+    // the copies agree again
+    const views = DROP === 'host' ? Gs.map((g) => g.scenes.race) : [dsc];
+    const ok = await until(() => hs.state !== 'run' || views.every((s) => s.state !== 'run' || apart(hs.race, s.race) < 1), 4000);
+    check(ok, 'kopiene er like igjen (avvik ' + views.map((s) => apart(hs.race, s.race).toFixed(2)).join(' / ') + ' m)');
+    backT = performance.now(); dark = false;
+    if (DROP !== 'host') {
+      // its presses count again (the ones the host never got are forgotten)
+      const pc0 = hs.pc[seat];
+      const gsc = Gs[NG - 1].scenes.race;
+      check(await until(() => (hs.pc[seat] > pc0 && hs.pc[seat] === gsc.pn[seat]) || hs.state !== 'run', 30000), 'hoppene fra den som kom tilbake når verten igjen (' + pc0 + ' → ' + hs.pc[seat] + ', gjesten har trykket ' + gsc.pn[seat] + ')');
+    }
   }
   check(await until(() => hs.state === 'results' && Gs.every((g, i) => (LEAVE && i === NG - 1) || g.scenes.race.state === 'results'), 150000), 'rennet ble ferdig overalt (' + ((performance.now() - tRun) / 1000).toFixed(0) + ' s)');
   clearInterval(watch);

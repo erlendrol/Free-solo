@@ -3,7 +3,9 @@
    the lobby scene. One device makes a room and shows a four-digit code, the others type it in (net.js finds the way
    between them). The host sets up the race and starts it; each guest has one seat (its colour) on its own screen;
    seats nobody has are CPU riders on the host, and so is the seat of a guest who drops out. The race itself is in
-   racescenes.js: the host runs it, the guests follow it. */
+   racescenes.js: the host runs it, the guests follow it.
+   A device that loses its link (a phone moving from wifi to the mobile network) keeps its seat for a while (net.js):
+   on the host a CPU rider rides it meanwhile, and when the device is back it gets what it missed and rides on. */
 (function () {
   const G = window.G;
   const UI = () => G.ui;
@@ -29,14 +31,14 @@
       S.seats = [0, 1, 2, 3].map((i) => ({ kind: cfg.humans[i] ? 'local' : 'cpu', peer: null, sled: cfg.sleds[i], n: 0 }));
       if (!S.seats.some((q) => q.kind === 'local')) S.seats[0].kind = 'local';
       S.cup = G.newRaceCup(S.mode);
-      S.room = G.Net.host(APP, { max: 3, onPeer: (id) => S.peerIn(id), onMsg: (id, m) => S.msg(id, m), onLeave: (id) => S.peerOut(id) });
+      S.room = G.Net.host(APP, { max: 3, onPeer: (id) => S.peerIn(id), onMsg: (id, m) => S.msg(id, m), onLeave: (id) => S.peerOut(id), onAway: (id) => S.peerAway(id), onBack: (id) => S.peerBack(id) });
       S.code = S.room.code;
       return S;
     }
     static join(code) {
       const S = new Session(false);
       S.code = code;
-      S.room = G.Net.join(APP, code, { onOpen: () => { S.status = 'waiting'; }, onMsg: (id, m) => S.msg(id, m), onLost: (why) => S.lostHost(why), onFail: (why) => S.failed(why) });
+      S.room = G.Net.join(APP, code, { onOpen: () => { S.status = 'waiting'; }, onMsg: (id, m) => S.msg(id, m), onLost: (why) => S.lostHost(why), onFail: (why) => S.failed(why), onAway: () => S.hostAway(), onBack: () => S.hostBack() });
       return S;
     }
     // the seats played on this device
@@ -59,8 +61,24 @@
       this.sendLobby();
       if (G.scene && G.scene.onNetLeave) G.scene.onNetLeave(i);
     }
+    // a guest's link went down: its seat waits for it
+    peerAway(id) {
+      const i = this.seatOf(id);
+      if (i < 0) return;
+      this.seats[i].away = true;
+      this.sendLobby();
+      if (G.scene && G.scene.onNetAway) G.scene.onNetAway(i);
+    }
+    // ... and it is back: the lobby, and what the scene has to tell it
+    peerBack(id) {
+      const i = this.seatOf(id);
+      if (i < 0) { this.peerIn(id); return; }
+      this.seats[i].away = false;
+      this.sendLobby();
+      if (G.scene && G.scene.onNetBack) G.scene.onNetBack(i, id);
+    }
     lobbyFor(peer) {
-      return { t: 'lobby', seats: this.seats.map((q) => ({ k: q.kind === 'local' ? 'host' : q.kind, sled: q.sled, n: q.n })), me: this.seatOf(peer), mode: this.mode, level: this.level, code: this.code };
+      return { t: 'lobby', seats: this.seats.map((q) => ({ k: q.kind === 'local' ? 'host' : q.kind, sled: q.sled, n: q.n, a: q.away ? 1 : 0 })), me: this.seatOf(peer), mode: this.mode, level: this.level, code: this.code };
     }
     sendLobby() { if (this.host) for (const id of this.room.peerIds()) this.room.send(id, this.lobbyFor(id)); }
     setSled(i, id) { this.seats[i].sled = id; this.sendLobby(); }
@@ -69,6 +87,7 @@
       const P = G.raceStartPlan(this.cup);
       const m = { t: 'start', seed: P.seed, track: P.track, grid: P.grid, sleds: this.seats.map((q) => q.sled), kinds: this.seats.map((q) => q.kind), level: this.level, cup: this.cup, at: this.room.now() + 3000 };
       this.room.locked = true;
+      this.startMsg = m;
       this.room.broadcast(m);
       G.setScene('race', { net: m });
     }
@@ -98,13 +117,19 @@
           break;
         case 'nofree': this.failed('full'); break;
         case 'busy': this.failed('busy'); break;
-        case 'start': G.setScene('race', { net: m }); break;
+        case 'start':
+          // (sent again when we come back: the race we are in already goes on)
+          if (G.sceneName === 'race' && G.scene.net === this && G.scene.at === m.at) break;
+          G.setScene('race', { net: m });
+          break;
         case 'tolobby': G.setScene('raceNet', {}); break;
         default: if (G.scene && G.scene.onNet) G.scene.onNet(id, m);
       }
     }
+    hostAway() { this.awayNow = true; if (G.scene && G.scene.onNetAway) G.scene.onNetAway(-1); }
+    hostBack() { this.awayNow = false; if (G.scene && G.scene.onNetHostBack) G.scene.onNetHostBack(); }
     lostHost(why) {
-      this.status = 'lost'; this.err = why;
+      this.status = 'lost'; this.err = why; this.awayNow = false;
       if (G.raceNet === this) G.raceNet = null;
       if (G.scene && G.scene.onNetLost) G.scene.onNetLost(why);
     }
@@ -159,6 +184,8 @@
     onNetFail(why) { this.go('code', (WHY[why] || WHY.noconnect)(this.code)); },
     onNetLost() { this.go('menu', WHY.lost()); },
     onNetLeave() { this.layout(); },
+    // (host) a guest is back: it may still be in a race that ended while it was away
+    onNetBack(i, id) { G.raceNet.room.send(id, { t: 'tolobby' }); },
 
     update(dt) {
       G.attract.update(dt);
@@ -348,7 +375,7 @@
         info = !N.open() ? say('Åpner rommet …', 'Opening the room …') : guests ? guests + (guests === 1 ? say(' gjest er med', ' guest has joined') : say(' gjester er med', ' guests have joined')) : say('Venter på gjester …', 'Waiting for guests …');
         sub = say('De andre: PÅ NETT → BLI MED → ', 'The others: ONLINE → JOIN → ') + N.code;
       } else {
-        info = say('Venter på at verten starter …', 'Waiting for the host to start …');
+        info = N.awayNow ? say('Mistet nettet – kobler til igjen … ', 'Lost the network – reconnecting … ') + Math.ceil(N.room.awayLeft()) + ' s' : say('Venter på at verten starter …', 'Waiting for the host to start …');
         sub = N.me >= 0 ? say('Du er ', 'You are ') + G.SEATS[N.me].name : '';
       }
       const a = 0.65 + 0.35 * Math.sin(t * 3);
@@ -373,7 +400,7 @@
         // an owner tag where the host has no button
         if (!(host && kind !== 'guest')) {
           const [cx, cy] = L.pos[st.corner], bh = Math.min(46 * u, L.ch * 0.2);
-          const lab = you ? say('DEG', 'YOU') : OWNER[kind], w = L.cw * 0.46 - 8 * u;
+          const lab = you ? say('DEG', 'YOU') : (q.away || q.a) ? say('BORTE …', 'AWAY …') : OWNER[kind], w = L.cw * 0.46 - 8 * u;
           UI().fillRR(ctx, cx + L.cw * 0.54, cy + 8 * u, w, bh, bh / 2.4, you ? 'rgba(255,211,74,0.22)' : 'rgba(255,255,255,0.08)', you ? '#ffd34a' : 'rgba(170,200,255,0.35)', 1.5);
           UI().text(ctx, lab, cx + L.cw * 0.54 + w / 2, cy + 8 * u + bh / 2 + 1, { size: Math.min(14 * u, bh * 0.4), weight: 900, align: 'center', color: you ? '#ffe08a' : '#c8d4ff', shadow: false });
         }

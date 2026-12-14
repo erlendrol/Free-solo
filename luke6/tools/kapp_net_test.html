@@ -15,8 +15,11 @@
 // the host closing the room. Open /luke6/tools/kapp_net_test.html (?n=1..3 guests, ?course=kaia). window.result = { ok, lines }.
 // As over the internet: ?lag=60&jitter=40&loss=0.03 (every message waits lag + 0..jitter ms on its way, each hop; the
 // snapshots are lost now and then).
+// A lost link (a phone moving from wifi to the mobile network): ?drop=guest|host — that device loses the network for
+// ?black=9000 ms in the middle of the race (nothing in or out, the brokers too), flies on alone, and comes back.
 const P = new URLSearchParams(location.search), NG = +(P.get('n') || 2), LEAVE = P.has('leave'), COURSE = P.get('course') || 'kaia';
 const LAG = +(P.get('lag') || 0), JIT = +(P.get('jitter') || 0), LOSS = +(P.get('loss') || 0);
+const DROP = P.get('drop'), BLACK = +(P.get('black') || 9000);
 const out = document.getElementById('out'), lines = [], t0 = performance.now();
 const log = (s) => { lines.push(((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  ' + s); out.textContent = lines.join('\n'); };
 let fails = 0;
@@ -39,6 +42,15 @@ function slowNet(W) {
     setTimeout(() => { if (this.readyState === 'open') try { send.call(this, d); } catch (e) { /* closed */ } }, at - now);
   };
 }
+// a device that can lose the network: while W.__dark nothing goes out or comes in on its links, and the brokers are gone
+function darkable(W) {
+  const proto = W.RTCDataChannel.prototype, send = proto.send, desc = Object.getOwnPropertyDescriptor(proto, 'onmessage');
+  proto.send = function (d) { if (W.__dark) return; return send.call(this, d); };
+  Object.defineProperty(proto, 'onmessage', { configurable: true, get() { return desc.get.call(this); }, set(f) { desc.set.call(this, typeof f === 'function' ? function (e) { if (!W.__dark) return f.call(this, e); } : f); } });
+  const WS = W.WebSocket;
+  W.WebSocket = class extends WS { constructor(u, p) { if (W.__dark) throw new Error('offline'); super(u, p); } };
+}
+function goDark(W, room) { W.__dark = true; for (const m of room.mq || []) if (m.ws) { try { m.ws.close(); } catch (e) { /* */ } } }
 const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
 
 // every device's own sleigh is flown by the robot pilot
@@ -57,6 +69,7 @@ function autoplay(W) {
   const all = [hf, ...gfs];
   check(await until(() => all.every((f) => f.contentWindow.G && f.contentWindow.G.scene && f.contentWindow.G.scenes.kappNet), 20000), 'alle kopiene av spillet lastet');
   const H = hf.contentWindow.G, Gs = gfs.map((f) => f.contentWindow.G);
+  if (DROP) for (const f of all) darkable(f.contentWindow);
   if (LAG || JIT || LOSS) { for (const f of all) slowNet(f.contentWindow); log('     treg linje: ' + LAG + ' ms + 0–' + JIT + ' ms per strekning, ' + (LOSS * 100).toFixed(0) + ' % av øyeblikksbildene forsvinner'); }
   H.setScene('kappNet', {});
   H.scene.makeRoom();
@@ -85,6 +98,7 @@ function autoplay(W) {
   const truth = [[], [], [], []];
   const errs = [];
   const tRun = performance.now();
+  let backT = -1e9, dark = false;
   const watch = setInterval(() => {
     const T = H.kappNet.room.now();
     // the truth: the host's own sleigh and its CPU pilots, each guest's own sleigh
@@ -94,8 +108,9 @@ function autoplay(W) {
     for (const s of gs) put(s.me, s.R);
     // what each copy shows of the others (drawn BEHIND ms in the past)
     const look = (sc, Tshow) => {
+      if (dark || sc.N.awayNow || performance.now() - backT < 3000) return;
       for (const s of sc.seats) {
-        if (s.i === sc.me || !s.vis || !s.vis.show || s.R) continue;
+        if (s.i === sc.me || !s.vis || !s.vis.show || s.R || s.away) continue;
         const tr = truth[s.i];
         let k = tr.length - 1;
         while (k > 0 && tr[k][0] > Tshow) k--;
@@ -114,6 +129,32 @@ function autoplay(W) {
     const gl = Gs[NG - 1], seat = gl.kappNet.me;
     gl.scenes.kapp.N.close(); gl.setScene('kappNet', {});
     check(await until(() => hs.seats[seat].left && gs.slice(0, NG - 1).every((s) => s.seats[seat].left), 8000), 'en gjest forlot løpet: verten og de andre fikk vite det');
+  }
+  if (DROP) {
+    await wait(20000);
+    const dg = DROP === 'host' ? hf : gfs[NG - 1], DW = dg.contentWindow, dsc = DW.G.scenes.kapp, room = DW.G.kappNet.room;
+    const seat = DROP === 'host' ? 0 : Gs[NG - 1].kappNet.me, tDark = performance.now();
+    log('     ' + (DROP === 'host' ? 'verten' : 'gjest ' + NG) + ' mister nettet i ' + (BLACK / 1000).toFixed(0) + ' s');
+    // how far it flies alone, against another sleigh in the same time (the robot is slow in tight places)
+    const rsc = DROP === 'host' ? gs[0] : hs, run0 = dsc.R, ref0 = rsc.R;
+    let path = 0, px = dsc.R.F.x, py = dsc.R.F.y, rpath = 0, rx = rsc.R.F.x, ry = rsc.R.F.y;
+    const odo = setInterval(() => { const F = dsc.R.F, E = rsc.R.F; path += Math.hypot(F.x - px, F.y - py); px = F.x; py = F.y; rpath += Math.hypot(E.x - rx, E.y - ry); rx = E.x; ry = E.y; }, 50);
+    goDark(DW, room); dark = true;
+    const viewers = DROP === 'host' ? gs : [hs, ...gs.slice(0, NG - 1)];
+    check(await until(() => (DROP === 'host' ? gs.every((s) => s.N.awayNow) : viewers.every((s) => s.seats[seat].away)), 9000), 'de andre merket bruddet (' + ((performance.now() - tDark) / 1000).toFixed(1) + ' s) og venter på den');
+    check(DROP === 'host' ? gs.every((s) => !s.lost && !s.seats[0].left) : !hs.seats[seat].left && !dsc.lost, 'ingen er kastet ut mens de venter');
+    await wait(Math.max(0, BLACK - (performance.now() - tDark)));
+    clearInterval(odo);
+    check(dsc.R === run0 && (path > rpath * 0.3 || path > 80), 'den som mistet nettet fløy videre alene (' + path.toFixed(0) + ' m, en annen ' + rpath.toFixed(0) + ' m)');
+    void ref0;
+    DW.__dark = false;
+    const tLight = performance.now();
+    check(await until(() => (DROP === 'host' ? gs.every((s) => !s.N.awayNow) : !hs.seats[seat].away && !DW.G.kappNet.awayNow), 20000), 'koblet til igjen ' + ((performance.now() - tLight) / 1000).toFixed(1) + ' s etter at nettet kom tilbake');
+    backT = performance.now(); dark = false;
+    check((DROP === 'host' ? Gs.map((g) => g.kappNet.room.links) : [room.links]).every((k) => k === 2), 'en ny forbindelse, med samme plass i løpet');
+    // its sleigh is where it is again on the others' screens (unless it is between a crash and the next start)
+    const seen = () => viewers.map((s) => { const o = s.seats[seat], F = dsc.R.F; return o.vis && o.vis.show ? Math.round(Math.hypot(o.vis.x - F.x, o.vis.y - F.y)) : (F.dead || dsc.R.hold ? 'krasj' : 'ingen'); });
+    check(await until(() => seen().every((d) => d === 'krasj' || (typeof d === 'number' && d < 20)), 5000), 'de andre ser sleden der den er nå (avvik ' + seen().join(' / ') + ' m)');
   }
   const keep = gs.filter((s, i) => !(LEAVE && i === NG - 1));
   check(await until(() => hs.phase === 'over' && keep.every((s) => s.phase === 'over'), 200000), 'løpet ble ferdig overalt (' + ((performance.now() - tRun) / 1000).toFixed(0) + ' s)');

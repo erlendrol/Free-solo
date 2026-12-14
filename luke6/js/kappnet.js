@@ -6,7 +6,10 @@
    where it is 20 times a second; the host sends everyone's place to everyone (its own sleigh and the CPU pilots, which
    it flies, included). The others are drawn a little behind real time, between two of their messages, in their colours;
    sleighs do not touch each other. Each one counts its own time and says when it is through the last gate. The race
-   ends when everyone is home, or 45 seconds after the first one. */
+   ends when everyone is home, or 45 seconds after the first one.
+   A device that loses its link (a phone moving from wifi to the mobile network) keeps its seat for a while (net.js):
+   it flies on alone, the others do not see its sleigh, and when it is back the host sends what it missed (the start,
+   who is home, who has left, the result) and the guest says again what the host missed (its finish). */
 (function () {
   const G = window.G, S = G.SIM, K = G.KAPP, UI = G.ui;
   const APP = 'luke6-kapp';
@@ -44,14 +47,14 @@
       N.course = K.byId(st.course).id; N.skill = G.clamp(st.skill == null ? 1 : st.skill | 0, 0, 2);
       const cpu = Array.isArray(st.cpu) ? st.cpu : ['cpu', 'cpu', 'off'];
       N.seats = [{ kind: 'local' }].concat([0, 1, 2].map((k) => ({ kind: cpu[k] === 'off' ? 'off' : 'cpu' })));
-      N.room = G.Net.host(APP, { max: 3, onPeer: (id) => N.peerIn(id), onMsg: (id, m) => N.msg(id, m), onLeave: (id) => N.peerOut(id) });
+      N.room = G.Net.host(APP, { max: 3, onPeer: (id) => N.peerIn(id), onMsg: (id, m) => N.msg(id, m), onLeave: (id) => N.peerOut(id), onAway: (id) => N.peerAway(id), onBack: (id) => N.peerBack(id) });
       N.code = N.room.code;
       return N;
     }
     static join(code) {
       const N = new Session(false);
       N.code = code;
-      N.room = G.Net.join(APP, code, { onOpen: () => { N.status = 'waiting'; }, onMsg: (id, m) => N.msg(id, m), onLost: (why) => N.lostHost(why), onFail: (why) => N.failed(why) });
+      N.room = G.Net.join(APP, code, { onOpen: () => { N.status = 'waiting'; }, onMsg: (id, m) => N.msg(id, m), onLost: (why) => N.lostHost(why), onFail: (why) => N.failed(why), onAway: () => N.hostAway(), onBack: () => N.hostBack() });
       return N;
     }
     seatOf(peer) { return this.seats ? this.seats.findIndex((q) => q.kind === 'guest' && q.peer === peer) : -1; }
@@ -76,13 +79,30 @@
       this.sendLobby();
       if (G.scene && G.scene.onNetLeave) G.scene.onNetLeave(i);
     }
-    lobbyFor(peer) { return { t: 'lobby', kinds: this.kinds(), ns: this.seats.map((q) => q.n || 0), me: this.seatOf(peer), course: this.course, skill: this.skill, code: this.code }; }
+    // a guest's link went down: its seat waits for it
+    peerAway(id) {
+      const i = this.seatOf(id);
+      if (i < 0) return;
+      this.seats[i].away = true;
+      this.sendLobby();
+      if (G.scene && G.scene.onNetAway) G.scene.onNetAway(i);
+    }
+    // ... and it is back: the lobby, and what the scene has to tell it
+    peerBack(id) {
+      const i = this.seatOf(id);
+      if (i < 0) { this.peerIn(id); return; }
+      this.seats[i].away = false;
+      this.sendLobby();
+      if (G.scene && G.scene.onNetBack) G.scene.onNetBack(i, id);
+    }
+    aways() { return this.seats.map((q) => (q.away ? 1 : 0)); }
+    lobbyFor(peer) { return { t: 'lobby', kinds: this.kinds(), ns: this.seats.map((q) => q.n || 0), aw: this.aways(), me: this.seatOf(peer), course: this.course, skill: this.skill, code: this.code }; }
     sendLobby() { if (this.host) for (const id of this.room.peerIds()) this.room.send(id, this.lobbyFor(id)); }
     toggle(i) { const q = this.seats[i]; if (!q || i === 0 || q.kind === 'guest') return; q.kind = q.kind === 'cpu' ? 'off' : 'cpu'; this.save(); this.sendLobby(); }
     setCourse(d) { const L = K.COURSES, k = K.index(this.course); this.course = L[(k + d + L.length) % L.length].id; this.save(); this.sendLobby(); }
     setSkill() { this.skill = (this.skill + 1) % 3; this.save(); this.sendLobby(); }
     startRace() {
-      const m = { t: 'start', course: this.course, skill: this.skill, kinds: this.kinds(), ns: this.seats.map((q) => q.n || 0), at: this.room.now() + START };
+      const m = { t: 'start', course: this.course, skill: this.skill, kinds: this.kinds(), ns: this.seats.map((q) => q.n || 0), aw: this.aways(), at: this.room.now() + START };
       this.room.locked = true;
       this.room.broadcast(m);
       G.setScene('kapp', { net: m });
@@ -99,18 +119,26 @@
       if (this.host) { if (G.scene && G.scene.onNet) G.scene.onNet(id, m); return; }
       switch (m.t) {
         case 'lobby':
-          this.seats = m.kinds.map((k, i) => ({ kind: k, n: m.ns[i] }));
+          this.seats = m.kinds.map((k, i) => ({ kind: k, n: m.ns[i], away: !!(m.aw && m.aw[i]) }));
           this.me = m.me; this.course = m.course; this.skill = m.skill; this.status = 'lobby';
           break;
         case 'nofree': this.failed('full'); break;
         case 'busy': this.failed('busy'); break;
-        case 'start': G.setScene('kapp', { net: m }); break;
+        case 'start': {
+          // (sent again when we come back: the race we are in already goes on)
+          const sc = G.scene;
+          if (G.sceneName === 'kapp' && sc.m && sc.m.at === m.at && sc.m.course === m.course) break;
+          G.setScene('kapp', { net: m });
+          break;
+        }
         case 'tolobby': G.setScene('kappNet', {}); break;
         default: if (G.scene && G.scene.onNet) G.scene.onNet(id, m);
       }
     }
+    hostAway() { this.awayNow = true; if (G.scene && G.scene.onNetAway) G.scene.onNetAway(-1); }
+    hostBack() { this.awayNow = false; if (G.scene && G.scene.onNetHostBack) G.scene.onNetHostBack(); }
     lostHost(why) {
-      this.status = 'lost'; this.err = why;
+      this.status = 'lost'; this.err = why; this.awayNow = false;
       if (G.kappNet === this) G.kappNet = null;
       if (G.scene && G.scene.onNetLost) G.scene.onNetLost(why);
     }
@@ -157,6 +185,8 @@
     onNetFail(why) { this.go('code', (WHY[why] || WHY.noconnect)(this.code)); },
     onNetLost(why) { this.go('menu', (why === 'bye' ? WHY.bye : WHY.lost)()); },
     onNetLeave() { this.layout(); },
+    // (host) a guest is back: it may still be in a race that ended while it was away
+    onNetBack(i, id) { G.kappNet.room.send(id, { t: 'tolobby' }); },
     update(dt) {
       G.menuCommon.update.call(this, dt);
       const N = G.kappNet;
@@ -296,7 +326,8 @@
       const u = G.u, W = G.W, s = G.safe, t = G.sceneTime, L = this.L, host = N.host;
       title(KAL.t('ROM ', 'ROOM ') + N.code, s.t + 34 * u, '#ffe08a');
       const guests = N.guests();
-      const info = host ? (!N.open() ? KAL.t('Åpner rommet …', 'Opening the room …') : guests ? guests + (guests === 1 ? KAL.t(' gjest er med', ' guest has joined') : KAL.t(' gjester er med', ' guests have joined')) : KAL.t('Venter på gjester … (eller fly mot CPU)', 'Waiting for guests … (or race the CPU)')) : KAL.t('Venter på at verten starter …', 'Waiting for the host to start …');
+      const info = host ? (!N.open() ? KAL.t('Åpner rommet …', 'Opening the room …') : guests ? guests + (guests === 1 ? KAL.t(' gjest er med', ' guest has joined') : KAL.t(' gjester er med', ' guests have joined')) : KAL.t('Venter på gjester … (eller fly mot CPU)', 'Waiting for guests … (or race the CPU)'))
+        : N.awayNow ? KAL.t('Mistet nettet – kobler til igjen … ', 'Lost the network – reconnecting … ') + Math.ceil(N.room.awayLeft()) + ' s' : KAL.t('Venter på at verten starter …', 'Waiting for the host to start …');
       const sub = host ? KAL.t('De andre: KAPPFLYGING → BLI MED → ', 'The others: AIR RACE → JOIN → ') + N.code : N.me >= 0 ? KAL.t('Du flyr ' + P(N.me).name + ' slede', 'You fly the ' + P(N.me).name + ' sleigh') : '';
       const a = host && guests ? 1 : 0.65 + 0.35 * Math.sin(t * 3);
       const iy = L.two ? s.t + 64 * u : s.t + 70 * u;
@@ -312,7 +343,8 @@
         ctx.fillStyle = P(i).css; ctx.beginPath(); ctx.arc(L.sx + 20 * u, y + L.rh / 2, 8 * u, 0, Math.PI * 2); ctx.fill();
         UI.text(ctx, P(i).name, L.sx + 36 * u, y + L.rh / 2 + 1, { size: 15 * u, weight: 900, color: P(i).css, spacing: 1 });
         ctx.globalAlpha = 1;
-        if (!(host && i > 0 && k !== 'guest')) {
+        if (q.away && !mine) UI.text(ctx, KAL.t('BORTE …', 'AWAY …'), L.sx + L.cw - 16 * u, y + L.rh / 2 + 1, { size: 13 * u, weight: 900, align: 'right', color: '#ffb0a0', alpha: 0.6 + 0.4 * Math.sin(t * 4) });
+        else if (!(host && i > 0 && k !== 'guest')) {
           const lab = who(k, i, N.me, q.n);
           UI.text(ctx, lab, L.sx + L.cw - 16 * u, y + L.rh / 2 + 1, { size: 13 * u, weight: 900, align: 'right', color: mine ? '#ffe08a' : k === 'guest' || k === 'host' ? '#ffffff' : '#a8b4e0' });
         }
@@ -372,10 +404,10 @@
       this.run.decorate = (o) => this.decorate(o);
       this.run.onStep = () => this.stepCpus();
       this.solo = this.host && !m.kinds.some((k) => k === 'guest');
-      this.seats = m.kinds.map((kind, i) => ({ i, kind, n: (m.ns && m.ns[i]) || 0, on: kind !== 'off', buf: [], fin: null, left: false, next: 0, flags: 0, vis: null, last: null }));
+      this.seats = m.kinds.map((kind, i) => ({ i, kind, n: (m.ns && m.ns[i]) || 0, on: kind !== 'off', buf: [], fin: null, left: false, away: !!(m.aw && m.aw[i]), next: 0, flags: 0, vis: null, last: null }));
       if (this.host) for (const q of this.seats) if (q.kind === 'cpu') { q.R = new K.GateRun(W, { slot: q.i }); q.bot = new K.GateBot(q.R, K.SKILL[m.skill] || K.SKILL[1]); }
       this.lag = 0; this.behind = Math.max(BEHIND, N.behind || 0);
-      this.phase = 'count'; this.result = null; this.firstFin = 0; this.sendT = 0; this.menu = false; this.lost = null; this.overT = 0;
+      this.phase = 'count'; this.result = null; this.firstFin = 0; this.sendT = 0; this.menu = false; this.lost = null; this.overT = 0; this.overList = null;
       this.inL = this.inR = this.keysL = this.keysR = false; this.ptrSide = new Map(); this.showHalves = 4;
       this.buttons = []; this.lastCount = 9; this.places = []; this.goT = 0; this.clockStop = null; this.myPlace = 0;
       G.audio.music(false);
@@ -425,7 +457,7 @@
           const list = [[0].concat(mine)];
           for (const q of this.seats) {
             if (q.R) list.push([q.i].concat(sample(q.R, T)));
-            else if (q.kind === 'guest' && q.last && !q.left) list.push([q.i].concat(q.last));
+            else if (q.kind === 'guest' && q.last && !q.left && !q.away) list.push([q.i].concat(q.last));
           }
           this.N.room.broadcast({ t: 'sn', p: list }, true);
         } else this.N.room.toHost({ t: 'st', s: mine }, true);
@@ -487,6 +519,7 @@
     },
     endRace() {
       const list = this.seats.filter((q) => q.on).map((q) => [q.i, q.fin ? q.fin.time : null, q.fin ? q.fin.crashes : 0, q.left ? 1 : 0, q.i === this.me ? this.R.next : q.R ? q.R.next : q.next]);
+      this.overList = list;
       this.N.room.broadcast({ t: 'over', list });
       this.showResult(list);
     },
@@ -516,7 +549,14 @@
           for (const r of m.fin || []) { const q = this.seats[r[0]]; if (q && !q.fin) { q.fin = { time: r[1], crashes: r[2] }; if (q.i !== this.me) this.run.msg(P(q.i).name + KAL.t(' er i mål!', ' has finished!'), { life: 2, col: P(q.i).css, key: 'fin' + q.i }); } }
           if (m.first) this.firstFin = m.first;
           break;
-        case 'gone': { const q = this.seats[m.s]; if (q) { q.left = true; q.vis = null; this.run.msg(P(q.i).name + KAL.t(' forlot løpet', ' left the race'), { life: 2, col: '#c8d4ff' }); } break; }
+        case 'gone': { const q = this.seats[m.s]; if (q && !q.left) { q.left = true; q.vis = null; if (!m.quiet) this.run.msg(P(q.i).name + KAL.t(' forlot løpet', ' left the race'), { life: 2, col: '#c8d4ff' }); } break; }
+        case 'away': {
+          const q = this.seats[m.s];
+          if (!q || q.i === this.me) break;
+          q.away = !!m.on; q.buf = [];
+          if (m.on && !m.quiet) this.run.msg(P(q.i).name + KAL.t(' mistet nettet …', ' lost the network …'), { life: 2.2, col: '#c8d4ff' });
+          break;
+        }
         case 'over': this.showResult(m.list || []); break;
         default: break;
       }
@@ -539,6 +579,36 @@
       this.N.room.broadcast({ t: 'gone', s: i });
     },
     onNetLost(why) { this.lost = why || 'lost'; this.menu = false; this.layoutLost(); },
+    // a link is down. Host: a guest's (its sleigh stops being drawn; the others are told). Guest: ours to the host
+    // (i < 0: we fly on alone, and say so on the screen)
+    onNetAway(i) {
+      const q = this.seats[i];
+      if (!q) return;
+      q.away = true;
+      this.run.msg(P(i).name + KAL.t(' mistet nettet …', ' lost the network …'), { life: 2.2, col: '#c8d4ff' });
+      this.N.room.broadcast({ t: 'away', s: i, on: 1 });
+    },
+    // (host) it is back: tell it everything it may have missed; the start comes first (a guest already in this race
+    // flies on, one that missed a rematch joins it now)
+    onNetBack(i, id) {
+      const q = this.seats[i], R = this.N.room;
+      if (!q) return;
+      q.away = false; q.buf = []; q.last = null;            // (its next message puts it where it is now)
+      R.broadcast({ t: 'away', s: i, on: 0 }, false, id);
+      R.send(id, this.m);
+      R.send(id, { t: 'res', fin: this.seats.filter((o) => o.fin).map((o) => [o.i, o.fin.time, o.fin.crashes]), first: this.firstFin });
+      for (const o of this.seats) {
+        if (o.left) R.send(id, { t: 'gone', s: o.i, quiet: 1 });
+        else if (o.away) R.send(id, { t: 'away', s: o.i, on: 1, quiet: 1 });
+      }
+      if (this.overList) R.send(id, { t: 'over', list: this.overList });
+    },
+    // (guest) the host is back: what it missed from us, and the others' paths start afresh
+    onNetHostBack() {
+      for (const q of this.seats) if (q.i !== this.me) q.buf = [];
+      const q = this.seats[this.me];
+      if (q && q.fin) this.N.room.toHost({ t: 'fin', time: q.fin.time, crashes: q.fin.crashes });
+    },
 
     // ---------- the others on the screen ----------
     // a sleigh's state at host time T (between two of its messages; a little beyond the last one by its speed)
@@ -566,8 +636,10 @@
       this.behind += (want - this.behind) * Math.min(1, dt * (want > this.behind ? 2 : 0.3));
       this.N.behind = this.behind;
       const T = this.now() - this.behind, fx = this.run.fx, Q = G.q(), cam = this.run.cam;
+      const cut = !this.host && this.N.awayNow;          // no word from the host: the others are not shown
       for (const q of this.seats) {
         if (q.i === this.me || !q.on) continue;
+        if ((q.away || cut) && !q.R) { if (q.vis) q.vis.show = false; continue; }
         const s = q.left ? null : q.R ? sample(q.R, 0) : this.interp(q, T);
         if (!s) { q.vis = null; continue; }
         const v = q.vis || (q.vis = { yaw: s[3] < 0 ? Math.PI : 0, face: s[3] < 0 ? -1 : 1, dead: !!(s[8] & 1) });
@@ -640,20 +712,28 @@
       UI.text(ctx, Wd.name + '  ·  ' + Wd.place.toUpperCase(), left + 18 * u, top + 15 * u, { size: UI.fitSize(ctx, Wd.name + '  ·  ' + Wd.place.toUpperCase(), 10.5 * u, pw - 26 * u, 800), weight: 800, color: '#ffd36a', spacing: 1.2 });
       const gt = this.R.done ? KAL.t('I MÅL', 'FINISHED') : KAL.t('PORT ', 'GATE ') + Math.min(n, this.R.next + 1) + ' / ' + n;
       UI.text(ctx, gt, left + 18 * u, top + 36 * u, { size: 17 * u, weight: 900 });
-      // the places
+      // the places (the right column starts after the longest name, so a long one never runs into it)
       let y = top + ph + 16 * u;
-      for (const o of this.places) {
-        const q = this.seats[o.i], mine = o.i === this.me, k = this.placeOf(o.i);
+      const rows = this.places.map((o) => {
+        const q = this.seats[o.i], mine = o.i === this.me;
+        const st = q.left ? KAL.t('UTE', 'OUT') : q.fin ? G.fmtT(q.fin.time) : q.away && !mine ? KAL.t('BORTE', 'AWAY') : (o.i === this.me ? this.R.next : q.R ? q.R.next : q.next) + '/' + n;
+        return { o, q, mine, st, name: mine ? KAL.t('DEG', 'YOU') : P(o.i).name };
+      });
+      let nw = 0, sw = 0;
+      for (const r of rows) { nw = Math.max(nw, UI.measure(ctx, r.name, 12.5 * u, 800)); sw = Math.max(sw, UI.measure(ctx, r.st, 12.5 * u, 800)); }
+      const sx = Math.max(left + 128 * u, left + 41 * u + nw + 10 * u + sw);
+      for (const r of rows) {
+        const { o, q, mine, st } = r, k = this.placeOf(o.i);
         ctx.globalAlpha = q.left ? 0.45 : 1;
         UI.text(ctx, k + '.', left + 6 * u, y, { size: 13 * u, weight: 900, color: mine ? '#ffe08a' : '#ffffff' });
         ctx.fillStyle = P(o.i).css; ctx.beginPath(); ctx.arc(left + 30 * u, y - 1, 5.5 * u, 0, Math.PI * 2); ctx.fill();
-        const st = q.left ? KAL.t('UTE', 'OUT') : q.fin ? G.fmtT(q.fin.time) : (o.i === this.me ? this.R.next : q.R ? q.R.next : q.next) + '/' + n;
-        UI.text(ctx, mine ? KAL.t('DEG', 'YOU') : P(o.i).name, left + 41 * u, y, { size: 12.5 * u, weight: 800, color: mine ? '#ffe08a' : P(o.i).css });
-        UI.text(ctx, st, left + 128 * u, y, { size: 12.5 * u, weight: 800, align: 'right', color: '#dfe8ff' });
+        UI.text(ctx, r.name, left + 41 * u, y, { size: 12.5 * u, weight: 800, color: mine ? '#ffe08a' : P(o.i).css });
+        UI.text(ctx, st, sx, y, { size: 12.5 * u, weight: 800, align: 'right', color: q.away && !mine && !q.left && !q.fin ? '#ffb0a0' : '#dfe8ff' });
         ctx.globalAlpha = 1;
         y += 19 * u;
       }
-      G.HUD.msgs(ctx, run.msgs);
+      this.listBottom = y;
+      G.HUD.msgs(ctx, run.msgs, Math.max(H * 0.3, y + 14 * u));
       // the countdown
       if (this.phase === 'count' || (this.goT && this.now() - this.goT < 900)) {
         const T = this.now(), k = Math.ceil((this.m.at - T) / 1000);
@@ -675,6 +755,17 @@
       if (this.menu) this.drawMenu(ctx);
       if (this.phase === 'over' && this.overT > 1.2 && !this.lost) this.drawResult(ctx);
       if (this.lost) this.drawLost(ctx);
+      else if (!this.host && this.N.awayNow) this.drawAway(ctx);
+    },
+    // (guest) no link to the host: we fly on, and try to come back
+    drawAway(ctx) {
+      const u = G.u, W = G.W, left = Math.ceil(this.N.room.awayLeft());
+      // (at the bottom while flying: the sleigh is in the middle and the places at the top; above the result when over)
+      const y = this.phase === 'over' ? G.safe.t + 26 * u : G.H - G.safe.b - (this.R.done || this.firstFin ? 104 : 48) * u, txt = KAL.t('Mistet nettet – kobler til igjen …', 'Lost the network – reconnecting …');
+      const fs = UI.fitSize(ctx, txt, 15 * u, W - 60 * u, 900), w = Math.min(W - 24 * u, UI.measure(ctx, txt, fs, 900) + 60 * u);
+      UI.fillRR(ctx, W / 2 - w / 2, y - 20 * u, w, 50 * u, 12 * u, 'rgba(40,10,10,0.78)', 'rgba(255,170,150,0.6)', 1.5);
+      UI.text(ctx, txt, W / 2, y, { size: fs, weight: 900, align: 'center', color: '#ffd0c0', alpha: 0.7 + 0.3 * Math.sin(G.time * 5) });
+      UI.text(ctx, KAL.t('Fly videre! ', 'Keep flying! ') + left + ' s', W / 2, y + 19 * u, { size: 12 * u, weight: 800, align: 'center', color: '#ffe8de' });
     },
     // ---------- the menu while racing (the race goes on unless it is you against the CPU) ----------
     openMenu() {

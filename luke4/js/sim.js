@@ -5,6 +5,7 @@
   const G = (window.G = window.G || {});
   const SEG = G.SEG, F = G.SF;
   const GRAV = 9.81;
+  const DEEP = 2.2;            // m: two players' cars this far inside each other are told apart by seat (stepOthers)
   const K_ENG = 1.8;           // arcade: much more shove than the brochure...
   const DRAG_K = 1.7;          // ...and more air to push, so top speeds stay believable
   const MU_LONG = 1.05;        // studded winter tyres on packed snow, very generously
@@ -534,6 +535,9 @@
     // The other players' cars in a race on several devices (this.others: where this device believes they are now).
     // No crashes between players, only nudges: each device moves its own car out of the way, and the others do the
     // same on theirs. Into someone's tail: their speed less a little; hit from behind: their speed and a little more.
+    // Two cars deep inside each other (one came back after a lost link, or the two views differ by a metre) are told
+    // apart by seat (this.seat; the lower one is in front), so both devices agree on who is in front: otherwise both
+    // could see the other just ahead, put themselves behind it and slow down to it, again and again, to a stop.
     stepOthers(h) {
       const p = this.p, T = this.track;
       p.otherCool = Math.max(0, (p.otherCool || 0) - h);
@@ -545,7 +549,12 @@
         if (Math.abs(dz) >= lz || Math.abs(dx) >= lx) continue;
         const overlapX = lx - Math.abs(dx);
         if (Math.abs(dx) < 1.1) {
-          if (dz > 0) { p.v = Math.min(p.v, Math.max(0, c.v - 1)); p.z = Math.min(p.z, c.z - lz); }
+          const deep = Math.abs(dz) < DEEP && this.seat != null && c.i != null;
+          if (deep) {
+            // (only the speeds: they slide apart in a second or so, then the ordinary rule takes over)
+            if (c.i < this.seat) p.v = Math.min(p.v, Math.max(0, c.v - 1));
+            else p.v = Math.max(p.v, c.v + 0.8);
+          } else if (dz > 0) { p.v = Math.min(p.v, Math.max(0, c.v - 1)); p.z = Math.min(p.z, c.z - lz); }
           else { p.v = Math.max(p.v, c.v + 0.8); p.z = Math.max(p.z, c.z + lz); }
         } else {
           p.vx = -Math.sign(dx || 1) * Math.max(3, Math.abs(p.vx));
