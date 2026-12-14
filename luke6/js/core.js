@@ -5,7 +5,7 @@
    G.grab() returns the composited frame as a JPEG data URL). Layout in CSS pixels (G.W x G.H). */
 (function () {
   const G = (window.G = window.G || {});
-  G.VERSION = '1.0.0';
+  G.VERSION = '1.1.0';
 
   // ---------- utils ----------
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

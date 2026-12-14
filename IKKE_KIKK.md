@@ -736,7 +736,11 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
 > Erlends idé: et gammelt nettleserspill han husket (fire dyr sklir nedover, én tast hver, ingen kan gi gass, lederen
 > bremses så de bak tar igjen, poeng for porter og mål). Laget som en egen modus i KJELKENATT med fire nisser og
 > kjelker i ulike størrelser — eget navn, egen grafikk, egne regler/tekster.
-- **Tittel → NISSERENNET 1–4** (knapp med målflagg under TAP TO RIDE, ved siden av NEW RUN) → oppsett → **KJØR!**. Oppsettet huskes
+- **Fra økt 24 er NISSERENNET hovedattraksjonen:** tittelen har fire CPU-nisser som kjører renn i bakgrunnen, en stor
+  rød **NISSERENNET**-knapp midt på, og under den **PÅ NETT** og **KJELKETUR** (eller FORTSETT TUREN / NY TUR når en tur
+  er lagret). Alle kjelkene hopper **50 % høyere** (`SPENST` = √1,5 på hoppfarten i `G.SLEDS`; tallene i tabellen under
+  er fra før det).
+- **Tittel → NISSERENNET** → oppsett → **KJØR!**. Oppsettet huskes
   (`l3_race`: hvem som er spiller/CPU, kjelker, modus, CPU-nivå); banen roterer mellom GRÅKALLEN, BYMARKA, BYÅSEN og
   BAKKLANDET (`l3_raceTrack`).
 - **Oppsett:** fire kort, ett per skjermhjørne (liggende: kort i hjørnene og kontroller i midten; stående 2×2 +
@@ -775,7 +779,23 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   eierens farge. Mesterskap: 4 renn, poeng summeres (Σ), lederen starter bakerst i neste renn, pall med fyrverkeri.
   Ett trykk: neste renn / pallen / nytt renn (omkamp) / nytt mesterskap.
 - **Kamera:** følger flokken og zoomer ut innenfor grenser (≥ ~15 px per meter, ≤ ~26), 7 m foran lederen og 1,6 m
-  bak den siste. Faller noen av bakkanten, settes de inn igjen ved kanten i en snøsky og er litt tregere i 0,7 s.
+  bak den siste. **Bakkanten (fra økt 24):** ingen flyttes lenger. Den som faller ut av bildet bak, kjører videre
+  utenfor og får et ekstra dytt i innhentingen (`OFF`: 3 m/s² + 0,25 per meter bak kanten, maks 8, ×1,6 i motbakker)
+  til den er inne i bildet igjen; en markør i nissens farge ved kanten peker på den og viser hvor langt bak den er
+  (lyser mens dyttet virker). Bare 140 m bak kanten (aldri sett i testene) flyttes noen fram, som siste sikring.
+- **NISSERENNET PÅ NETT** (fra økt 24, `js/net.js` + `js/racenet.js`): hver sin enhet på samme nett, opptil fire.
+  Én trykker PÅ NETT → LAG ROM og får en firesifret kode; de andre trykker BLI MED og taster koden. Verten velger
+  modus/nivå/bane og trykker KJØR!; hver gjest har én nisse (sin farge, velger kjelke med ‹ ›), ledige plasser og en
+  gjest som faller ut blir CPU hos verten. Verten kjører det ekte rennet; hvert trykk sendes straks til alle, og 20
+  ganger i sekundet et øyeblikksbilde. Gjesten kjører sin egen kopi fra samme seed, tar over øyeblikksbildet når det
+  kommer og kjører det fram til vertens «nå» (med egne trykk verten ikke hadde fått ennå), og glir bort til den nye
+  plassen. Poeng og resultat kommer bare fra verten. Under pause går rennet videre (ingen kan stoppe det for de
+  andre). Etter rennet velger verten neste/omkamp; gjesten kan bare forlate.
+  - **`net.js`** (lik i luke 3 og luke 6): håndtrykket (hvem er der, hvordan nå hverandre) går gjennom to offentlige
+    MQTT-meldingssentraler samtidig (emqx og hivemq, den som svarer først), kryptert med romkoden; etterpå går all
+    spilltrafikk direkte mellom enhetene over WebRTC-datakanaler (STUN fra Google), så på hjemmenettet holder den seg
+    der. Verten er navet. Egen klokke (`room.now()` = vertens tid), ping, «bye» når noen lukker. Versjonssjekk: ulik
+    utgave → «Last siden på nytt på begge». Rommet låses under et renn.
 - **Kontroller:** touch = fire skjermkvadranter (fargede hjørneknapper med nissens farge og kjelke; CPU-hjørner er
   mindre og dempet), fire samtidige fingre virker hver for seg. Tastatur A / ↑ / Space / Enter (W også når bare én
   spiller). Gamepad: A på pad nr. *i* = spiller nr. *i*. Med bare én menneskelig spiller hopper et trykk hvor som helst.
@@ -914,6 +934,10 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   ingen kjører gjennom en annen på bakken, ingen stopper/ruller bakover, 60–90 s, flokken samlet, lederen passeres i
   lufta ved en topp i 6–30 % av motbakkene, de bak har mer fart inn i bakken, hver kjelke vinner 17–33 %; skriver også
   lederbytter i motbakker og hvor ofte noen kryper.
+- `luke3/tools/race_net_test.html` (fra økt 24, åpnes i nettleser fra lokal server; `?n=1..3` gjester, `?leave`) —
+  vert og gjester i hver sin ramme lager/blir med i rom via meglerne, velger kjelke, kjører et helt renn med CPU-lik
+  spilling på alle menneskeplasser, sammenligner kopiene (rettelse ved øyeblikksbilde, samme resultat), omkamp, en
+  gjest som går midt i, verten som stenger. `window.result = { ok, lines }`. `net_test.html`: bare rom/klokke/meldinger.
 - `python3 luke3/tools/phases.py [cpu|gpu] [kvalitet] [WxH@dpr …]` — kostnad per tegnefase (tvinger lerretet ferdig
   etter hver fase), kall per fase, MB bilder per ramme; `gpu` = SwiftShader/Ganesh, sammenlign mot «1 screen».
   `L3_SCENE=race` = fire CPU-nisser i NISSERENNET.
@@ -1042,6 +1066,17 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     pakken i luft over toppen, mobil liggende/stående.
   - Videre: på mobil stående er nissene små og bakkanten nær (flere «snøsky»-innsettinger); sprang lønner seg bare
     litt (bevisst: knappen skal ikke være en fartsknapp); kunne lagt inn en egen lyd for sparkingen.
+- 2026-12-14 (økt 24, branch `flerspill`): Erlend har spilt alle lukene (unntatt 1) og ønsket: NISSERENNET mer
+  fremtredende (hovedattraksjonen), 50 % mer spenst, ingen teleportering bak skjermen (heller ekstra dytt mens man er
+  utenfor), og flerspiller på hver sin enhet på lokalt nett. Versjon 1.4.0, `?v=5`, SW-cache `luke3-v5`.
+  - Alt fire på plass (se NISSERENNET over). «Spenst» tolket som hopphøyde (+50 %); ett tall (`SPENST`) å skru på.
+  - **race_test** (600 renn per nivå) ALL OK, med nye sjekker: ingen flyttes inn i bildet (0), en nisse bak skjermen
+    er tilbake raskt (p90 3,4 s, lengst 9,7 s), hver kjelke vinner 17–33 % (MIDDELS 24,3 / 20,0 / 27,7 / 28,0), renn
+    p50 71,4 s, flokken p50 15,9 m. terrain/physics/progress ALL OK.
+  - **race_net_test** (vert + gjester i rammer i samme nettleser) ALL OK: rom og kode via meglerne, kjelkevalg,
+    samme løype, nedtelling i takt, samme resultat hos alle, omkamp, gjest som går (CPU tar over), verten stenger.
+  - Ikke prøvd på ekte separate enheter ennå (bare rammer på samme PC). Håndtrykket trenger internett (meglerne);
+    spilltrafikken går direkte på hjemmenettet. Playwright-testene (`browser_test.py`) ikke kjørt (ikke installert).
 
 ---
 
@@ -1906,6 +1941,37 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   localStorage), én gjemt gullstjerne per bane. **Hemmelighet:** alle ti stjernene gir et valg i innstillingene.
 - Krasj eller tom tank → tilbake til siste plattform / nærmeste påfylling (+5 s). Last som knuses eller havner i
   elva kommer tilbake der den lå.
+- **Tittel (fra økt 24):** SPILL (stor), DUELL | KAPPFLYGING, så HVORDAN / INNSTILLINGER / KALENDER.
+
+## DUELL (fra økt 24, `js/duel.js`, 2–4 spillere etter tur på samme enhet)
+- Oppsett: antall spillere ‹ › 2–4 og bane ‹ › (alle ti, også de som ikke er låst opp ennå; huskes i `l6_duel`). Hver spiller har sin farge
+  (RØD, BLÅ, GRØNN, LILLA — sleden males i den, `G.PLAYERS`, `SK.mesh.bodyCol`).
+- Før hver tur: «SPILLER n» i stor farget skrift, tida å slå og lista så langt, KLAR!. Under turen: «SPILLER n / Å slå
+  x,xx» under klokka, og **lederens runde som spøkelse i lederens farge** (`u_ghostCol`). Pausemenyen: FORTSETT / GI OPP
+  BANEN (ikke i mål) / AVSLUTT DUELLEN. Etter turen: tid med hundredeler, plass, «Slo SPILLER n med x,xx s», NESTE.
+- Resultater per bane: plass, tid og poeng (n − plass; likt delt plass; ikke i mål = 0), SAMMENLAGT med totalpoeng.
+  NESTE BANE / SAMME BANE / VELG BANE / AVSLUTT. Rekkefølgen roterer per runde. Duellturer teller ikke på rekorder.
+
+## KAPPFLYGING (fra økt 24, `js/kapp.js` + `js/kappnet.js` + `js/net.js`, 1–4 på hver sin enhet)
+- Inspirert av sjangeren «portløp med skyvekraft» (egne baner og regler): fly gjennom ringporter i riktig rekkefølge,
+  opp mot himmelen og ned mellom husene. Uten last, uten tank; krasj = 1,6 s, så står sleden stille i lufta ved
+  siste port til piloten gir gass (klokka går hele tida). Raskeste tid vinner; løpet slutter når alle er i mål eller 45 s etter den første.
+- Baner (`K.COURSES`, bygd på brettene i race-modus: `levels.build(id, {race:true})` uten last/soner/stjerner):
+  **BYRUNDEN** (Møllenberg, 13 porter), **KAIA** (Solsiden, 9), **SPIRET** (Nidarosdomen, 9). Ringene: gull = neste, rød = mål,
+  bleke = senere, svak grønn = tatt; tall/MÅL ved ringene, pil med avstand til neste.
+- Rom som i NISSERENNET: LAG ROM → kode, BLI MED → tast kode. Verten styrer plassene (RØD er verten; de tre andre
+  CPU / AV, eller en gjest), bane og CPU-nivå (ROLIG / MIDDELS / RASK). FLY! → felles nedtelling på vertens klokke.
+  Alene i rommet = løp mot CPU-piloter (uten nett).
+- Hver enhet flyr sin egen slede lokalt (ingen forsinkelse på egen styring); 20 ganger i sekundet sender hver sin
+  posisjon til verten, som sender alle til alle. De andre tegnes 140 ms bak i tid, mellom to meldinger (glatt), med
+  opptil 0,25 s fremskriving om en melding uteblir. CPU-pilotene flyr hos verten. Mål og plasseringer avgjøres av
+  verten (`fin` → `res`, `over`). Sledene kolliderer ikke med hverandre.
+- HUD: bane og «PORT n / N», klokke, plasseringsliste, navnelapper over de andre, kantpiler når de er utenfor bildet.
+  Pause: løpet går videre (unntatt alene mot CPU). Verten: AVBRYT LØPET FOR ALLE / STENG ROMMET; gjesten: FORLAT.
+  Resultat: verten STENG / NY BANE / OMKAMP; gjesten venter på verten.
+- **CPU-piloten** (`K.GateBot`): planlegger en fartsvektor mot neste port (rett linje når den er fri, ellers langs et
+  avstandsfelt rundt hindringene, `K.nav`), med fart den rekker å bremse fra og sving mot porten etter; egen
+  fartsregulator over motorene; rygger ut etter støt; står den fast i 12 s, settes den tilbake. Nivå `K.SKILL`.
 
 ## Kontroller
 - Berøring: venstre halvdel = venstre motor, høyre halvdel = høyre motor (finger kan gli over midten).
@@ -1939,13 +2005,19 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
 ## Arkitektur (`luke6/js/`)
 - `core.js` (G, lagring `l6_`, kvalitetstrinn), `m4.js`, `gl3d.js`, `mesh.js`, `input.js`, `ui.js` (fra luke 5 v2),
   `sim.js`, `levels.js`, `shaders.js`, `world.js`, `sled.js`, `render.js`, `fx.js`, `audio.js`, `hud.js`,
-  `game.js` (`Run` + `play`-scenen, rekorder `G.REC`), `scenes.js` (tittel med robotpilot, baner, innstillinger,
-  hjelp), `main.js`.
+  `game.js` (`Run` + `play`-scenen, rekorder `G.REC`, duell-turer), `scenes.js` (tittel med robotpilot, baner,
+  innstillinger, hjelp), `kapp.js` (kappflyging: baner, porter, `GateRun`, `GateBot`, ren logikk), `duel.js` (duell:
+  poeng og scenene), `net.js` (samme som i luke 3), `kappnet.js` (rom, lobby og løpet på nett), `main.js`.
 - Dev: `?scene=play&level=<id>`, `?capture=1` (stegvis med `G.stepFrames`), `?fps=1`, `?q=high|medium|low`,
   `?all=1` (alle baner åpne), `?fresh=1`.
 
 ## Verktøy (`luke6/tools/`)
 - `node luke6/tools/sim_test.js [assist] [ids...]` — fysikksjekker + robotpiloten flyr alle baner (ALL OK).
+- `node luke6/tools/kapp_test.js` (fra økt 24) — kappflygingens regler (porter i rekkefølge, mål, krasj → siste port,
+  hold, framdrift), og CPU-piloten flyr hver bane på hvert nivå fra alle fire startplasser (maks 1 krasj, 2 på RASK).
+- `luke6/tools/kapp_net_test.html` (fra økt 24, i nettleser fra lokal server; `?n=1..3` gjester, `?leave`,
+  `?course=byrunden|kaia|spiret`) — vert og gjester i rammer lager/blir med i rom, alle sledene flys av CPU-piloten,
+  måler hvor de andre tegnes mot der de faktisk var, samme resultat overalt, omkamp, gjest som går, verten stenger.
 - `lan_server.py` (som luke 5), `core-node.js`/`load.js` (node-laster for testene).
 
 ## Logg
@@ -1961,3 +2033,21 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   `main` og pushet i én push uten `[skip netlify]`, sammen med FROSTLEKENE 2 (se luke 5 v2-loggen).
   - Småretting før det: bestemt form på lastene i meldinger og oppgavetekst (`G.DEFN`), gnister rundt de gjemte
     stjernene, «GOD JUL!» og større fyrverkeri før resultatet på siste bane, `<noscript>` på norsk.
+- 2026-12-14 (økt 24, branch `flerspill`): Erlend: «Digger luke 6» + ønsker: en duellmodus for 2–4 etter tur på samme
+  enhet, og et portløp opp mot himmelen og ned mellom husene på hver sin enhet på lokalt nett. Versjon 1.1.0, `?v=2`,
+  SW-cache `luke6-v2` (+ `kapp.js`, `duel.js`, `net.js`, `kappnet.js` i `ASSETS`).
+  - **DUELL** og **KAPPFLYGING** bygget (se egne seksjoner). Fire spillerfarger på sleden, spøkelset kan farges,
+    ringporter modellert i kode, HUD-en delt opp i hjelpere (`G.HUD.edge/msgs/halves/warn`) som begge modusene bruker.
+  - Småretting underveis: fyrverkeriet fra siste bane kunne henge igjen til neste runde (nullstilles nå i `enter`).
+  - **kapp_test** ALL OK: CPU-piloten flyr alle tre banene på alle nivåer fra alle fire startplasser uten krasj
+    (BYRUNDEN ~87 / 72 / 65 s, KAIA ~79 / 68 / 65 s, SPIRET ~103 / 92 / 87 s for ROLIG / MIDDELS / RASK).
+    **sim_test** ALL OK (alle ti banene, race-modus i `levels.js` rører ikke vanlige brett).
+  - **kapp_net_test** ALL OK med 2 gjester (KAIA) og med 3 gjester der én går midt i (BYRUNDEN): rom på ~2,5 s,
+    nedtelling i takt (0 ms forskjell), samme resultat hos alle, de andre tegnes der de faktisk var (snitt 0,02 m,
+    p99 0,06 m, maks 0,15 m over ~35 000 målinger), omkamp, verten stenger → gjestene får beskjed.
+  - Sett i nettleser: tittel (400×800), duell hele veien (oppsett, tur, spøkelse i lederens farge, GI OPP, resultater),
+    kappflyging mot CPU i 800×400 (lobby, nedtelling, løp, resultat), vert + gjest side om side (lobby, løp, resultat,
+    «VERTEN STENGTE ROMMET»). Ingen konsollfeil.
+  - Ikke prøvd på ekte separate enheter ennå (bare rammer på samme PC, uten ekte wifi-forsinkelse). Håndtrykket trenger
+    internett (meglerne); spilltrafikken går direkte på hjemmenettet. Lydene gjenbrukes (port = pipeklokka,
+    nedtelling = blipp, mål = fanfare); ingen egne lyder for modusene. Lyd ikke lyttet på.

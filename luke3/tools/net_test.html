@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="no">
+<head><meta charset="utf-8"><title>net test</title></head>
+<body style="background:#111;color:#cfe;font:14px monospace">
+<pre id="out">kjører …</pre>
+<script src="../js/net.js"></script>
+<script>
+// Self-test of js/net.js in one page: a host and up to three guests (all in this tab) find each other through the
+// brokers, open data channels, swap messages both ways, learn the host clock, and notice when someone leaves.
+// Open /luke3/tools/net_test.html (or ?n=3 for three guests). window.result = { ok, lines } when done.
+const out = document.getElementById('out'), lines = [], t0 = performance.now();
+const log = (s) => { lines.push(((performance.now() - t0) / 1000).toFixed(2) + ' s  ' + s); out.textContent = lines.join('\n'); };
+const N = +(new URLSearchParams(location.search).get('n') || 2);
+let fails = 0;
+const check = (ok, what) => { log((ok ? 'OK   ' : 'FEIL ') + what); if (!ok) fails++; };
+const got = { host: [], guests: {} }, left = [];
+const host = G.Net.host('test', {
+  onPeer(id) { log('vert: gjest koblet til ' + id); host.send(id, { t: 'hi', to: id }); },
+  onMsg(id, m) { got.host.push([id, m]); if (m.t === 'echo') host.send(id, { t: 'echo2', n: m.n }); },
+  onLeave(id, why) { left.push(id); log('vert: ' + id + ' gikk (' + why + ')'); },
+});
+log('vert: rom ' + host.code);
+const guests = [];
+for (let i = 0; i < N; i++) {
+  const g = G.Net.join('test', host.code, {
+    onOpen() { log('gjest ' + i + ': åpen'); g.toHost({ t: 'echo', n: i }); },
+    onMsg(id, m) { (got.guests[i] = got.guests[i] || []).push(m); },
+    onLost(why) { log('gjest ' + i + ': mistet verten (' + why + ')'); g.lost = true; },
+    onFail(why) { log('gjest ' + i + ': feilet (' + why + ')'); g.failed = why; },
+  });
+  guests.push(g);
+}
+const wrong = G.Net.join('test', String((+host.code % 9000) + 1001), { onFail(why) { wrong.failed = why; log('feil kode: ' + why); } });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  for (let k = 0; k < 120; k++) { if (guests.every((g) => g.peers.get('host') && g.peers.get('host').open)) break; await wait(250); }
+  check(guests.every((g) => g.peers.get('host') && g.peers.get('host').open), 'alle ' + N + ' gjester koblet til (' + ((performance.now() - t0) / 1000).toFixed(1) + ' s)');
+  await wait(1500);
+  check(got.host.filter((q) => q[1].t === 'echo').length === N, 'verten fikk en melding fra hver gjest');
+  check(guests.every((g, i) => (got.guests[i] || []).some((m) => m.t === 'hi') && (got.guests[i] || []).some((m) => m.t === 'echo2')), 'hver gjest fikk svar fra verten');
+  // the fast channel: 200 small snapshots, most should arrive
+  for (let k = 0; k < 200; k++) { host.broadcast({ t: 'snap', k }, true); if (k % 20 === 19) await wait(30); }
+  await wait(600);
+  const nf = guests.map((g, i) => (got.guests[i] || []).filter((m) => m.t === 'snap').length);
+  check(nf.every((n) => n >= 190), 'rask kanal: ' + nf.join(', ') + ' av 200 fram');
+  // the clock
+  const offs = guests.map((g) => Math.abs(g.now() - host.now()));
+  check(guests.every((g) => g.synced) && offs.every((o) => o < 15), 'klokka: avvik ' + offs.map((o) => o.toFixed(1)).join(', ') + ' ms, rtt ' + guests.map((g) => g.rtt.toFixed(1)).join(', ') + ' ms');
+  // guest 0 leaves, then the host leaves
+  guests[0].close();
+  for (let k = 0; k < 30 && !left.length; k++) await wait(200);
+  check(left.length === 1, 'verten merket at gjest 0 gikk');
+  host.close();
+  for (let k = 0; k < 40 && !guests.slice(1).every((g) => g.lost); k++) await wait(200);
+  check(guests.slice(1).every((g) => g.lost), 'gjestene merket at verten gikk');
+  for (let k = 0; k < 80 && !wrong.failed; k++) await wait(250);
+  check(wrong.failed === 'notfound', 'feil kode gir «notfound»');
+  log(fails ? fails + ' FEIL' : 'ALT OK');
+  window.result = { ok: !fails, lines };
+})();
+</script>
+</body>
+</html>

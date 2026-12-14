@@ -53,30 +53,8 @@
     draw(ctx, run, g) {
       const u = G.u, sf = G.safe, W = G.W, Hh = G.H, F = run.F, M = run.M;
       const pad = 10 * u, top = sf.t + pad, left = sf.l + pad, right = W - sf.r - pad;
-      // --- the touch halves (glow at the bottom corners when an engine burns) ---
-      if (G.input.touchSeen && !run.bot) {
-        const k = [g.inL ? 1 : 0, g.inR ? 1 : 0];
-        for (let i = 0; i < 2; i++) {
-          const x = i ? W : 0, y = Hh, r = Math.min(W, Hh) * 0.55;
-          const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
-          const a = 0.05 + k[i] * 0.22;
-          gr.addColorStop(0, `rgba(255,150,60,${a})`); gr.addColorStop(1, 'rgba(255,120,40,0)');
-          ctx.fillStyle = gr; ctx.fillRect(i ? W - r : 0, Hh - r, r, r);
-        }
-        if (g.showHalves > 0) {
-          const a = Math.min(1, g.showHalves);
-          ctx.fillStyle = `rgba(255,255,255,${0.05 * a})`; ctx.fillRect(W / 2 - 1, Hh * 0.25, 2, Hh * 0.7);
-          const sw = G.settings.mirror;
-          UI.text(ctx, sw ? 'HØYRE MOTOR' : 'VENSTRE MOTOR', W * 0.25, Hh * 0.62, { size: 13 * u, weight: 800, align: 'center', alpha: 0.75 * a, spacing: 1.5 });
-          UI.text(ctx, sw ? 'VENSTRE MOTOR' : 'HØYRE MOTOR', W * 0.75, Hh * 0.62, { size: 13 * u, weight: 800, align: 'center', alpha: 0.75 * a, spacing: 1.5 });
-        }
-      }
-      // --- the warning under the sleigh: coming down too fast near the ground ---
-      if (!F.dead && F.vy < -3.6 && g.gap < 7 && g.sp) {
-        const p = g.sp, bl = (Math.sin(G.time * 20) > 0);
-        ctx.strokeStyle = bl ? 'rgba(255,70,60,0.95)' : 'rgba(255,200,80,0.8)'; ctx.lineWidth = 3 * u;
-        for (let i = 0; i < 2; i++) { const yy = p.y + 26 * u + i * 9 * u; ctx.beginPath(); ctx.moveTo(p.x - 12 * u, yy); ctx.lineTo(p.x, yy + 8 * u); ctx.lineTo(p.x + 12 * u, yy); ctx.stroke(); }
-      }
+      if (!run.bot) H.halves(ctx, g);
+      H.warn(ctx, F, g);
       // --- pick-up hint: a ring around the load the hook is close to ---
       if (F.near && !F.hook && !run.bot && g.nearP) {
         const p = g.nearP, k = G.clamp(1 - (F.near.d - 2.2) / 5, 0, 1), rr = (18 + 6 * Math.sin(G.time * 6)) * u;
@@ -85,21 +63,7 @@
       }
       // --- the edge arrow ---
       const T = H.target(run);
-      if (T && !F.dead) {
-        const p = G.R.toScreen([T.x, T.y, 0]);
-        const m = 34 * u, x0 = sf.l + m, x1 = W - sf.r - m, y0 = sf.t + 90 * u, y1 = Hh - sf.b - m;
-        if (p && (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1)) {
-          const cx = W / 2, cy = Hh / 2, dx = p.x - cx, dy = p.y - cy;
-          const k = Math.min(Math.abs((dx > 0 ? x1 - cx : x0 - cx) / (dx || 1e-6)), Math.abs((dy > 0 ? y1 - cy : y0 - cy) / (dy || 1e-6)));
-          const ax = cx + dx * k, ay = cy + dy * k, ang = Math.atan2(dy, dx);
-          ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
-          ctx.fillStyle = css(T.col, 0.95); ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.moveTo(16 * u, 0); ctx.lineTo(-10 * u, -12 * u); ctx.lineTo(-4 * u, 0); ctx.lineTo(-10 * u, 12 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.restore();
-          const dist = Math.round(Math.hypot(T.x - F.x, T.y - F.y));
-          UI.text(ctx, dist + ' m', ax - Math.cos(ang) * 30 * u, ay - Math.sin(ang) * 24 * u, { size: 12 * u, weight: 800, align: 'center' });
-        }
-      }
+      if (T && !F.dead) H.edge(ctx, T.x, T.y, T.col, Math.round(Math.hypot(T.x - F.x, T.y - F.y)) + ' m');
       if (run.bot) return;
       // --- the top row: task (left), clock (middle), pause (right) ---
       const narrow = W < 620 * u;
@@ -113,6 +77,12 @@
       const cx = narrow ? right - bw - 10 * u - 60 * u : W / 2;
       UI.text(ctx, ts, cx, clockY, { size: 24 * u, weight: 900, align: 'center', color: M.started ? '#ffffff' : '#c8d4ff' });
       if (M.penalty > 0) UI.text(ctx, '+' + M.penalty + ' s', cx, clockY + 20 * u, { size: 12 * u, weight: 800, align: 'center', color: '#ff8a7a' });
+      // whose turn it is in a duel (and the time to beat)
+      if (g.tag) {
+        const ty = clockY + (M.penalty > 0 ? 38 : 22) * u;
+        UI.text(ctx, g.tag.text, cx, ty, { size: 12 * u, weight: 900, align: 'center', color: g.tag.col, spacing: 1 });
+        if (g.tag.sub) UI.text(ctx, g.tag.sub, cx, ty + 16 * u, { size: 11.5 * u, weight: 800, align: 'center', color: '#dfe8ff' });
+      }
       // task panel
       const tw = narrow ? right - left - bw - 140 * u : Math.min(W * 0.36, 430 * u);
       const lines = UI.wrap(ctx, tt.t, tw - 26 * u, 15 * u, 800).slice(0, 2);
@@ -142,15 +112,7 @@
           i++;
         }
       }
-      // --- messages ---
-      let my = Hh * 0.3;
-      for (const m of g.msgs) {
-        const a = G.clamp(Math.min(m.t * 5, (m.life - m.t) * 2), 0, 1), sz = (m.big ? 34 : 19) * u;
-        const s = UI.fitSize(ctx, m.text, sz, W - 40 * u, 900);
-        UI.text(ctx, m.text, W / 2, my, { size: s, weight: 900, align: 'center', color: m.col || '#ffffff', alpha: a, spacing: m.big ? 2 : 0.5 });
-        if (m.sub) UI.text(ctx, m.sub, W / 2, my + s * 0.85, { size: 14 * u, weight: 700, align: 'center', color: '#dfe8ff', alpha: a });
-        my += s * 1.2 + (m.sub ? 20 * u : 0);
-      }
+      H.msgs(ctx, g.msgs);
       // --- teaching prompts ---
       if (g.hint) {
         const a = G.clamp(g.hintA, 0, 1);
@@ -162,6 +124,64 @@
         UI.panel(ctx, W / 2 - hw / 2, hy, hw, hh, 12 * u, 0.66);
         ctx.globalAlpha = 1;
         lines2.forEach((l, i) => UI.text(ctx, l, W / 2, hy + 7 * u + lh * 0.55 + i * lh, { size: fs, weight: 800, align: 'center', alpha: a, color: '#fff3d6' }));
+      }
+    },
+    // the two touch halves glow at the bottom corners when an engine burns (and say which is which at first)
+    halves(ctx, g) {
+      const u = G.u, W = G.W, Hh = G.H;
+      if (!G.input.touchSeen) return;
+      const k = [g.inL ? 1 : 0, g.inR ? 1 : 0];
+      for (let i = 0; i < 2; i++) {
+        const x = i ? W : 0, y = Hh, r = Math.min(W, Hh) * 0.55;
+        const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const a = 0.05 + k[i] * 0.22;
+        gr.addColorStop(0, `rgba(255,150,60,${a})`); gr.addColorStop(1, 'rgba(255,120,40,0)');
+        ctx.fillStyle = gr; ctx.fillRect(i ? W - r : 0, Hh - r, r, r);
+      }
+      if (g.showHalves > 0) {
+        const a = Math.min(1, g.showHalves);
+        ctx.fillStyle = `rgba(255,255,255,${0.05 * a})`; ctx.fillRect(W / 2 - 1, Hh * 0.25, 2, Hh * 0.7);
+        const sw = G.settings.mirror;
+        UI.text(ctx, sw ? 'HØYRE MOTOR' : 'VENSTRE MOTOR', W * 0.25, Hh * 0.62, { size: 13 * u, weight: 800, align: 'center', alpha: 0.75 * a, spacing: 1.5 });
+        UI.text(ctx, sw ? 'VENSTRE MOTOR' : 'HØYRE MOTOR', W * 0.75, Hh * 0.62, { size: 13 * u, weight: 800, align: 'center', alpha: 0.75 * a, spacing: 1.5 });
+      }
+    },
+    // the warning under the sleigh: coming down too fast near the ground
+    warn(ctx, F, g) {
+      const u = G.u;
+      if (!F.dead && F.vy < -3.6 && g.gap < 7 && g.sp) {
+        const p = g.sp, bl = (Math.sin(G.time * 20) > 0);
+        ctx.strokeStyle = bl ? 'rgba(255,70,60,0.95)' : 'rgba(255,200,80,0.8)'; ctx.lineWidth = 3 * u;
+        for (let i = 0; i < 2; i++) { const yy = p.y + 26 * u + i * 9 * u; ctx.beginPath(); ctx.moveTo(p.x - 12 * u, yy); ctx.lineTo(p.x, yy + 8 * u); ctx.lineTo(p.x + 12 * u, yy); ctx.stroke(); }
+      }
+    },
+    // an arrow at the screen edge towards a point out of sight (with a label: the distance); small: a marker only.
+    // Returns true when it drew one (the point is out of sight)
+    edge(ctx, wx, wy, col, label, small) {
+      const u = G.u, sf = G.safe, W = G.W, Hh = G.H;
+      const p = G.R.toScreen([wx, wy, 0]);
+      const m = (small ? 22 : 34) * u, x0 = sf.l + m, x1 = W - sf.r - m, y0 = sf.t + (small ? 70 : 90) * u, y1 = Hh - sf.b - m;
+      if (!p || (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)) return false;
+      const cx = W / 2, cy = Hh / 2, dx = p.x - cx, dy = p.y - cy;
+      const k = Math.min(Math.abs((dx > 0 ? x1 - cx : x0 - cx) / (dx || 1e-6)), Math.abs((dy > 0 ? y1 - cy : y0 - cy) / (dy || 1e-6)));
+      const ax = cx + dx * k, ay = cy + dy * k, ang = Math.atan2(dy, dx), q = small ? 0.62 : 1;
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+      ctx.fillStyle = typeof col === 'string' ? col : css(col, 0.95); ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(16 * u * q, 0); ctx.lineTo(-10 * u * q, -12 * u * q); ctx.lineTo(-4 * u * q, 0); ctx.lineTo(-10 * u * q, 12 * u * q); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      if (label) UI.text(ctx, label, ax - Math.cos(ang) * 30 * u, ay - Math.sin(ang) * 24 * u, { size: 12 * u, weight: 800, align: 'center' });
+      return true;
+    },
+    // messages that pop up in the upper middle and fade
+    msgs(ctx, list, y0) {
+      const u = G.u, W = G.W;
+      let my = y0 || G.H * 0.3;
+      for (const m of list) {
+        const a = G.clamp(Math.min(m.t * 5, (m.life - m.t) * 2), 0, 1), sz = (m.big ? 34 : 19) * u;
+        const s = UI.fitSize(ctx, m.text, sz, W - 40 * u, 900);
+        UI.text(ctx, m.text, W / 2, my, { size: s, weight: 900, align: 'center', color: m.col || '#ffffff', alpha: a, spacing: m.big ? 2 : 0.5 });
+        if (m.sub) UI.text(ctx, m.sub, W / 2, my + s * 0.85, { size: 14 * u, weight: 700, align: 'center', color: '#dfe8ff', alpha: a });
+        my += s * 1.2 + (m.sub ? 20 * u : 0);
       }
     },
     bar(ctx, x, y, w, h, k, col) {

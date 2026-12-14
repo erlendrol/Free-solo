@@ -17,8 +17,10 @@
 
   // ---------- the builder ----------
   class Builder {
-    constructor(def) {
+    constructor(def, o) {
       this.def = def;
+      // race: the town only (KAPPFLYGING): no loads, delivery places or hidden stars
+      this.race = !!(o && o.race);
       this.polys = []; this.items = []; this.pads = {}; this.zones = {}; this.cargo = {}; this.water = []; this.lights = [];
       this.stars = [];
     }
@@ -54,7 +56,8 @@
     waterAt(x0, x1, y) { this.water.push({ x0, x1, y }); return this.item({ t: 'water', x0, x1, y }); }
     chimneys(it, list, roofY) {
       it.chim = [];
-      for (const c of list || []) {
+      for (let c of list || []) {
+        if (this.race && c.zone) c = Object.assign({}, c, { zone: null });
         const w = c.w || 1.4, cx = it.x + (c.at == null ? 0.7 : c.at) * it.w, ry = roofY(cx);
         const top = ry + (c.h == null ? 1.6 : c.h) + w * 0.25;
         this.rect(cx - w / 2, ry - 1.2, cx + w / 2, top, 'chimney');
@@ -110,12 +113,13 @@
     // cargo resting on a surface at y (its bottom)
     load(id, kind, x, y, o) {
       o = o || {};
+      if (this.race) return null;
       const S = G.SIM.CARGO[kind];
       this.cargo[id] = { id, kind, x, y: y + S.r, zone: o.zone || null, tag: o.tag || 'red' };
       return this.cargo[id];
     }
     // a place a cargo is to be set down (not a chimney): 'drop' = rest in the zone, 'top' = put on a point
-    zone(id, kind, x, y, w, o) { this.zones[id] = Object.assign({ id, kind, x, y, w, tag: 'gold' }, o || {}); return this.zones[id]; }
+    zone(id, kind, x, y, w, o) { const Z = Object.assign({ id, kind, x, y, w, tag: 'gold' }, o || {}); if (!this.race) this.zones[id] = Z; return Z; }
     spruce(x, h, o) {
       o = o || {};
       const base = o.base == null ? this.groundY(x) : o.base, w = h * 0.42;
@@ -123,7 +127,7 @@
       return this.item({ t: 'spruce', x, base, h, w, lights: !!o.lights, seed: o.seed || x });
     }
     lamp(x, o) { const base = (o && o.base != null) ? o.base : this.groundY(x); return this.item({ t: 'lamp', x, base }); }
-    star(x, y) { this.stars.push({ x, y, got: false }); }
+    star(x, y) { if (!this.race) this.stars.push({ x, y, got: false }); }
   }
 
   // ---------- landmarks (each its own little builder) ----------
@@ -449,9 +453,9 @@
 
   // ---------- build a level: geometry, broadphase grid, height map, wind ----------
   const CELL = 8;
-  function build(id) {
+  function build(id, o) {
     const def = LEVELS.find((d) => d.id === id) || LEVELS[0];
-    const B = new Builder(def);
+    const B = new Builder(def, o);
     def.build(B);
     const W = {
       def, id: def.id, name: def.name, polys: B.polys, items: B.items, pads: B.pads, zones: B.zones, water: B.water, stars: B.stars,

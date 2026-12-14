@@ -3,7 +3,8 @@
    the course (no obstacles: rolling hills, kickers, drops, rooftops and climbs), the riders (one jump button each,
    no flips), sleds bumping in the single lane (heavier pushes lighter, you only get past by jumping over), a
    catch-up rule that keeps the pack together, climbs where a slow nisse kicks its way to the top and a fast one
-   flies off the crest, star gates and the finish, the rear-edge rule and the CPU riders. */
+   flies off the crest, star gates and the finish, riders who fall off the back of the screen (they stay out there,
+   with an extra push until they are back in the picture) and the CPU riders. */
 (function () {
   const G = (window.G = window.G || {});
   const P = G.PHYS;
@@ -13,14 +14,18 @@
 
   // ---------- sleds: size against hop ----------
   // len/hgt: the box another sled bumps into (m); mass: who pushes whom; jump: take-off speed (m/s); drag: air drag
-  // factor (small differences, tuned with race_test.js so each sled wins about as often with equal CPU skill).
+  // factor (small differences, tuned with race_test.js so each sled wins about as often with equal CPU skill; retuned
+  // when the jumps got higher: the big sleds glide a little better).
   // Drawing: scale = the sled picture, body = the nisse, oy = where the nisse sits (in its own scale).
   // BLOKK and HOPP on the setup screen are worked out from these.
+  // SPENST: every sled jumps 50 % higher than in the first version (take-off speed x sqrt 1.5; jump = that version).
+  const SPENST = Math.sqrt(1.5);
+  G.RACE_SPENST = SPENST;
   G.SLEDS = {
-    ratt: { id: 'ratt', name: 'RATTKJELKE', mass: 2.3, len: 2.5, hgt: 1.6, jump: 5.0, drag: 0.97, scale: 1.7, body: 1.15, oy: -0.16 },
-    kjelke: { id: 'kjelke', name: 'TREKJELKE', mass: 1.45, len: 1.75, hgt: 1.28, jump: 6.6, drag: 0.98, scale: 1.15, body: 1, oy: -0.04 },
-    akebrett: { id: 'akebrett', name: 'AKEBRETT', mass: 0.95, len: 1.35, hgt: 1.05, jump: 7.6, drag: 1, scale: 0.95, body: 0.92, oy: 0.15 },
-    rumpe: { id: 'rumpe', name: 'RUMPEBRETT', mass: 0.55, len: 0.72, hgt: 0.82, jump: 8.8, drag: 1.02, scale: 0.6, body: 0.82, oy: 0.24 },
+    ratt: { id: 'ratt', name: 'RATTKJELKE', mass: 2.3, len: 2.5, hgt: 1.6, jump: 5.0 * SPENST, drag: 0.94, scale: 1.7, body: 1.15, oy: -0.16 },
+    kjelke: { id: 'kjelke', name: 'TREKJELKE', mass: 1.45, len: 1.75, hgt: 1.28, jump: 6.6 * SPENST, drag: 0.965, scale: 1.15, body: 1, oy: -0.04 },
+    akebrett: { id: 'akebrett', name: 'AKEBRETT', mass: 0.95, len: 1.35, hgt: 1.05, jump: 7.6 * SPENST, drag: 1, scale: 0.95, body: 0.92, oy: 0.15 },
+    rumpe: { id: 'rumpe', name: 'RUMPEBRETT', mass: 0.55, len: 0.72, hgt: 0.82, jump: 8.8 * SPENST, drag: 1.035, scale: 0.6, body: 0.82, oy: 0.24 },
   };
   {
     const all = Object.values(G.SLEDS);
@@ -58,6 +63,10 @@
   // catch-up: the leader is held back a little, the ones behind get a push (more of both on a climb, where the
   // leader ploughs fresh snow and the others ride in its track; base = the share any follower gets at once)
   const CU = { lead: 0.4, leadK: 0.06, help: 3.0, span: 12, base: 0.2, upLead: 4.5, upHelp: 2.2 };
+  // off the back of the screen (more than viewBack metres behind the leader): an extra push on top of that, growing
+  // with the distance, until the rider is back in the picture. Nobody is moved; far = a last safety net only.
+  const OFF = { base: 3, k: 0.25, max: 8, up: 1.6, far: 140 };
+  G.RACE_OFF = OFF;
   // nobody stops: on a climb a slow nisse kicks along at walking pace; on flat or downhill ground it pushes off
   // with its feet below VPUSH
   const VCRAWL = 2.6, VPUSH = 7.5, PUSH = 3.2;
@@ -67,7 +76,7 @@
   // jumps: the leap just after a crest or lip pushes forward (fwd m/s, the same for every sled) and up (up = share
   // of the sled's jump); landing on a downslope turns a share (land) of the fall into speed; snow friction goes on in
   // the air (airf); each push-off costs a little (cost m/s); a press up to buf seconds before an edge waits for it
-  const LEAP = { fwd: 3.5, up: 0.45, land: 0.6, airf: 1, cost: 0.3, buf: 0.2, reach: 9, low: 3.2 };
+  const LEAP = { fwd: 3.5, up: 0.45, land: 0.6, airf: 1, cost: 0.3, buf: 0.2, reach: 9, low: 3.2 * SPENST };
   G.RACE_LEAP = LEAP;
   G.RACE_CU = CU;          // (objects, so the balance tools can try other numbers)
 
@@ -171,9 +180,11 @@
 
   // ---------- the race ----------
   class Race {
-    // opts: seed, track (0-3), sleds [4 ids], humans [4 bools], grid (seat ids from the front), level, maxSpread
+    // opts: seed, track (0-3), sleds [4 ids], humans [4 bools], grid (seat ids from the front), level,
+    // viewBack (metres from the leader to the back edge of the picture; the camera keeps it up to date)
     constructor(opts) {
-      this.o = opts = Object.assign({ seed: 1, track: 0, sleds: ['ratt', 'kjelke', 'akebrett', 'rumpe'], humans: [false, false, false, false], grid: [0, 1, 2, 3], maxSpread: 32 }, opts || {});
+      this.o = opts = Object.assign({ seed: 1, track: 0, sleds: ['ratt', 'kjelke', 'akebrett', 'rumpe'], humans: [false, false, false, false], grid: [0, 1, 2, 3], viewBack: 32 }, opts || {});
+      if (opts.maxSpread != null && opts.viewBack === 32) opts.viewBack = opts.maxSpread;
       this.seed = opts.seed >>> 0;
       this.track = G.RACE_TRACKS[((opts.track | 0) % 4 + 4) % 4];
       this.X0 = this.track.x0;
@@ -182,7 +193,7 @@
       this.t = buildCourse(this.seed, this.X0, this.L);
       this.gates = [];
       for (let k = 1; k <= G.RACE_GATES; k++) this.gates.push({ k, x: this.X0 + (this.L * k) / (G.RACE_GATES + 1), owner: -1 });
-      this.maxSpread = opts.maxSpread;
+      this.viewBack = opts.viewBack;
       this.time = 0; this.runT = 0;
       this.state = 'wait';           // wait (lined up) -> run -> over
       this.events = [];
@@ -206,7 +217,7 @@
       return {
         seat, S: G.SLEDS[sled] || G.SLEDS.kjelke, human, x: 0, y: 0, px: 0, vx: 0, vy: 0, s: 0, ang: 0, mode: 'wait',
         airT: 0, coyote: 9, jumped: false, buffer: 0, crouch: 0, cool: 0, stun: 0, fin: false, finT: 0,
-        place: 0, gatePts: 0, finPts: 0, pts: 0, gatesWon: [], jumps: 0, bumps: 0, respawns: 0, stomps: 0, flyovers: 0,
+        place: 0, gatePts: 0, finPts: 0, pts: 0, gatesWon: [], jumps: 0, bumps: 0, respawns: 0, stomps: 0, flyovers: 0, off: false, offT: 0, offN: 0, offMax: 0,
         kick: false, kickT: 0.25, kicks: 0, upJump: null, jn: 0, edgeBuf: 0, landT: -9, pb: 0, pt: 0, bumpT: {}, holdT: 0,
       };
     }
@@ -283,7 +294,10 @@
       if (rd.fin || this.state !== 'run') return 0;
       const behind = ld.x - rd.x;
       if (behind < 0.3) return -(CU.lead + CU.leadK * Math.min(Math.max(0, rd.x - ld.x2), 12)) * (up ? CU.upLead : 1);
-      return CU.help * Math.min(1, CU.base + behind / CU.span) * (up ? CU.upHelp : 1);
+      let a = CU.help * Math.min(1, CU.base + behind / CU.span) * (up ? CU.upHelp : 1);
+      const out = behind - this.viewBack;
+      if (out > 0) a += Math.min(OFF.max, OFF.base + OFF.k * out) * (up ? OFF.up : 1);
+      return a;
     }
     step(dt) {
       this.time += dt;
@@ -293,7 +307,14 @@
       this.packV += (ld.v - this.packV) * Math.min(1, dt * 2);
       // heights are measured from the ground under each sled (a long sled behind a short one on a steep slope still
       // meets it)
-      for (const rd of this.riders) { rd.pb = this.lift(rd); rd.pt = rd.pb + rd.S.hgt; rd.px = rd.x; }
+      for (const rd of this.riders) {
+        rd.pb = this.lift(rd); rd.pt = rd.pb + rd.S.hgt; rd.px = rd.x;
+        // off the back of the picture?
+        const off = !rd.fin && ld.x - rd.x > this.viewBack;
+        if (off) { if (!rd.off) { rd.offN++; this.emit('off', rd); } rd.offT += dt; rd.offMax = Math.max(rd.offMax, ld.x - rd.x - this.viewBack); }
+        else if (rd.off) this.emit('back', rd);
+        rd.off = off;
+      }
       for (const rd of this.riders) {
         if (rd.stun > 0) rd.stun -= dt;
         if (rd.holdT > 0) rd.holdT -= dt;
@@ -514,12 +535,12 @@
       }
     }
     checkRear(ld) {
-      const lim = ld.x - this.maxSpread;
+      // a last safety net only (the push off the screen brings riders back long before this)
+      const lim = ld.x - this.viewBack - OFF.far;
       for (const rd of this.riders) {
         if (rd.fin || rd.x >= lim) continue;
-        // back at the rear edge in a puff of snow, a moment slower
         rd.mode = 'ground'; rd.s = Math.max(VPUSH, this.packV); rd.upJump = null;
-        this.place(rd, lim + 5);
+        this.place(rd, ld.x - this.viewBack + 2);
         rd.stun = 0.7; rd.respawns++;
         this.emit('respawn', rd);
       }
@@ -534,7 +555,39 @@
     }
     // points for this race, then finishing order as the tie-break
     standings() { return this.riders.slice().sort((a, b) => b.pts - a.pts || a.place - b.place); }
+
+    // ---------- the network race: the whole moving state as plain numbers (the course is rebuilt from the seed) ----------
+    snap() {
+      return {
+        T: this.time, rT: this.runT, st: this.state, ov: this.over ? 1 : 0, fF: this.firstFinT, pv: this.packV, vb: this.viewBack,
+        or: this.order.slice(), g: this.gates.map((g) => g.owner), fl: this.flyT,
+        r: this.riders.map((rd) => {
+          const a = SNUM.map((k) => rd[k]);
+          a.push(SBOOL.reduce((m, k, i) => m | (rd[k] ? 1 << i : 0), 0), SMODE.indexOf(rd.mode), rd.upJump ? rd.upJump.s : null, rd.upJump ? rd.upJump.a : null, rd.gatesWon.slice(), rd.bumpT);
+          return a;
+        }),
+      };
+    }
+    load(s) {
+      this.time = s.T; this.runT = s.rT; this.state = s.st; this.over = !!s.ov; this.firstFinT = s.fF; this.packV = s.pv; this.viewBack = s.vb;
+      this.order = s.or.slice(); this.flyT = Object.assign({}, s.fl);
+      s.g.forEach((o, i) => { if (this.gates[i]) this.gates[i].owner = o; });
+      s.r.forEach((a, i) => {
+        const rd = this.riders[i], n = SNUM.length;
+        SNUM.forEach((k, j) => { rd[k] = a[j]; });
+        SBOOL.forEach((k, j) => { rd[k] = !!(a[n] & (1 << j)); });
+        rd.mode = SMODE[a[n + 1]] || 'ground';
+        rd.upJump = a[n + 2] == null ? null : { s: a[n + 2], a: a[n + 3] };
+        rd.gatesWon = a[n + 4].slice(); rd.bumpT = Object.assign({}, a[n + 5]);
+      });
+    }
   }
+  const SNUM = ['x', 'y', 'px', 'vx', 'vy', 's', 'ang', 'airT', 'coyote', 'buffer', 'crouch', 'cool', 'stun', 'finT', 'place', 'gatePts', 'finPts', 'pts',
+    'jumps', 'bumps', 'respawns', 'stomps', 'flyovers', 'kickT', 'kicks', 'jn', 'edgeBuf', 'landT', 'pb', 'pt', 'holdT', 'offT', 'offN', 'offMax'];
+  const SBOOL = ['jumped', 'fin', 'kick', 'off'];
+  const SMODE = ['wait', 'ground', 'air'];
+  // metres behind the leader that count as "off the screen" in a network race (the same on every device)
+  G.RACE_NET_VIEW = 36;
   G.Race = Race;
   G.buildRaceCourse = buildCourse;
 

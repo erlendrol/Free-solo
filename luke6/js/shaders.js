@@ -40,7 +40,7 @@ void main() {
 }`,
     fs: `${TONE}
 uniform vec4 u_lp[6]; uniform vec4 u_lc[6];
-uniform sampler2D u_noise; uniform float u_time; uniform vec3 u_cam; uniform float u_emis; uniform float u_mirror; uniform float u_ghost;
+uniform sampler2D u_noise; uniform float u_time; uniform vec3 u_cam; uniform float u_emis; uniform float u_mirror; uniform float u_ghost; uniform vec3 u_ghostCol;
 varying vec3 v_wp; varying vec3 v_n; varying vec3 v_base; varying vec3 v_alb; varying float v_mat; varying vec4 v_fog; varying float v_emis; varying float v_oy;
 void main() {
   if (u_mirror > -900.0 && v_oy < u_mirror - 0.05) discard;
@@ -88,7 +88,7 @@ void main() {
   }
   if (u_mirror > -900.0) c *= 0.55;
   vec3 o = tone(c);
-  if (u_ghost > 0.0) { vec3 V = normalize(u_cam - v_wp); float rim = pow(1.0 - abs(dot(n, V)), 2.0); gl_FragColor = vec4(vec3(0.35, 0.85, 1.0) * (0.12 + rim) * u_ghost, 0.0); return; }
+  if (u_ghost > 0.0) { vec3 V = normalize(u_cam - v_wp); float rim = pow(1.0 - abs(dot(n, V)), 2.0); gl_FragColor = vec4(u_ghostCol * (0.12 + rim) * u_ghost, 0.0); return; }
   gl_FragColor = vec4(mix(o, v_fog.rgb, v_fog.a), 1.0);
 }`,
   };

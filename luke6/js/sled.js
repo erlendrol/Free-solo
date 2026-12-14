@@ -58,9 +58,11 @@
   SK.prism = prism; SK.ball = ball;
 
   // ---------- the sleigh body (everything that does not move) ----------
-  function buildBody(gold) {
+  // pal: { body, side, trim } (the red one by default; the golden sleigh; the colours of players 2-4)
+  function buildBody(pal) {
     const B = mb();
-    const body = gold ? [0.85, 0.62, 0.18] : RED, trim = gold ? [1, 0.92, 0.6] : GOLD, side = gold ? [0.7, 0.5, 0.15] : DRED;
+    pal = pal || {};
+    const body = pal.body || RED, trim = pal.trim || GOLD, side = pal.side || DRED;
     B.mat = 0;
     // runners (both sides): from the low back over the long flat to the curl at the front
     const run = [[-1.6, -0.6], [-1.45, -0.8], [-1.2, -0.88], [1.25, -0.88], [1.55, -0.8], [1.78, -0.55], [1.85, -0.25], [1.72, -0.05], [1.55, -0.12], [1.58, -0.3]];
@@ -220,6 +222,35 @@
     B.cyl([0, -0.05, 0], 0.43, 0.44, 0.08, 14, [0.85, 0.1, 0.08]);
     return B;
   }
+  // ---------- a gate of the race: a ring of light (radius 1, in the x-y plane; scaled to the gate) ----------
+  // stripes of two colours around it; the vertex alpha makes them glow (emissive)
+  function buildRing(c1, c2) {
+    const B = mb(), N = 36, n = 8, R = 1, r = 0.085;
+    for (let i = 0; i < N; i++) {
+      const col = Math.floor(i / 3) % 2 ? c2 : c1;
+      B.need((n + 1) * 2);
+      const base = B.count;
+      for (const a of [i / N * TAU, (i + 1) / N * TAU]) {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        for (let j = 0; j <= n; j++) {
+          const b = j / n * TAU, cb = Math.cos(b), sb = Math.sin(b);
+          B.vWorld((R + r * cb) * ca, (R + r * cb) * sa, r * sb, cb * ca, cb * sa, sb, col);
+        }
+      }
+      for (let j = 0; j < n; j++) B.quadI(base + j, base + n + 1 + j, base + n + 2 + j, base + j + 1);
+    }
+    // four little lamps around it
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + TAU / 8; ball(B, [Math.cos(a) * R, Math.sin(a) * R, 0], 0.16, 0.16, 0.16, [1, 0.95, 0.8, 0.9], 8, 5); }
+    return B;
+  }
+  // the players' colours (duel and race): 1 red (the usual sleigh), 2 blue, 3 green, 4 purple
+  G.PLAYERS = [
+    { name: 'RØD', css: '#ff6a5a', col: [1, 0.36, 0.3] },
+    { name: 'BLÅ', css: '#6aa8ff', col: [0.38, 0.62, 1] },
+    { name: 'GRØNN', css: '#6ee08a', col: [0.4, 0.9, 0.5] },
+    { name: 'LILLA', css: '#c98aff', col: [0.78, 0.52, 1] },
+  ];
+  const PAL = [null, { body: [0.1, 0.24, 0.62], side: [0.05, 0.12, 0.36] }, { body: [0.08, 0.42, 0.16], side: [0.04, 0.24, 0.09] }, { body: [0.4, 0.12, 0.58], side: [0.23, 0.06, 0.34] }];
   // the rope: a unit segment along y (scaled each frame)
   function buildRope() { const B = mb(); B.aabb(-0.022, 0, -0.022, 0.022, 1, 0.022, [0.75, 0.62, 0.42]); return B; }
   // the beacon over a target: vertical light column (fx layout), unit size, scaled by u_model? (built per zone in render)
@@ -227,11 +258,19 @@
   SK.init = function () {
     const E = G.gl3d, M = (B) => E.mesh(B.data());
     SK.mesh = {
-      body: M(buildBody(false)), bodyGold: M(buildBody(true)), pilot: M(buildPilot()), arm: M(buildArm()), lever: M(buildLever()),
+      body: M(buildBody()), bodyGold: M(buildBody({ body: [0.85, 0.62, 0.18], trim: [1, 0.92, 0.6], side: [0.7, 0.5, 0.15] })), pilot: M(buildPilot()), arm: M(buildArm()), lever: M(buildLever()),
       star: M(buildStar()), tree: M(buildTree()), pot: M(buildPot()), rope: M(buildRope()),
       gift: {}, crate: {},
     };
     for (const t in G.TAG) { SK.mesh.gift[t] = M(buildGift(t)); SK.mesh.crate[t] = M(buildCrate(t)); }
+    SK.mesh.bodyCol = PAL.map((p) => (p ? M(buildBody(p)) : SK.mesh.body));
+    // the gates: the next one (gold and warm white), the finish (red and white), later ones (pale), passed ones (faint)
+    SK.mesh.ring = {
+      next: M(buildRing([1, 0.72, 0.2, 0.75], [1, 0.95, 0.8, 0.8])),
+      fin: M(buildRing([1, 0.18, 0.14, 0.75], [1, 0.97, 0.92, 0.8])),
+      later: M(buildRing([0.45, 0.6, 0.95, 0.16], [0.75, 0.85, 1, 0.16])),
+      done: M(buildRing([0.3, 0.8, 0.45, 0.05], [0.5, 0.9, 0.6, 0.05])),
+    };
   };
   SK.cargoMesh = (C) => C.kind === 'gift' ? SK.mesh.gift[C.tag] || SK.mesh.gift.red : C.kind === 'crate' ? SK.mesh.crate[C.tag] || SK.mesh.crate.red : SK.mesh[C.kind];
 })();

@@ -1,9 +1,9 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'luke3-v4';
+const CACHE = 'luke3-v5';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
-  './js/core.js', './js/terrain.js', './js/world.js', './js/race.js', './js/progress.js', './js/art.js', './js/render.js', './js/audio.js',
-  './js/music.js', './js/input.js', './js/ui.js', './js/game.js', './js/scenes.js', './js/racescenes.js', './js/main.js',
+  './js/core.js', './js/terrain.js', './js/world.js', './js/race.js', './js/net.js', './js/progress.js', './js/art.js', './js/render.js', './js/audio.js',
+  './js/music.js', './js/input.js', './js/ui.js', './js/game.js', './js/scenes.js', './js/racescenes.js', './js/racenet.js', './js/main.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 

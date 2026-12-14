@@ -35,7 +35,8 @@
     return c;
   }
 
-  const LP = new Float32Array(24), LC = new Float32Array(24), LP3 = new Float32Array(12), LC3 = new Float32Array(12);
+  const LP = new Float32Array(24), LC = new Float32Array(24), LP3 = new Float32Array(12), LC3 = new Float32Array(12), LPo = new Float32Array(24), LCo = new Float32Array(24);
+  const GHOST = [0.35, 0.85, 1];
   const ZERO24 = new Float32Array(24);
   const tmpM = M.new(), tmpM2 = M.new(), tmpM3 = M.new(), IDENT = M.new();
 
@@ -101,7 +102,7 @@
       const a = this.aurI * 0.25;
       E.u3f(P, 'u_skyCol', ENV.sky[0] + ENV.aur[0] * a + storm * 0.03, ENV.sky[1] + ENV.aur[1] * a + storm * 0.035, ENV.sky[2] + ENV.aur[2] * a + storm * 0.04);
       E.u3v(P, 'u_gndCol', ENV.gnd);
-      E.u1f(P, 'u_emis', this.emis); E.u1f(P, 'u_mirror', -999); E.u1f(P, 'u_ghost', 0);
+      E.u1f(P, 'u_emis', this.emis); E.u1f(P, 'u_mirror', -999); E.u1f(P, 'u_ghost', 0); E.u3v(P, 'u_ghostCol', GHOST);
       E.u1f(P, 'u_fogD', 0.011 * this.fogK); E.u1f(P, 'u_fogY', 0); E.u1f(P, 'u_fogS', 6);
       E.u3v(P, 'u_fogCol', this.fogCol);
       E.u4v(P, 'u_lp', lp); E.u4v(P, 'u_lc', lc);
@@ -117,8 +118,10 @@
       return tmpM3;
     },
     // o: { sled: {x, y, a, yaw, tl, tr, gold, show}, cargo: [{C, x, y, a, show}], rope: [[x, y], ...] | null,
-    //      ghost: {x, y, a, yaw, k} | null, beacons: [{x, y, h, col, a}], lights: [[x, y, z, r, cr, cg, cb] x up to 4],
-    //      shades: [[x, y, w, a]], parts, snow: 0..1, wind }
+    //      ghost: {x, y, a, yaw, k, col} | null, beacons: [{x, y, h, col, a}], lights: [[x, y, z, r, cr, cg, cb] x up to 4],
+    //      shades: [[x, y, w, a]], parts, snow: 0..1, wind,
+    //      others: [{x, y, a, yaw, tl, tr, col, show, lights: [3 lights]}] (the other sleighs of a race),
+    //      gates: [{x, y, r, yaw, kind: 'next' | 'fin' | 'later' | 'done'}] }
     frame(cam, o) {
       const E = G.gl3d, gl = E.gl, L = this.L, Q = G.q();
       const w = G.glCanvas.width, h = G.glCanvas.height;
@@ -188,6 +191,23 @@
         E.u4v(P, 'u_lp', lp2); E.u4v(P, 'u_lc', lc2);
         this.drawSled(P, o.sled);
       }
+      // the other sleighs of a race: each lit by its own flames and lantern, the flash slot, and its nearest lamps
+      for (const s of o.others || []) {
+        if (!s.show) continue;
+        LPo.fill(0); LCo.fill(0);
+        (s.lights || []).slice(0, 3).forEach((l, i) => { LPo.set([l[0], l[1], l[2], l[3]], i * 4); LCo.set([l[4], l[5], l[6], 1], i * 4); });
+        LPo.set(LP.subarray(12, 16), 12); LCo.set(LC.subarray(12, 16), 12);
+        L.nearest(s.x, s.y, 0, 2).forEach((l, i) => { LPo.set([l.p[0], l.p[1], l.p[2], l.r], (4 + i) * 4); LCo.set([l.c[0], l.c[1], l.c[2], 1], (4 + i) * 4); });
+        E.u4v(P, 'u_lp', LPo); E.u4v(P, 'u_lc', LCo);
+        this.drawSled(P, s);
+      }
+      // the gates of a race: rings of light
+      if (o.gates && o.gates.length) {
+        E.u4v(P, 'u_lp', LP); E.u4v(P, 'u_lc', LC);
+        const K = G.SLED.mesh.ring;
+        for (const g of o.gates) { this.model(P, g.x, g.y, 0, 0, g.yaw || 0, g.r); E.draw(K[g.kind] || K.later); }
+        E.m4(P, 'u_model', IDENT);
+      }
       for (const c of o.cargo || []) {
         if (!c.show) continue;
         const near = L.nearest(c.x, c.y, 0, 2), lp2 = LP.slice(0), lc2 = LC.slice(0);
@@ -238,7 +258,7 @@
       E.blend('add'); E.depth(true, false);
       if (o.ghost && o.ghost.k > 0.01) {
         P = this.worldUniforms(this.P.world, ZERO24, ZERO24);
-        E.u1f(P, 'u_ghost', o.ghost.k);
+        E.u1f(P, 'u_ghost', o.ghost.k); E.u3v(P, 'u_ghostCol', o.ghost.col || GHOST);
         this.model(P, o.ghost.x, o.ghost.y, 0, o.ghost.a, o.ghost.yaw);
         E.draw(G.SLED.mesh.body);
         E.draw(G.SLED.mesh.pilot);
@@ -274,7 +294,7 @@
     drawSled(P, s) {
       const E = G.gl3d, K = G.SLED.mesh;
       const m = this.model(P, s.x, s.y, 0, s.a, s.yaw);
-      E.draw(s.gold ? K.bodyGold : K.body);
+      E.draw(s.col != null ? K.bodyCol[s.col] || K.body : s.gold ? K.bodyGold : K.body);
       // the pilot leans a little against the tilt
       const lean = -s.a * 0.25 + (s.lean || 0);
       this.model(P, s.x, s.y, 0, s.a, s.yaw);

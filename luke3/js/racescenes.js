@@ -1,6 +1,8 @@
 'use strict';
 /* NISSERENNET scenes: setup (four seats, one per screen corner), the race (pack camera, corner buttons, star
-   gates, pop-ups), race results, championship standings and the podium with fireworks.
+   gates, pop-ups, markers for riders off the screen), race results, championship standings and the podium with
+   fireworks; the four CPU nisser racing behind the menus; and the race on several devices (racenet.js has the room
+   and the lobby: here the host runs the race and the guests follow it).
    Drawing follows the renderer's rules: cached sprites and quads during the race, vector art only on menus. */
 (function () {
   const G = window.G;
@@ -133,6 +135,32 @@
   }
   G.drawRacer = drawRacer;
 
+  // one seat on the setup screens: its colour and name, the nisse on its sled, the sled's trade-off, and a hint
+  function seatCard(ctx, L, st, sledId, t, hint) {
+    const u = G.u, [cx, cy] = L.pos[st.corner], S = G.SLEDS[sledId];
+    UI().panel(ctx, cx, cy, L.cw, L.ch, 14 * u, 0.72);
+    ctx.fillStyle = st.col; ctx.fillRect(cx + 1, cy + 14 * u, 5 * u, L.ch - 28 * u);
+    const bh = Math.min(46 * u, L.ch * 0.2);
+    const nmax = L.cw * 0.54 - 22 * u;
+    UI().text(ctx, st.name, cx + 16 * u, cy + 8 * u + bh / 2, { size: UI().fitSize(ctx, st.name, Math.min(18 * u, bh * 0.5), nmax, 900), weight: 900, spacing: 1, color: st.light });
+    const py = cy + bh + 14 * u, ph = L.ch - bh - 14 * u - Math.min(64 * u, L.ch * 0.34);
+    const pp = Math.min(ph / 2.1, (L.cw - 100 * u) / 2.4);
+    drawRacer(ctx, cx + L.cw / 2, py + ph * 0.86, pp, st.id, S.id, t);
+    // name, then the trade-off: two bars
+    const by = py + ph + 4 * u, bw = L.cw - 32 * u;
+    UI().text(ctx, S.name, cx + L.cw / 2, by + 8 * u, { size: Math.min(15 * u, L.cw * 0.07), weight: 900, align: 'center', spacing: 1.5 });
+    const bar = (lab, v, y) => {
+      UI().text(ctx, lab, cx + 16 * u, y, { size: 10 * u, weight: 900, spacing: 1.5, color: '#a8b4e0', shadow: false });
+      const x0 = cx + 16 * u + 46 * u, w = bw - 46 * u;
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x0, y - 4 * u, w, 8 * u);
+      ctx.fillStyle = st.col; ctx.fillRect(x0, y - 4 * u, w * v, 8 * u);
+    };
+    bar('BLOKK', S.block, by + 28 * u);
+    bar('HOPP', S.hop, by + 44 * u);
+    if (hint) UI().text(ctx, hint, cx + 16 * u, cy + 8 * u + bh / 2 + Math.min(18 * u, bh * 0.5) * 0.85, { size: UI().fitSize(ctx, hint, 9.5 * u, nmax, 800), weight: 800, color: '#ffe08a', shadow: false });
+  }
+  G.raceSeatCard = seatCard;
+
   // ================= SETUP =================
   G.scenes.raceSetup = G.menuScene({
     enter(p) {
@@ -170,6 +198,7 @@
       const L = (this.L = this.cards());
       const b = [];
       b.push({ x: s.l + 12 * u, y: s.t + 12 * u, w: 110 * u, h: 44 * u, label: 'BACK', icon: 'back', sfx: 'back', action: () => G.setScene(this.backTo), hide: !G.portrait });
+      if (G.portrait) b.push({ x: W - s.r - 112 * u, y: s.t + 12 * u, w: 100 * u, h: 44 * u, label: 'NETT', icon: 'net', fs: 14 * u, action: () => G.setScene('raceNet', { back: 'raceSetup' }) });
       const bh = Math.min(46 * u, L.ch * 0.2);
       for (const st of G.SEATS) {
         const [cx, cy] = L.pos[st.corner];
@@ -186,11 +215,13 @@
       const mk = (o) => b.push(o);
       if (!G.portrait) {
         const x = L.colX + 8 * u, w = L.colW - 16 * u;
-        let y = Math.max(s.t + 96 * u, H * 0.3);
-        const h = 48 * u, gap = 10 * u;
+        let y = Math.max(s.t + 76 * u, H * 0.24);
+        const h = 46 * u, gap = 9 * u;
         mk({ x, y, w, h, fs: 14 * u, label: () => (cfg.mode === 'cup' ? 'MESTERSKAP · 4 RENN' : 'ENKELT RENN'), icon: 'trophy', action: () => { cfg.mode = cfg.mode === 'cup' ? 'single' : 'cup'; saveSetup(cfg); } });
         y += h + gap;
         mk({ x, y, w, h, fs: 14 * u, label: () => 'CPU: ' + G.RACE_LEVELS[cfg.level].name, action: () => { cfg.level = (cfg.level + 1) % 3; saveSetup(cfg); } });
+        y += h + gap;
+        mk({ x, y, w, h, fs: 14 * u, icon: 'net', label: 'PÅ FLERE ENHETER', action: () => G.setScene('raceNet', { back: 'raceSetup' }) });
         y += h + gap * 2;
         mk({ x, y, w, h: 60 * u, big: true, primary: true, icon: 'play', label: 'KJØR!', action: () => this.go() });
         y += 60 * u + gap * 2;
@@ -218,30 +249,9 @@
       const kb = G.input.lastDevice === 'keyboard' || G.input.lastDevice === 'gamepad';
       // the four seats
       for (const st of G.SEATS) {
-        const [cx, cy] = L.pos[st.corner], i = st.id, S = G.SLEDS[cfg.sleds[i]];
-        UI().panel(ctx, cx, cy, L.cw, L.ch, 14 * u, 0.72);
-        ctx.fillStyle = st.col; ctx.fillRect(cx + 1, cy + 14 * u, 5 * u, L.ch - 28 * u);
-        const bh = Math.min(46 * u, L.ch * 0.2);
-        const nmax = L.cw * 0.54 - 22 * u;
-        UI().text(ctx, st.name, cx + 16 * u, cy + 8 * u + bh / 2, { size: UI().fitSize(ctx, st.name, Math.min(18 * u, bh * 0.5), nmax, 900), weight: 900, spacing: 1, color: st.light });
-        const py = cy + bh + 14 * u, ph = L.ch - bh - 14 * u - Math.min(64 * u, L.ch * 0.34);
-        const pp = Math.min(ph / 2.1, (L.cw - 100 * u) / 2.4);
-        drawRacer(ctx, cx + L.cw / 2, py + ph * 0.86, pp, i, S.id, t);
-        // name, then the trade-off: two bars
-        const by = py + ph + 4 * u, bw = L.cw - 32 * u;
-        UI().text(ctx, S.name, cx + L.cw / 2, by + 8 * u, { size: Math.min(15 * u, L.cw * 0.07), weight: 900, align: 'center', spacing: 1.5 });
-        const bar = (lab, v, y) => {
-          UI().text(ctx, lab, cx + 16 * u, y, { size: 10 * u, weight: 900, spacing: 1.5, color: '#a8b4e0', shadow: false });
-          const x0 = cx + 16 * u + 46 * u, w = bw - 46 * u;
-          ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x0, y - 4 * u, w, 8 * u);
-          ctx.fillStyle = st.col; ctx.fillRect(x0, y - 4 * u, w * v, 8 * u);
-        };
-        bar('BLOKK', S.block, by + 28 * u);
-        bar('HOPP', S.hop, by + 44 * u);
-        if (cfg.humans[i]) {
-          const key = humansOf(cfg).length === 1 ? 'TAP ANYWHERE · ANY KEY' : 'CORNER ' + { bl: '↙', br: '↘', tl: '↖', tr: '↗' }[st.corner] + ' · KEY ' + st.keyName;
-          UI().text(ctx, key, cx + 16 * u, cy + 8 * u + bh / 2 + Math.min(18 * u, bh * 0.5) * 0.85, { size: UI().fitSize(ctx, key, 9.5 * u, nmax, 800), weight: 800, color: '#ffe08a', shadow: false });
-        }
+        const i = st.id;
+        const key = !cfg.humans[i] ? null : humansOf(cfg).length === 1 ? 'TAP ANYWHERE · ANY KEY' : 'CORNER ' + { bl: '↙', br: '↘', tl: '↖', tr: '↗' }[st.corner] + ' · KEY ' + st.keyName;
+        seatCard(ctx, L, st, cfg.sleds[i], t, key);
       }
       for (let k = 0; k < this.buttons.length; k++) {
         const b = this.buttons[k];
@@ -259,6 +269,7 @@
     reset(race) {
       const R = Rn(), lead = race.riders.reduce((a, b) => (b.x > a.x ? b : a));
       R.reset({ r: { x: lead.x - 4, y: lead.y } });
+      R.owner = race;
       R.cam.z = 0.8; R.cam.ppm = R.basePPM() * 0.8;
       for (const rd of race.riders) { rd.scarf = null; rd.pom = { a: 0, v: 0 }; }
     },
@@ -293,8 +304,11 @@
       c.vx = (c.x - px) / Math.max(dt, 1e-3);
       c.ySlow += (c.y - c.ySlow) * Math.min(1, dt * 0.35);
       if (c.shake > 0) { c.shake = Math.max(0, c.shake - dt * 3); const a = c.shake * 6; c.sx = (Math.random() - 0.5) * a; c.sy = (Math.random() - 0.5) * a; } else { c.sx = 0; c.sy = 0; }
-      // what still fits at the widest zoom decides where "off the back" is
-      race.maxSpread = Math.max(18, W / (bp * zmin(bp)) - AHEAD - BEHIND - 1.5);
+      // what still fits at the widest zoom decides where "off the back" is (a network race has one number for all)
+      if (!race.netView) race.viewBack = Math.max(18, W / (bp * zmin(bp)) - AHEAD - BEHIND - 1.5);
+      // a guest's riders are drawn where they were before the host's latest snapshot, sliding over in a moment
+      const ko = Math.exp(-dt * 10);
+      for (const rd of race.riders) if (rd.rox || rd.roy) { rd.rox *= ko; rd.roy *= ko; if (Math.abs(rd.rox) + Math.abs(rd.roy) < 1e-3) { rd.rox = 0; rd.roy = 0; } }
       // snow from the runners, scarves, hat tips
       for (const rd of race.riders) {
         if (!rd.pom) rd.pom = { a: 0, v: 0 };
@@ -314,7 +328,42 @@
       R.stepSnow(dt);
     },
     draw(ctx, race) {
-      Rn().draw(ctx, { t: race.t, r: race.riders[0], av: null }, { drawRiders: (cx) => this.fg(cx, race) });
+      const rs = race.riders, sv = rs.map((rd) => [rd.x, rd.y]);
+      for (const rd of rs) if (rd.rox || rd.roy) { rd.x += rd.rox; rd.y += rd.roy; }
+      Rn().draw(ctx, { t: race.t, r: rs[0], av: null }, { drawRiders: (cx) => this.fg(cx, race) });
+      rs.forEach((rd, i) => { rd.x = sv[i][0]; rd.y = sv[i][1]; });
+    },
+    // riders outside the picture: a marker in their colour at the edge, pointing at them, with how far behind the
+    // leader they are; one being pushed back into the race glows
+    edges(ctx, race, B) {
+      const R = Rn(), u = G.u, W = G.W, H = G.H, s = G.safe, ld = race.lead(), S = G.art.spr;
+      for (const rd of race.riders) {
+        if (rd.fin) continue;
+        const [sx, sy] = R.toS(rd.x + (rd.rox || 0), rd.y + (rd.roy || 0) - rd.S.hgt * 0.5);
+        const behind = sx < -4 * u, above = sy < -4 * u;
+        if (!behind && !above) continue;
+        const st = G.SEATS[rd.seat], r = 15 * u;
+        let x, y, ang;
+        if (behind) { x = s.l + r + 10 * u; y = G.clamp(sy, s.t + B + 44 * u, H - s.b - B - 44 * u); ang = Math.PI; }
+        else { x = G.clamp(sx, s.l + B + 44 * u, W - s.r - B - 44 * u); y = s.t + 62 * u; ang = -Math.PI / 2; }
+        if (rd.off) {
+          const k = 0.6 + 0.4 * Math.sin(R.t * 12 + rd.seat);
+          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 * k;
+          ctx.drawImage(S.warm, x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
+          ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        }
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(x + ca * (r + 10 * u), y + sa * (r + 10 * u));
+        ctx.lineTo(x + ca * (r - 2 * u) - sa * 8 * u, y + sa * (r - 2 * u) + ca * 8 * u);
+        ctx.lineTo(x + ca * (r - 2 * u) + sa * 8 * u, y + sa * (r - 2 * u) - ca * 8 * u);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = st.col; ctx.fill();
+        ctx.lineWidth = 2.2 * u; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+        const d = Math.max(0, Math.round(ld.x - rd.x));
+        UI().text(ctx, behind ? String(d) : '↑', x, y + 0.5, { size: (d > 99 ? 10 : 12) * u, weight: 900, align: 'center', shadow: false });
+        if (behind && rd.off) UI().text(ctx, '»', x + r + 9 * u, y, { size: 18 * u, weight: 900, align: 'center', color: st.light, alpha: 0.6 + 0.4 * Math.sin(R.t * 12), shadow: false });
+      }
     },
     fg(ctx, race) {
       this.drawGates(ctx, race);
@@ -416,31 +465,85 @@
     },
   });
 
+  // ---------- four CPU nisser racing behind the title and the menus ----------
+  const shuffled = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  G.raceAttract = {
+    race: null, bots: null, endT: 0,
+    ensure(force) {
+      if (!this.race || force || this.endT > 3) this.make();
+      if (Rn().owner !== this.race) RV.reset(this.race);
+    },
+    make() {
+      const R = (this.race = new G.Race({ seed: (Math.random() * 4294967295) >>> 0, track: Math.floor(Math.random() * 4), sleds: shuffled(G.SLED_ORDER.slice()), grid: shuffled([0, 1, 2, 3]), viewBack: 40 }));
+      this.bots = [0, 1, 2, 3].map((i) => new G.RaceBot(R, i, 2));
+      R.start();
+      // join the race a few seconds in, with the pack under way
+      const n = 240 + Math.floor(Math.random() * 900);
+      for (let i = 0; i < n && !R.over; i++) { for (const b of this.bots) b.update(); R.update(1 / 60); }
+      R.events.length = 0;
+      this.endT = 0;
+      RV.reset(R);
+    },
+    update(dt) {
+      this.ensure();
+      const R = this.race, Rd = Rn();
+      for (const b of this.bots) b.update();
+      R.update(dt);
+      for (const e of R.events) {
+        if (e.type === 'gate') Rd.burst(e.gx, R.t.h(e.gx) - 4.75, 'star', 10);
+        else if (e.type === 'land' && e.impact > 4) Rd.spray(e.x, e.y, 6, 0, -3, 4, 0.12, 0.7, 'snow');
+        else if (e.type === 'finish' && e.place === 1) Rd.burst(e.x, e.y - 2, 'confetti', 30);
+      }
+      R.events.length = 0;
+      if (R.over) this.endT += dt;
+      RV.update(dt, R);
+    },
+    draw(ctx) { RV.draw(ctx, this.race); },
+  };
+
+  // a new race or championship, and where the next race is run and in what order the riders line up
+  G.newRaceCup = (mode) => { const cup = mode === 'cup'; return { cup, n: cup ? 4 : 1, k: 0, totals: [0, 0, 0, 0], wins: [0, 0, 0, 0], placeSum: [0, 0, 0, 0], done: false }; };
+  G.raceStartPlan = function (cup) {
+    let track;
+    if (cup.cup) track = cup.k;
+    else { track = ((G.store.get('raceTrack', -1) | 0) + 1) % 4; G.store.set('raceTrack', track); }
+    // the first race starts in a random order; later ones put the leader of the standings at the back
+    let grid = shuffled([0, 1, 2, 3]);
+    if (cup.cup && cup.k > 0) grid = [0, 1, 2, 3].sort((a, b) => cup.totals[a] - cup.totals[b] || b - a);
+    return { track, grid, seed: (Math.random() * 4294967295) >>> 0 };
+  };
+
   const S = (G.scenes.race = G.menuScene({
+    // p.cfg / p.newCup: a race on this device; p.net: the host's start message (a race on several devices)
     enter(p) {
-      if (p.cfg) this.cfg = p.cfg;
-      if (!this.cfg) this.cfg = G.loadRaceSetup();
-      if (p.newCup || !this.cup) this.newCup();
-      this.startRace();
+      p = p || {};
+      this.net = p.net ? G.raceNet : null;
+      this.lost = null; this.paused = false;
+      if (this.net) {
+        const m = p.net;
+        this.cfg = { sleds: m.sleds.slice(), humans: m.kinds.map((k) => k !== 'cpu'), mode: m.cup.cup ? 'cup' : 'single', level: m.level };
+        this.mine = this.net.mySeats();
+        this.cup = this.net.host ? this.net.cup : JSON.parse(JSON.stringify(m.cup));
+        this.startRace(m);
+      } else {
+        this.mine = null;
+        if (p.cfg) this.cfg = p.cfg;
+        if (!this.cfg) this.cfg = G.loadRaceSetup();
+        if (p.newCup || !this.cup) this.newCup();
+        this.startRace();
+      }
       G.wakeLock.acquire();
       Rn().setDof(true);
     },
     exit() { G.audio.quiet(); G.wakeLock.release(); Rn().setDof(false); },
-    newCup() {
-      const cup = this.cfg.mode === 'cup';
-      this.cup = { cup, n: cup ? 4 : 1, k: 0, totals: [0, 0, 0, 0], wins: [0, 0, 0, 0], placeSum: [0, 0, 0, 0], done: false };
-    },
-    startRace() {
-      const cfg = this.cfg, cup = this.cup;
-      let track;
-      if (cup.cup) track = cup.k;
-      else { track = ((G.store.get('raceTrack', -1) | 0) + 1) % 4; G.store.set('raceTrack', track); }
-      // the first race starts in a random order; later ones put the leader of the standings at the back
-      let grid = [0, 1, 2, 3];
-      for (let i = 3; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [grid[i], grid[j]] = [grid[j], grid[i]]; }
-      if (cup.cup && cup.k > 0) grid = [0, 1, 2, 3].sort((a, b) => cup.totals[a] - cup.totals[b] || b - a);
-      this.race = new G.Race({ seed: (Math.random() * 4294967295) >>> 0, track, sleds: cfg.sleds, humans: cfg.humans, grid, maxSpread: 32 });
-      this.bots = [0, 1, 2, 3].filter((i) => !cfg.humans[i]).map((i) => new G.RaceBot(this.race, i, cfg.level));
+    newCup() { this.cup = G.newRaceCup(this.cfg.mode); },
+    startRace(m) {
+      const cfg = this.cfg, cup = this.cup, P = m || G.raceStartPlan(cup);
+      this.race = new G.Race({ seed: P.seed, track: P.track, sleds: cfg.sleds, humans: cfg.humans, grid: P.grid, viewBack: m ? G.RACE_NET_VIEW : 32 });
+      // on several devices the CPU riders live on the host; the guests see their presses
+      const botsHere = !this.net || this.net.host;
+      this.bots = botsHere ? [0, 1, 2, 3].filter((i) => !cfg.humans[i]).map((i) => new G.RaceBot(this.race, i, cfg.level)) : [];
+      if (this.net) this.netStart(m);
       this.state = 'count'; this.countT = 0; this.lastCount = -1;
       this.pops = []; this.ticker = null; this.paused = false; this.overT = 0; this.flash = [0, 0, 0, 0];
       this.result = null; this.fw = [];
@@ -452,7 +555,8 @@
       this.layout();
     },
     onResize() { this.layout(); },
-    humans() { return humansOf(this.cfg); },
+    // the seats played on this device
+    humans() { return this.net ? this.mine.slice() : humansOf(this.cfg); },
 
     layout() {
       const u = G.u, W = G.W, H = G.H, s = G.safe;
@@ -460,14 +564,19 @@
       const pb = 40 * u;
       this.pauseBtn = { x: W / 2 - pb / 2, y: s.t + 30 * u, w: pb, h: pb, icon: 'pause', round: true, action: () => this.pause() };
       this.buttons = [];
-      if (this.paused) {
+      const guest = this.net && !this.net.host;
+      if (this.lost) {
+        const bw = Math.min(300 * u, W - 40), bh = 50 * u;
+        this.buttons = [{ x: (W - bw) / 2, y: H / 2 + 30 * u, w: bw, h: bh, label: 'MENY', primary: true, icon: 'back', sfx: 'back', action: () => this.toMenu() }];
+        this.focus = 0;
+      } else if (this.paused) {
         const bw = Math.min(300 * u, W - 40), bh = 50 * u, x = (W - bw) / 2, gap = 10 * u;
         const items = [
           { label: 'FORTSETT', primary: true, icon: 'play', action: () => this.resume() },
-          { label: 'START PÅ NYTT', icon: 'restart', action: () => { this.paused = false; this.startRace(); } },
+          this.net ? null : { label: 'START PÅ NYTT', icon: 'restart', action: () => { this.paused = false; this.startRace(); } },
           { label: () => 'MUSIC: ' + (G.settings.music ? 'ON' : 'OFF'), icon: 'music', action: () => { G.settings.music = !G.settings.music; G.saveSettings(); G.audio.applyVolumes(); } },
-          { label: 'MENY', icon: 'back', sfx: 'back', action: () => G.setScene('title') },
-        ];
+          { label: this.net ? 'FORLAT RENNET' : 'MENY', icon: 'back', sfx: 'back', action: () => this.toMenu() },
+        ].filter(Boolean);
         const tot = items.length * bh + (items.length - 1) * gap;
         let y = Math.max(s.t + 70 * u, (H - tot) / 2 + 20 * u);
         this.buttons = items.map((it) => { const b = Object.assign({ x, y, w: bw, h: bh }, it); y += bh + gap; return b; });
@@ -480,9 +589,15 @@
         const primary = this.state === 'podium' ? { label: 'NYTT MESTERSKAP', action: () => this.rematch() }
           : !cup.cup ? { label: 'NYTT RENN', action: () => this.rematch() }
             : last ? { label: 'PALLEN', action: () => this.toPodium() } : { label: 'NESTE RENN', action: () => this.nextRace() };
+        if (guest) {
+          // the host decides what comes next: a guest can only leave
+          this.buttons = [{ x: P.x + 24 * u, y, w: bw, h: bh, label: 'FORLAT', icon: 'back', sfx: 'back', fs: 13 * u, action: () => this.toMenu() }];
+          this.btnTop = y; this.focus = 0;
+          return;
+        }
         this.buttons = [
-          { x: P.x + 24 * u, y, w: bw, h: bh, label: 'MENY', icon: 'back', sfx: 'back', fs: 13 * u, action: () => G.setScene('title') },
-          { x: P.x + 24 * u + bw + gap, y, w: bw, h: bh, label: 'OPPSETT', icon: 'gear', fs: 13 * u, action: () => G.setScene('raceSetup') },
+          { x: P.x + 24 * u, y, w: bw, h: bh, label: 'MENY', icon: 'back', sfx: 'back', fs: 13 * u, action: () => this.toMenu() },
+          { x: P.x + 24 * u + bw + gap, y, w: bw, h: bh, label: 'OPPSETT', icon: 'gear', fs: 13 * u, action: () => (this.net ? this.net.toLobby() : G.setScene('raceSetup')) },
           Object.assign(narrow ? { x: P.x + 24 * u, y: y - bh - gap, w: P.w - 48 * u, h: bh } : { x: P.x + 24 * u + 2 * (bw + gap), y, w: bw, h: bh }, { primary: true, icon: 'play', fs: 13 * u }, primary),
         ];
         this.btnTop = narrow ? y - bh - gap : y;
@@ -496,19 +611,26 @@
     },
 
     // ---------- state changes ----------
-    pause() { if (this.state !== 'run' && this.state !== 'count') return; this.paused = true; G.audio.quiet(); this.layout(); },
+    // on several devices the race goes on during the pause menu (nobody can stop it for the others)
+    pause() { if (this.state !== 'run' && this.state !== 'count') return; this.paused = true; if (!this.net) G.audio.quiet(); this.layout(); },
     resume() { this.paused = false; this.layout(); },
-    onHide() { this.pause(); },
-    onBack() { if (this.state === 'results' || this.state === 'podium') { G.setScene('title'); return; } if (this.paused) this.resume(); else this.pause(); },
-    rematch() { this.newCup(); this.startRace(); },
-    nextRace() { this.cup.k++; this.startRace(); },
-    toPodium() { this.state = 'podium'; this.overT = 0; this.fw = []; this.fwT = 0; G.audio.sfx('levelup'); this.layout(); },
-    finishRace() {
+    onHide() { if (!this.net) this.pause(); },
+    onBack() { if (this.lost || this.state === 'results' || this.state === 'podium') { this.toMenu(); return; } if (this.paused) this.resume(); else this.pause(); },
+    toMenu() { if (this.net) { this.net.close(); this.net = null; } G.setScene('title'); },
+    rematch() { if (this.net) { this.net.newCup(); this.net.startRace(); return; } this.newCup(); this.startRace(); },
+    nextRace() { this.cup.k++; if (this.net) { this.net.startRace(); return; } this.startRace(); },
+    toPodium() {
+      if (this.net && this.net.host) this.net.room.broadcast({ t: 'podium' });
+      this.state = 'podium'; this.overT = 0; this.fw = []; this.fwT = 0; G.audio.sfx('levelup'); this.layout();
+    },
+    // fromHost: a guest gets the totals from the host instead of adding them up itself
+    finishRace(fromHost) {
       const race = this.race, cup = this.cup;
       const rows = race.standings().map((rd) => ({ seat: rd.seat, sled: rd.S.id, place: rd.place, gates: rd.gatePts, fin: rd.finPts, pts: rd.pts }));
-      for (const r of rows) { cup.totals[r.seat] += r.pts; cup.placeSum[r.seat] += r.place; if (r.place === 1) cup.wins[r.seat]++; }
+      if (!fromHost) for (const r of rows) { cup.totals[r.seat] += r.pts; cup.placeSum[r.seat] += r.place; if (r.place === 1) cup.wins[r.seat]++; }
       this.result = { rows, order: race.order.slice() };
       if (cup.k >= cup.n - 1) cup.done = true;
+      if (this.net && this.net.host) this.net.room.broadcast({ t: 'res', cup });
       this.state = 'results'; this.overT = 0;
       G.audio.fadeOutSong(1.2);
       setTimeout(() => { if (G.sceneName === 'race' && this.state === 'results') G.audio.playSong(G.music.over); }, 1000);
@@ -525,11 +647,19 @@
       if (hs.length === 1) return hs[0];
       const corner = (y < G.H / 2 ? 't' : 'b') + (x < G.W / 2 ? 'l' : 'r');
       const st = G.SEATS.find((q) => q.corner === corner);
-      return st && this.cfg.humans[st.id] ? st.id : -1;
+      return st && hs.indexOf(st.id) >= 0 ? st.id : -1;
     },
     jumpSeat(seat) {
-      if (seat < 0) return;
+      if (seat < 0 || this.lost) return;
       this.flash[seat] = 0.18;
+      if (this.net && !this.net.host) {
+        // a guest jumps at once on its own screen and tells the host; until the host's snapshots show the press,
+        // it is pressed again after each one (see loadSnap)
+        this.pn[seat]++;
+        this.pend.push({ n: this.pn[seat], T: this.race.time, seat });
+        if (this.pend.length > 40) this.pend.shift();
+        this.net.room.toHost({ t: 'p', s: seat });
+      }
       this.race.press(seat);
     },
     onPointerDown(ptr) {
@@ -542,7 +672,7 @@
       if (ptr.pause) { if (!cancel) { G.audio.sfx('select'); this.pause(); } return; }
       if (ptr.menu) {
         const hit = this.menuUp(ptr, cancel);
-        if (!hit && !cancel && !this.paused && this.overT > 0.8) this.buttons[this.buttons.length - 1].action();
+        if (!hit && !cancel && !this.paused && !this.lost && this.overT > 0.8 && !(this.net && !this.net.host)) this.buttons[this.buttons.length - 1].action();
       }
     },
     keySeat(code, info) {
@@ -554,17 +684,18 @@
       }
       const st = G.SEATS.find((q) => q.key === code);
       if (hs.length === 1 && (st || code === 'KeyW' || code === 'NumpadEnter')) return hs[0];
-      return st && this.cfg.humans[st.id] ? st.id : -1;
+      return st && hs.indexOf(st.id) >= 0 ? st.id : -1;
     },
     onKey(code, down, info) {
+      if (this.lost) { this.menuKey(code, down); return; }
       if ((code === 'KeyP' || code === 'Escape') && down) {
-        if (this.state === 'results' || this.state === 'podium') { if (code === 'Escape') G.setScene('title'); return; }
+        if (this.state === 'results' || this.state === 'podium') { if (code === 'Escape') this.toMenu(); return; }
         if (this.paused) this.resume(); else this.pause();
         return;
       }
       if (this.paused || this.state === 'results' || this.state === 'podium') {
         if (this.menuKey(code, down)) return;
-        if (down && (code === 'Space' || code === 'GpA') && this.overT > 0.8 && !this.paused) this.buttons[this.buttons.length - 1].action();
+        if (down && (code === 'Space' || code === 'GpA') && this.overT > 0.8 && !this.paused && !(this.net && !this.net.host)) this.buttons[this.buttons.length - 1].action();
         return;
       }
       const seat = this.keySeat(code, info);
@@ -574,17 +705,112 @@
       if (!down) this.keyHeld[k] = false;
     },
 
+    // ---------- several devices ----------
+    // The host runs the real race: its own players, the CPU riders and the guests' presses (as they arrive). Every
+    // press goes straight out to everyone, and 20 times a second a snapshot of the whole race. A guest runs its own
+    // copy of the race from the same seed and the presses, and when a snapshot arrives it takes it over and runs it
+    // forward to the host's "now" (the time the message spent on the way), pressing its own presses again that the
+    // host had not got yet. Points (gates, the finish) only come from the host.
+    netStart(m) {
+      const N = this.net, R = this.race;
+      this.at = m.at; this.snapT = 0; this.lastSnapH = -1; this.hostOver = false;
+      this.pend = []; this.pn = [0, 0, 0, 0]; this.pc = [0, 0, 0, 0];
+      R.netView = true;
+      if (N.host) {
+        const press = (this.press0 = R.press.bind(R));
+        R.press = (seat) => { press(seat); N.room.broadcast({ t: 'p', s: seat }); };
+        N.room.locked = true;                 // nobody joins in the middle of a race
+      }
+    },
+    netTick(dt) {
+      this.snapT -= dt;
+      if (this.snapT > 0) return;
+      this.snapT = 0.05;
+      this.net.room.broadcast({ t: 's', h: this.net.room.now(), s: this.race.snap(), pc: this.pc }, true);
+    },
+    onNet(id, m) {
+      const N = this.net, R = this.race;
+      if (!N || !R) return;
+      if (N.host) {
+        if (m.t === 'p') {
+          const seat = N.seatOf(id);
+          if (seat < 0) return;
+          this.pc[seat]++;
+          this.flash[seat] = 0.18;
+          this.press0(seat);
+          N.room.broadcast({ t: 'p', s: seat }, false, id);
+        }
+        return;
+      }
+      switch (m.t) {
+        case 'p': if (this.mine.indexOf(m.s) < 0) { R.press(m.s); this.flash[m.s] = 0.18; } break;
+        case 's': this.loadSnap(m); break;
+        case 'e': m.e.net = true; this.onEvent(m.e); break;
+        case 'over':
+          R.load(m.s); R.events.length = 0; this.hostOver = true;
+          if (this.state === 'count' || this.state === 'run') { this.state = 'done'; this.overT = 0; }
+          break;
+        case 'res':
+          if (!this.hostOver) break;
+          this.cup = m.cup;
+          this.finishRace(true);
+          break;
+        case 'podium': if (this.state === 'results') this.toPodium(); break;
+        case 'cpu': this.cfg.humans[m.s] = false; R.riders[m.s].human = false; break;
+        default: break;
+      }
+    },
+    loadSnap(m) {
+      const R = this.race, N = this.net;
+      if (this.hostOver || m.h <= this.lastSnapH) return;          // the fast channel may deliver out of order
+      this.lastSnapH = m.h;
+      const old = R.riders.map((rd) => [rd.x, rd.y]);
+      R.load(m.s);
+      if (this.state === 'count' && R.state === 'run') { this.state = 'run'; this.countT = 2.4; }
+      // run it forward to now, pressing again what the host had not had yet when it took the snapshot
+      const T1 = R.time + G.clamp((N.room.now() - m.h) / 1000, 0, 0.25);
+      this.pend = this.pend.filter((q) => q.n > (m.pc[q.seat] || 0));
+      for (const q of this.pend) {
+        if (q.T > R.time && q.T < T1) R.update(q.T - R.time);
+        R.press(q.seat);
+      }
+      if (T1 > R.time + 1e-6) R.update(T1 - R.time);
+      R.events.length = 0;
+      // where the riders were drawn a moment ago: slide over from there (unless it is far)
+      R.riders.forEach((rd, i) => {
+        const dx = old[i][0] - rd.x + (rd.rox || 0), dy = old[i][1] - rd.y + (rd.roy || 0);
+        if (dx * dx + dy * dy < 16) { rd.rox = dx; rd.roy = dy; } else { rd.rox = 0; rd.roy = 0; }
+      });
+    },
+    // the host: a guest has gone, a CPU rider takes the seat
+    onNetLeave(seat) {
+      if (!this.race || seat < 0) return;
+      this.cfg.humans[seat] = false;
+      this.race.riders[seat].human = false;
+      if (this.state === 'count' || this.state === 'run') this.bots.push(new G.RaceBot(this.race, seat, this.cfg.level));
+      this.net.room.broadcast({ t: 'cpu', s: seat });
+      this.ticker = { text: G.SEATS[seat].name + ' FALT UT · CPU TAR OVER', col: G.SEATS[seat].light, t: 0 };
+    },
+    // a guest: the host is gone
+    onNetLost() {
+      this.net = null;
+      this.lost = true; this.paused = false;
+      G.audio.quiet();
+      this.layout();
+    },
+
     // ---------- update ----------
     update(dt) {
-      if (this.paused) return;
-      const race = this.race;
+      if ((this.paused && !this.net) || this.lost) return;
+      const race = this.race, N = this.net, guest = N && !N.host;
       for (let i = 0; i < 4; i++) if (this.flash[i] > 0) this.flash[i] -= dt;
       if (this.banner) { this.banner.t += dt; if (this.banner.t > 3.4) this.banner = null; }
       if (this.ticker) { this.ticker.t += dt; if (this.ticker.t > 2.4) this.ticker = null; }
       if (this.state === 'count') {
-        this.countT += dt;
+        // on several devices everyone counts down to the same moment on the host's clock
+        if (N) this.countT = 2.4 - (this.at - N.room.now()) / 1000; else this.countT += dt;
         const k = Math.floor(this.countT / 0.8);
-        if (k !== this.lastCount && k <= 2) { this.lastCount = k; G.audio.sfx('blip'); }
+        if (this.countT >= 0 && k !== this.lastCount && k <= 2) { this.lastCount = k; G.audio.sfx('blip'); }
         if (this.countT >= 2.4) { this.state = 'run'; race.start(); }
       }
       if (this.state === 'run' || this.state === 'done') {
@@ -592,9 +818,14 @@
         race.update(dt);
         for (const e of race.events) this.onEvent(e);
         race.events.length = 0;
-        if (this.state === 'run' && race.over) { this.state = 'done'; this.overT = 0; }
+        if (N && N.host && this.state === 'run') this.netTick(dt);
+        // a guest's race is over when the host says so
+        if (this.state === 'run' && race.over && !guest) {
+          this.state = 'done'; this.overT = 0;
+          if (N) N.room.broadcast({ t: 'over', s: race.snap() });
+        }
       }
-      if (this.state === 'done') { this.overT += dt; if (this.overT > 1.6) this.finishRace(); }
+      if (this.state === 'done') { this.overT += dt; if (this.overT > 1.6 && !guest) this.finishRace(); }
       else if (this.state === 'results' || this.state === 'podium') this.overT += dt;
       RV.update(this.state === 'results' || this.state === 'podium' ? dt * 0.3 : dt, race);
       for (const p of this.pops) p.t += dt;
@@ -614,6 +845,10 @@
     pop(text, col, seat, size, life) { this.pops.push({ text, col, seat, size: size || 1, t: 0, life: life || 1.3 }); if (this.pops.length > 10) this.pops.shift(); },
     onEvent(e) {
       const race = this.race, R = Rn(), A = G.audio;
+      if (this.net && (e.type === 'gate' || e.type === 'finish' || e.type === 'respawn')) {
+        if (!this.net.host && !e.net) return;                     // the guest's own copy only guesses these
+        if (this.net.host) this.net.room.broadcast({ t: 'e', e });
+      }
       const rd = e.seat >= 0 ? race.riders[e.seat] : null, st = rd ? G.SEATS[rd.seat] : null;
       const u = this.pan(e.x);
       switch (e.type) {
@@ -655,7 +890,16 @@
       if (this.state === 'results') { this.drawResults(ctx); return; }
       if (this.state === 'podium') { this.drawPodium(ctx); return; }
       this.drawHud(ctx);
-      if (this.state === 'count') {
+      if (this.lost) {
+        UI().dim(ctx, 0.6);
+        UI().text(ctx, 'MISTET KONTAKTEN MED VERTEN', W / 2, H / 2 - 40 * u, { size: UI().fitSize(ctx, 'MISTET KONTAKTEN MED VERTEN', 24 * u, W - 40, 900), weight: 900, align: 'center', spacing: 2 });
+        UI().text(ctx, 'verten har gått ut av rennet, eller nettet falt bort', W / 2, H / 2 - 8 * u, { size: 13 * u, weight: 700, align: 'center', color: '#c8d4ff' });
+        this.drawButtons(ctx);
+        return;
+      }
+      if (this.state === 'count' && this.countT < 0) {
+        UI().text(ctx, 'KLAR?', W / 2, H * 0.42, { size: 54 * u, weight: 900, align: 'center', sd: 3 });
+      } else if (this.state === 'count') {
         const k = 3 - Math.floor(this.countT / 0.8), f = (this.countT % 0.8) / 0.8;
         const txt = k > 0 ? String(k) : 'KJØR!';
         UI().text(ctx, txt, W / 2, H * 0.42, { size: (k > 0 ? 80 : 60) * u * (1.2 - f * 0.25), weight: 900, align: 'center', alpha: 1 - f * 0.5, sd: 3 });
@@ -685,6 +929,7 @@
     },
     drawHud(ctx) {
       const u = G.u, W = G.W, H = G.H, s = G.safe, race = this.race, cup = this.cup;
+      RV.edges(ctx, race, this.B);
       // progress along the course: gates, the finish and a dot per rider
       const bw = Math.min(W * 0.44, 420 * u), bx = (W - bw) / 2, by = s.t + 16 * u;
       UI().fillRR(ctx, bx - 12 * u, by - 10 * u, bw + 24 * u, 20 * u, 10 * u, 'rgba(8,14,44,0.55)');
@@ -704,17 +949,19 @@
       ctx.globalAlpha = 0.8; UI().button(ctx, this.pauseBtn, false, false); ctx.globalAlpha = 1;
       // the four corners: who is who, the jump button, points
       const B = this.B;
+      const mine = this.humans();
       for (const st of G.SEATS) {
-        const rd = race.riders[st.id], human = this.cfg.humans[st.id];
+        const rd = race.riders[st.id], human = this.cfg.humans[st.id], here = mine.indexOf(st.id) >= 0;
         const left = st.corner[1] === 'l', top = st.corner[0] === 't';
-        const Bs = human ? B : B * 0.7;
+        const Bs = here ? B : B * 0.7;
         const x = left ? s.l + 10 * u : W - s.r - 10 * u - Bs, y = top ? s.t + 10 * u : H - s.b - 10 * u - Bs;
         ctx.drawImage(cornerPic(st.id, rd.S.id, B, this.flash[st.id] > 0, human), x, y, Bs, Bs);
         const tx = left ? x + Bs + 8 * u : x - 8 * u, al = left ? 'left' : 'right';
         const pts = rd.gatePts + rd.finPts;
         UI().text(ctx, st.name, tx, y + Bs * 0.32, { size: 13 * u, weight: 900, spacing: 1, align: al, color: st.light });
         UI().text(ctx, '★ ' + pts + (cup.cup ? '   Σ ' + (cup.totals[st.id] + pts) : ''), tx, y + Bs * 0.66, { size: 14 * u, weight: 900, align: al, color: '#ffe08a' });
-        if (human && G.input.lastDevice === 'keyboard' && this.humans().length > 1) UI().text(ctx, 'KEY ' + st.keyName, tx, y + Bs * 0.94, { size: 11 * u, weight: 800, align: al, color: '#c8d4ff', shadow: false });
+        if (here && G.input.lastDevice === 'keyboard' && mine.length > 1) UI().text(ctx, 'KEY ' + st.keyName, tx, y + Bs * 0.94, { size: 11 * u, weight: 800, align: al, color: '#c8d4ff', shadow: false });
+        else if (this.net && human && !here) UI().text(ctx, 'NETT', tx, y + Bs * 0.94, { size: 10 * u, weight: 800, align: al, color: '#c8d4ff', shadow: false });
       }
       // start banner and the latest news
       if (this.banner) {
@@ -755,14 +1002,16 @@
         ctx.drawImage(ic, xs.nisse - 22 * u, cy - 11 * u, 44 * u, 22 * u);
         ctx.fillStyle = st.col; ctx.beginPath(); ctx.arc(xs.nisse + 26 * u, cy, 6 * u, 0, TAU); ctx.fill();
         UI().text(ctx, st.name, xs.name, cy - 7 * u, { size: 16 * u, weight: 900, color: st.light });
-        const sub = G.SLEDS[r.sled].name + (this.cfg.humans[r.seat] ? '' : ' · CPU') + (cup.cup ? '   ' + r.place + '. i mål' : '');
+        const who = !this.cfg.humans[r.seat] ? ' · CPU' : this.net && this.mine.indexOf(r.seat) >= 0 ? ' · DEG' : '';
+        const sub = G.SLEDS[r.sled].name + who + (cup.cup ? '   ' + r.place + '. i mål' : '');
         UI().text(ctx, sub, xs.name, cy + 10 * u, { size: UI().fitSize(ctx, sub, 11 * u, cPort - xs.name - 22 * u, 800), weight: 800, color: '#a8b4e0', shadow: false });
         UI().text(ctx, r.gates ? '+' + r.gates : '–', cPort, cy, { size: 16 * u, weight: 900, align: 'center', color: '#ffe08a' });
         UI().text(ctx, r.fin ? '+' + r.fin : '–', cMal, cy, { size: 16 * u, weight: 900, align: 'center', color: '#ffe08a' });
         UI().text(ctx, String(cup.cup ? cup.totals[r.seat] : r.pts), xs.pts - 10 * u, cy, { size: 22 * u, weight: 900, align: 'right' });
       });
       ctx.globalAlpha = 1;
-      if (this.overT > 0.8) {
+      if (this.net && !this.net.host) this.drawWait(ctx, P);
+      else if (this.overT > 0.8) {
         const a = 0.5 + 0.5 * Math.sin(this.overT * 4);
         UI().text(ctx, 'tap anywhere: ' + this.buttons[2].label.toLowerCase(), W / 2, Math.min(G.H - 12 * u, P.y + P.h + 16 * u), { size: 13 * u, weight: 700, align: 'center', color: '#c8d4ff', alpha: a });
       }
@@ -793,8 +1042,15 @@
       }
       const fourth = order[3];
       UI().text(ctx, '4. ' + G.SEATS[fourth].name + '  ' + cup.totals[fourth], W / 2, base + 14 * u, { size: 12 * u, weight: 800, align: 'center', color: '#a8b4e0', shadow: false });
+      if (this.net && !this.net.host) this.drawWait(ctx, P);
       this.drawFireworks(ctx);
       this.drawButtons(ctx);
+    },
+    // a guest's results: the host picks what comes next
+    drawWait(ctx, P) {
+      const u = G.u, b = this.buttons[0], a = 0.6 + 0.4 * Math.sin(this.overT * 3);
+      const x = b.x + b.w + (P.x + P.w - 24 * u - b.x - b.w) / 2;
+      UI().text(ctx, 'VERTEN VELGER HVA NÅ …', x, b.y + b.h / 2, { size: UI().fitSize(ctx, 'VERTEN VELGER HVA NÅ …', 14 * u, P.x + P.w - b.x - b.w - 40 * u, 900), weight: 900, align: 'center', color: '#c8d4ff', alpha: a, shadow: false });
     },
     updateFireworks(dt) {
       const W = G.W, H = G.H;

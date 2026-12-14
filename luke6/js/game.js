@@ -20,13 +20,15 @@
   });
 
   const cap = (C) => { const n = (C && G.DEFN[C.kind]) || 'lasten'; return n[0].toUpperCase() + n.slice(1); };
+  // o: { bot, camShift, col (a player's colour: duel and race), ghost (a ghost to fly against instead of the record),
+  //      ghostCol, W + M (a world and a mission-like object made elsewhere: the race) }
   class Run {
     constructor(id, o) {
       o = o || {};
       this.o = o;
-      this.W = G.LEVELS.build(id);
+      this.W = o.W || G.LEVELS.build(id);
       G.R.setLevel(this.W);
-      this.M = new S.Mission(this.W, { assist: o.bot ? 'normal' : G.settings.assist });
+      this.M = o.M || new S.Mission(this.W, { assist: o.bot ? 'normal' : G.settings.assist });
       this.F = this.M.F;
       this.fx = new G.FX();
       this.bot = o.bot ? new S.Bot(this.M) : null;
@@ -41,7 +43,8 @@
       this.cam = { x: F.x, y: F.y + 3, H: 30, ly: 0, lx: 0 };
       this.camO = { eye: [0, 0, 0], at: [0, 0, 0], fov: 42, near: 0.5, far: 4000 };
       // the ghost of the best run (sampled every 0.1 s)
-      this.ghost = !o.bot && G.settings.ghost ? REC.ghost(this.W.id) : null;
+      this.ghost = o.ghost !== undefined ? (G.settings.ghost ? o.ghost : null) : !o.bot && G.settings.ghost ? REC.ghost(this.W.id) : null;
+      this.crashSub = 'Tilbake til siste plattform  ·  +5 s';
       this.rec = []; this.recT = 0;
       this.beaconK = {};
       this.camShift = o.camShift || 0;
@@ -59,6 +62,7 @@
         if (this.bot) { const a = this.bot.act(); l = a[0]; r = a[1]; }
         M.step(l, r);
         for (const e of M.events) this.onEvent(e);
+        if (this.onStep) this.onStep();
         this.acc -= S.DT; n++;
       }
       if (n >= 40) this.acc = 0;
@@ -113,7 +117,7 @@
           else A.sfx('empty');
           this.shake = fuel ? 0 : 1;
           this.wreck = fuel || water ? null : { x: F.x, y: F.y, vx: e.vx * 0.5, vy: Math.abs(e.vy) * 0.3 + 3, a: F.a, w: (Math.random() - 0.5) * 8 };
-          if (me) { G.vibrate(fuel ? 60 : [80, 40, 120]); this.msg(fuel ? 'TOMT FOR DRIVSTOFF' : water ? 'PLASK!' : 'KRASJ!', { big: true, col: '#ff8a6a', sub: (fuel ? 'Sleden blir slept til nærmeste påfylling' : 'Tilbake til siste plattform') + '  ·  +5 s', life: 2.2 }); }
+          if (me) { G.vibrate(fuel ? 60 : [80, 40, 120]); this.msg(fuel ? 'TOMT FOR DRIVSTOFF' : water ? 'PLASK!' : 'KRASJ!', { big: true, col: '#ff8a6a', sub: fuel ? 'Sleden blir slept til nærmeste påfylling  ·  +5 s' : this.crashSub, life: 2.2 }); }
           break;
         }
         case 'respawn': A.sfx('respawn'); this.wreck = null; this.fx.deliver(F.x, F.y, [0.7, 0.85, 1]); this.yaw = 0; this.face = 1; break;
@@ -225,8 +229,9 @@
       if (this.flash > 0 && this.flashP) { const k = this.flash; o.lights.push([this.flashP[0], this.flashP[1], this.flashP[2], 14, this.flashC[0] * 4 * k, this.flashC[1] * 4 * k, this.flashC[2] * 4 * k]); }
       // the sleigh (or its wreck)
       const Wk = this.wreck;
-      if (Wk) o.sled = { x: Wk.x, y: Wk.y, a: Wk.a, yaw: this.yaw, tl: 0, tr: 0, gold: G.settings.gold, show: true };
-      else o.sled = { x: F.x, y: F.y, a: F.a, yaw: this.yaw, tl: F.tl, tr: F.tr, gold: G.settings.gold, show: !F.dead, lean: this.lean };
+      const col = this.o.col == null ? null : this.o.col;
+      if (Wk) o.sled = { x: Wk.x, y: Wk.y, a: Wk.a, yaw: this.yaw, tl: 0, tr: 0, gold: G.settings.gold, col, show: true };
+      else o.sled = { x: F.x, y: F.y, a: F.a, yaw: this.yaw, tl: F.tl, tr: F.tr, gold: G.settings.gold, col, show: !F.dead, lean: this.lean };
       if (o.sled.show) {
         const b = S.surfaceBelow(W, o.sled.x, o.sled.y - 0.85, 40);
         if (b && b.tag !== 'water') { const h = o.sled.y - 0.85 - b.y; o.shades.push([o.sled.x, b.y, 1.7 + h * 0.06, G.clamp(0.7 * (1 - h / 28), 0, 0.7)]); }
@@ -271,10 +276,11 @@
           if (vx > 1.4) this.gFace = 0; else if (vx < -1.4) this.gFace = Math.PI;
           this.gYaw = G.damp(this.gYaw || 0, this.gFace || 0, 5, 1 / 60);
           const dd = Math.hypot(gx - F.x, gy - F.y);
-          o.ghost = { x: gx, y: gy, a: ga, yaw: this.gYaw, k: M.started ? 0.35 * G.clamp((dd - 1.5) / 3, 0, 1) : 0 };
+          o.ghost = { x: gx, y: gy, a: ga, yaw: this.gYaw, k: M.started ? 0.35 * G.clamp((dd - 1.5) / 3, 0, 1) : 0, col: this.o.ghostCol };
         }
       }
       o.mirror = true;
+      if (this.decorate) this.decorate(o);
       R.frame(this.camO, o);
       // screen positions for the HUD
       this.sp = R.toScreen([F.x, F.y - 1, 0]);
@@ -319,7 +325,17 @@
     enter(p) {
       const id = p.level || G.LEVELS.list[0].id;
       this.id = id; this.idx = G.LEVELS.index(id);
-      this.run = new Run(id, {});
+      // a duel: the player's colour, the leader of this level as a ghost in the leader's colour
+      const D = (this.duel = p.duel && G.DUEL ? G.DUEL : null);
+      const opt = {};
+      this.tag = null;
+      if (D) {
+        const pl = D.current(), lead = D.leader();
+        opt.col = pl; opt.ghost = lead ? lead.rec : null; opt.ghostCol = lead ? G.PLAYERS[lead.p].col : null;
+        this.tag = { text: 'SPILLER ' + (pl + 1), col: G.PLAYERS[pl].css, sub: lead ? 'Å slå ' + G.fmt2(lead.total) : null };
+      }
+      this.fireworks = 0;
+      this.run = new Run(id, opt);
       this.run.onDone = () => this.finish();
       this.phase = 'play'; this.pauseT = 0; this.doneT = 0; this.startT = 0;
       this.inL = false; this.inR = false; this.keysL = false; this.keysR = false; this.ptrSide = new Map();
@@ -332,6 +348,7 @@
     exit() { G.audio.quiet(); G.wakeLock.release(); },
     msgIntro() {
       const r = this.run;
+      if (this.duel) { const p = this.duel.current(); r.msg('SPILLER ' + (p + 1), { big: true, col: G.PLAYERS[p].css, sub: r.W.name + '  ·  ' + r.W.def.place, life: 2.6 }); return; }
       r.msg(r.W.name, { big: true, sub: r.W.def.place + (r.W.def.wind && Math.abs(r.W.def.wind.base) + r.W.def.wind.gust > 2 ? '  ·  sterk vind' : ''), life: 2.6, col: '#ffe6a8' });
     },
     engines() {
@@ -365,18 +382,18 @@
     },
     render3d() { this.run.frame(); },
     render(ctx) {
-      const g = { inL: this.inL, inR: this.inR, showHalves: this.showHalves, msgs: this.run.msgs, hint: this.hintA > 0 ? this.hint : null, hintA: this.hintA, sp: this.run.sp, nearP: this.run.nearP, gap: this.run.gap };
+      const g = { inL: this.inL, inR: this.inR, showHalves: this.showHalves, msgs: this.run.msgs, hint: this.hintA > 0 ? this.hint : null, hintA: this.hintA, sp: this.run.sp, nearP: this.run.nearP, gap: this.run.gap, tag: this.tag };
       if (this.phase !== 'done') G.HUD.draw(ctx, this.run, g);
       this.pauseBtn = g.pauseBtn;
       if (this.phase === 'pause') this.drawPause(ctx);
-      const wait = this.fireworks ? 5 : 1.2;
+      const wait = this.fireworks ? 5 : this.result && this.result.dnf ? 0 : 1.2;
       if (this.phase === 'done' && this.fireworks && this.doneT < wait + 0.5) {
         // the last delivery of the night: fireworks over the whole town before the numbers
         const u = G.u, a = G.clamp(Math.min((this.doneT - 0.6) * 2, (wait + 0.5 - this.doneT) * 2), 0, 1);
         UI.text(ctx, 'GOD JUL!', G.W / 2, G.H * 0.36, { size: Math.min(64 * u, G.W / 7), weight: 900, align: 'center', spacing: 4, color: '#ffe6a8', alpha: a });
         UI.text(ctx, 'Alle pakkene er levert i hele byen', G.W / 2, G.H * 0.36 + Math.min(50 * u, G.W / 9), { size: 17 * u, weight: 800, align: 'center', color: '#ffffff', alpha: a });
       }
-      if (this.phase === 'done' && this.doneT > wait) this.drawResults(ctx, wait);
+      if (this.phase === 'done' && this.doneT > wait) { if (this.duel) this.drawDuelResult(ctx, wait); else this.drawResults(ctx, wait); }
     },
     // ---------- pause ----------
     pause() {
@@ -385,7 +402,11 @@
       const u = G.u, bw = Math.min(300 * u, G.W - 40 * u), bh = 50 * u, x = G.W / 2 - bw / 2;
       let y = G.H / 2 - 95 * u;
       const mk = (label, icon, action, primary) => { const b = { x, y, w: bw, h: bh, label, icon, action, primary }; y += bh + 12 * u; return b; };
-      this.buttons = [
+      this.buttons = this.duel ? [
+        mk('FORTSETT', 'play', () => this.resume(), true),
+        mk('GI OPP BANEN', 'flag', () => this.finishDuel(true)),
+        mk('AVSLUTT DUELLEN', 'back', () => { G.DUEL = null; G.setScene('title', {}); }),
+      ] : [
         mk('FORTSETT', 'play', () => this.resume(), true),
         mk('START PÅ NYTT', 'restart', () => G.setScene('play', { level: this.id })),
         mk('VELG BANE', 'list', () => G.setScene('levels', {})),
@@ -402,7 +423,50 @@
       this.drawButtons(ctx);
     },
     // ---------- the end ----------
+    // a duel: the time goes on the board (nothing is saved as a record), then the next player
+    finishDuel(dnf) {
+      const D = this.duel, run = this.run, M = run.M, p = D.current();
+      if (this.phase === 'done') return;
+      this.phase = 'done'; this.doneT = 0;
+      const r = dnf ? { dnf: true } : { total: M.total, time: M.time, pen: M.penalty, crashes: M.crashes, rec: run.ghostData() };
+      const place = dnf ? 0 : D.placeOf(r.total), lead = D.leader();
+      D.record(r);
+      this.result = { dnf, p, place, total: M.total, time: M.time, pen: M.penalty, crashes: M.crashes, beat: lead && !dnf && r.total < lead.total ? lead : null, first: !lead };
+      if (!dnf) setTimeout(() => { if (G.scene === this && this.phase === 'done') G.audio.sfx('fanfare', { level: place === 1 ? 2 : 0 }); }, 900);
+      const u = G.u, bw = Math.min(320 * u, G.W - 40 * u), bh = 56 * u;
+      const nx = D.allDone() ? null : D.current();
+      this.buttons = [{ x: G.W / 2 - bw / 2, y: G.H - G.safe.b - bh - 18 * u, w: bw, h: bh, big: true, primary: true, icon: 'continue',
+        label: nx == null ? 'RESULTATER' : 'NESTE: SPILLER ' + (nx + 1), action: () => G.setScene(nx == null ? 'duelResults' : 'duelTurn', {}) }];
+      this.focus = 0;
+    },
+    drawDuelResult(ctx, wait) {
+      const u = G.u, R = this.result, W = G.W, H = G.H, a = G.clamp((this.doneT - wait) * 3, 0, 1), P = G.PLAYERS[R.p];
+      ctx.globalAlpha = a;
+      UI.dim(ctx, 0.5);
+      const avail = this.buttons[0].y - G.safe.t - 30 * u, ph = Math.min(avail, 230 * u), pw = Math.min(W - 30 * u, 420 * u), px = W / 2 - pw / 2;
+      const top = G.safe.t + 16 * u + (avail - ph) * 0.45;
+      UI.panel(ctx, px, top, pw, ph, 18 * u, 0.78);
+      let y = top + 32 * u;
+      UI.text(ctx, 'SPILLER ' + (R.p + 1), W / 2, y, { size: 22 * u, weight: 900, align: 'center', spacing: 2, color: P.css });
+      y += 46 * u;
+      if (R.dnf) {
+        UI.text(ctx, 'GA OPP', W / 2, y, { size: 32 * u, weight: 900, align: 'center', color: '#c8d4ff' });
+        y += 34 * u;
+        UI.text(ctx, 'Ingen poeng på denne banen', W / 2, y, { size: 14 * u, weight: 700, align: 'center', color: '#c8d4ff' });
+      } else {
+        UI.text(ctx, G.fmt2(R.total), W / 2, y, { size: 38 * u, weight: 900, align: 'center' });
+        y += 28 * u;
+        UI.text(ctx, 'tid ' + G.fmtT(R.time) + (R.pen ? '  ·  ' + R.crashes + ' krasj +' + R.pen + ' s' : '  ·  ingen krasj'), W / 2, y, { size: 13 * u, weight: 700, align: 'center', color: '#c8d4ff' });
+        y += 36 * u;
+        const txt = R.first ? 'Første tid på tavla!' : R.place === 1 ? 'NY LEDER!' : R.place + '. plass så langt';
+        UI.text(ctx, txt, W / 2, y, { size: 20 * u, weight: 900, align: 'center', color: R.place === 1 ? '#ffd36a' : '#ffffff' });
+        if (R.beat) { y += 24 * u; UI.text(ctx, 'Slo SPILLER ' + (R.beat.p + 1) + ' med ' + (R.beat.total - R.total).toFixed(2).replace('.', ',') + ' s', W / 2, y, { size: 13 * u, weight: 800, align: 'center', color: G.PLAYERS[R.beat.p].css }); }
+      }
+      ctx.globalAlpha = 1;
+      this.drawButtons(ctx);
+    },
     finish() {
+      if (this.duel) { this.finishDuel(false); return; }
       const run = this.run, M = run.M, id = this.id;
       this.phase = 'done'; this.doneT = 0;
       const old = REC.get(id) || {};
@@ -484,9 +548,9 @@
       const k = G.input.keys;
       this.keysL = k.has('ArrowLeft') || k.has('KeyA') || k.has('ArrowUp') || k.has('KeyW') || k.has('Space') || k.has('GpLB') || k.has('GpA');
       this.keysR = k.has('ArrowRight') || k.has('KeyD') || k.has('ArrowUp') || k.has('KeyW') || k.has('Space') || k.has('GpRB') || k.has('GpA');
-      if (down && code === 'KeyR') G.setScene('play', { level: this.id });
+      if (down && code === 'KeyR' && !this.duel) G.setScene('play', { level: this.id });
     },
-    onBack() { if (this.phase === 'play') this.pause(); else if (this.phase === 'pause') this.resume(); else G.setScene('levels', {}); },
+    onBack() { if (this.phase === 'play') this.pause(); else if (this.phase === 'pause') this.resume(); else if (this.duel) this.buttons[0].action(); else G.setScene('levels', {}); },
     onHide() { if (this.phase === 'play') this.pause(); },
     simOnly(dt) { void dt; },
   });

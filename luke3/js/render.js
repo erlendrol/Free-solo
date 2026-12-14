@@ -44,6 +44,7 @@
     },
     reset(world) {
       const r = world.r;
+      this.owner = world;          // who the camera and particles belong to now (the background race checks this)
       this.parts.length = 0;
       this.track.length = 0;
       this.scarf = null;

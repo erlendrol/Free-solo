@@ -45,6 +45,7 @@
     onKey(code, down) { if (down && (code === 'Escape' || code === 'GpB' || code === 'Backspace')) { this.onBack(); return; } this.menuKey(code, down); },
     onResize() { this.layout(); },
   };
+  G.menuCommon = common; G.backBtn = backBtn; G.vignette = vignette;
 
   // ---------- title ----------
   G.scenes.title = G.menuScene(Object.assign({}, common, {
@@ -54,24 +55,35 @@
       this.layout();
     },
     layout() {
-      const u = G.u, W = G.W, H = G.H, port = G.portrait;
-      const bw = Math.min(port ? W - 60 * u : 250 * u, 320 * u), bh = 52 * u;
+      const u = G.u, W = G.W, H = G.H, port = G.portrait, sf = G.safe;
+      const it = (label, icon, action, primary) => ({ label, icon, action, primary });
       const items = [
-        ['SPILL', 'play', () => G.setScene('levels', {}), true],
-        ['HVORDAN', 'help', () => G.setScene('help', {})],
-        ['INNSTILLINGER', 'gear', () => G.setScene('settings', {})],
-        ['KALENDER', 'cal', () => G.toCalendar()],
+        it('SPILL', 'play', () => G.setScene('levels', {}), true),
+        it('DUELL', 'duel', () => G.setScene('duelSetup', {})),
+        it('KAPPFLYGING', 'ring', () => G.setScene('kappNet', {})),
+        it('HVORDAN', 'help', () => G.setScene('help', {})),
+        it('INNSTILLINGER', 'gear', () => G.setScene('settings', {})),
+        it('KALENDER', 'cal', () => G.toCalendar()),
       ];
-      this.buttons = [];
-      if (port || H < 430 * u) {
-        // a column (portrait), or two rows of two on a low landscape screen
-        if (port) { let y = H - G.safe.b - (bh + 12 * u) * 4 - 10 * u; for (const it of items) { this.buttons.push({ x: W / 2 - bw / 2, y, w: bw, h: bh, label: it[0], icon: it[1], action: it[2], primary: it[3] }); y += bh + 12 * u; } }
-        else { const w2 = Math.min(230 * u, (W - 60 * u) / 2), x0 = W / 2 - w2 - 6 * u; items.forEach((it, i) => this.buttons.push({ x: x0 + (i % 2) * (w2 + 12 * u), y: H - G.safe.b - (bh + 10 * u) * (2 - Math.floor(i / 2)) - 4 * u, w: w2, h: bh, label: it[0], icon: it[1], action: it[2], primary: it[3] })); }
+      const gap = 10 * u, put = (q, x, y, w, h, o) => Object.assign(q, { x, y, w, h }, o || {});
+      if (port) {
+        // SPILL across, the two ways to play together side by side, then three small ones
+        const w = Math.min(W - sf.l - sf.r - 40 * u, 360 * u), x = W / 2 - w / 2, h1 = 56 * u, h2 = 50 * u, h3 = 58 * u;
+        let y = H - sf.b - 14 * u - h1 - h2 - h3 - 2 * gap;
+        put(items[0], x, y, w, h1, { big: true }); y += h1 + gap;
+        const w2 = (w - gap) / 2;
+        put(items[1], x, y, w2, h2); put(items[2], x + w2 + gap, y, w2, h2); y += h2 + gap;
+        const w3 = (w - 2 * gap) / 3;
+        for (let k = 0; k < 3; k++) put(items[3 + k], x + k * (w3 + gap), y, w3, h3, { stack: true });
+        items[1].mates = items[2].mates = [items[1], items[2]];
       } else {
-        const w2 = Math.min(210 * u, (W - 80 * u) / 4), tot = w2 * 4 + 36 * u;
-        items.forEach((it, i) => this.buttons.push({ x: W / 2 - tot / 2 + i * (w2 + 12 * u), y: H - G.safe.b - bh - 28 * u, w: w2, h: bh, label: it[0], icon: it[1], action: it[2], primary: it[3] }));
+        // two rows of three
+        const bh = H < 430 * u ? 46 * u : 52 * u, w = Math.min(230 * u, (W - sf.l - sf.r - 60 * u - 2 * gap) / 3), x0 = W / 2 - (3 * w + 2 * gap) / 2;
+        const y0 = H - sf.b - (H < 430 * u ? 10 : 24) * u - 2 * bh - gap;
+        items.forEach((q, k) => put(q, x0 + (k % 3) * (w + gap), y0 + Math.floor(k / 3) * (bh + gap), w, bh));
+        items.forEach((q) => { q.mates = items; });
       }
-      this.buttons.forEach((b) => { b.mates = this.buttons; });
+      this.buttons = items;
     },
     update(dt) { this.t += dt; BACK.update(dt); },
     render(ctx) {
@@ -206,6 +218,8 @@
         'Land med begge meiene på en plattform. Grønne lys = påfylling av drivstoff.',
         'Krasj eller tom tank: tilbake til siste plattform, og 5 sekunder legges til tiden.',
         'Hver bane har en gullstjerne gjemt et sted. Finner du alle ti …',
+        'DUELL: 2–4 spillere flyr samme bane etter tur på samme enhet. Raskeste tid får flest poeng, og lederen flyr med som spøkelse.',
+        'KAPPFLYGING: alle i lufta samtidig, hver på sin enhet på samme wifi (eller mot CPU). Fly gjennom portene i rekkefølge – den røde og hvite er mål.',
         touch ? 'Tilbake-knappen eller pauseknappen øverst til høyre gir pause.' : 'Esc = pause, R = start banen på nytt. Spillkontroll: LB/RB eller LT/RT.',
       ];
       const pw = Math.min(W - 30 * u, 640 * u), fs = Math.min(15 * u, 14 + (u - 1) * 6);

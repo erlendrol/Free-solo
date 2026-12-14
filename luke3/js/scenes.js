@@ -1,33 +1,16 @@
 'use strict';
-/* Menus: title (with a ride playing behind it), missions, wardrobe, high scores, settings, how to play, credits. */
+/* Menus: title (NISSERENNET first, with four CPU nisser racing behind it), missions, wardrobe, high scores,
+   settings, how to play, credits. */
 (function () {
   const G = window.G;
   const UI = () => G.ui;
   const TAU = Math.PI * 2;
 
-  // ---------- a ride in the background (title and menus) ----------
+  // ---------- in the background of the title and the menus: four CPU nisser racing (racescenes.js) ----------
   const Attract = (G.attract = {
-    world: null, bot: null,
-    ensure(force) {
-      if (!this.world || force || this.world.over || this.world.r.x > 2600) {
-        this.world = new G.World((Math.random() * 4294967295) >>> 0, { noAvalanche: true, intro: false });
-        this.bot = new G.Bot(this.world, { flips: true, maxFlips: 2 });
-        G.render.reset(this.world);
-      }
-    },
-    update(dt) {
-      this.ensure();
-      this.bot.update(dt);
-      this.world.update(dt);
-      for (const e of this.world.events) {
-        if (e.type === 'star') G.render.burst(e.ix, e.iy, 'star', 5);
-        else if (e.type === 'deliver') G.render.burst(e.cx, e.cy, 'deliver');
-        else if (e.type === 'land') G.render.spray(e.x, e.y, 10, 2, -3, 4, 0.12, 0.8, 'snow');
-      }
-      this.world.events.length = 0;
-      G.render.update(dt, this.world);
-    },
-    draw(ctx) { G.render.draw(ctx, this.world); },
+    ensure(force) { G.raceAttract.ensure(force); },
+    update(dt) { G.raceAttract.update(dt); },
+    draw(ctx) { G.raceAttract.draw(ctx); },
   });
   function backdrop(ctx, dim) {
     Attract.draw(ctx);
@@ -84,14 +67,23 @@
         const x0 = (W - (bw * n + gap * (n - 1))) / 2, y0 = H - s.b - 14 * u - bh;
         buttons = items.map((it, i) => Object.assign({ x: x0 + i * (bw + gap), y: y0, w: bw, h: bh, stack: true }, it));
       }
-      // NEW RUN (when a ride can be continued) and the four-rider race, side by side under TAP TO RIDE
+      // NISSERENNET is the big one; under it the race on several devices and the ride on your own (go on with a
+      // saved ride, or a new one)
       {
-        const bh = 42 * u, wr = 222 * u, wn = 150 * u, gap = 12 * u;
-        const tot = this.saved ? wn + gap + wr : wr;
-        let x = (W - tot) / 2;
-        const y = this.tapY() + 52 * u;
-        if (this.saved) { buttons.push({ x, y, w: wn, h: bh, label: 'NEW RUN', icon: 'restart', action: () => this.go(true) }); x += wn + gap; }
-        buttons.push({ x, y, w: wr, h: bh, label: 'NISSERENNET 1–4', icon: 'flag', fs: 14 * u, action: () => G.setScene('raceSetup') });
+        const bw = Math.min(340 * u, W - s.l - s.r - 32 * u), bh = 66 * u;
+        this.raceBtn = { x: (W - bw) / 2, y: this.tapY() - bh / 2, w: bw, h: bh, label: 'NISSERENNET', icon: 'flag', primary: true, big: true, fs: 26 * u, action: () => G.setScene('raceSetup') };
+        buttons.push(this.raceBtn);
+        const row = [{ label: 'PÅ NETT', icon: 'net', action: () => G.setScene('raceNet', { back: 'title' }) }];
+        if (this.saved) {
+          row.push({ label: 'FORTSETT TUREN', icon: 'play', action: () => this.go(false) });
+          row.push({ label: 'NY TUR', icon: 'restart', action: () => this.go(true) });
+        } else row.push({ label: 'KJELKETUR', icon: 'sled', action: () => this.go(false) });
+        const gap = 10 * u, h = 42 * u;
+        const w = Math.min(this.saved ? 150 * u : 168 * u, (W - s.l - s.r - 24 * u - gap * (row.length - 1)) / row.length);
+        let x = (W - (w * row.length + gap * (row.length - 1))) / 2;
+        const y = this.tapY() + bh / 2 + 22 * u;
+        for (const it of row) { buttons.push(Object.assign({ x, y, w, h, fs: 13 * u }, it)); x += w + gap; }
+        this.rowY = y + h;
       }
       if (G.installPrompt && !G.isStandalone()) {
         const bw = 120 * u, bh = 36 * u;
@@ -99,11 +91,11 @@
       }
       this.chip = { x: s.l + 12 * u, y: s.t + 12 * u, w: 210 * u, h: 44 * u, action: () => G.setScene('missions') };
       this.buttons = buttons;
-      if (this.focus >= buttons.length) this.focus = 0;
+      if (this.focus >= buttons.length || !this.kb) this.focus = buttons.indexOf(this.raceBtn);
     },
     logoY() { return G.H * (G.portrait ? 0.2 : 0.2) + G.safe.t * 0.5; },
     logoSize() { return Math.min(G.W * (G.portrait ? 0.115 : 0.085), G.H * 0.14); },
-    tapY() { return G.portrait ? G.H * 0.47 : G.H * 0.5; },
+    tapY() { return G.portrait ? G.H * 0.47 : G.H * 0.49; },
     go(fresh) {
       const saved = G.savedRun();
       if (saved && !fresh) { G.setScene('game', { cont: saved }); return; }
@@ -112,17 +104,16 @@
     },
     onPointerDown(ptr) {
       if (UI().inRect(this.chip, ptr.x, ptr.y)) { ptr.chip = true; return; }
-      if (!this.menuDown(ptr)) ptr.start = true;
+      this.menuDown(ptr);
     },
     onPointerUp(ptr, cancel) {
       if (cancel) { this.pressedBtn = null; return; }
       if (ptr.chip) { G.audio.sfx('select'); this.chip.action(); return; }
-      if (ptr.start) { G.audio.sfx('select'); this.go(false); return; }
       this.menuUp(ptr, cancel);
     },
     onKey(code, down) {
       if (!down) return;
-      if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW' || ((code === 'Enter' || code === 'GpA') && !this.kb)) { G.audio.sfx('select'); this.go(false); return; }
+      if (code === 'Space' || ((code === 'Enter' || code === 'GpA') && !this.kb)) { G.audio.sfx('select'); G.setScene('raceSetup'); return; }
       if (code === 'Escape') { G.toCalendar(); return; }
       if (/^Arrow|Tab/.test(code)) this.kb = true;
       this.menuKey(code, down);
@@ -141,15 +132,15 @@
       ctx.fillStyle = g; ctx.fillRect(0, H * 0.6, W, H * 0.4);
       const ly = this.logoY(), ls = this.logoSize();
       UI().logo(ctx, W / 2, ly, ls, t);
-      UI().text(ctx, 'CHRISTMAS EVE  ·  GRÅKALLEN → TRONDHEIM', W / 2, ly + ls * 0.78, { size: Math.max(11, ls * 0.17), weight: 800, align: 'center', spacing: 3, color: '#cfe0ff' });
-      const a = 0.75 + 0.25 * Math.sin(t * 3.2);
-      const tapTxt = this.saved ? 'TAP TO CONTINUE' : 'TAP TO RIDE';
-      const tw = UI().measure(ctx, tapTxt, 24 * u, 900) + 60 * u;
-      ctx.save(); ctx.globalAlpha = 0.55 + 0.2 * a;
-      UI().fillRR(ctx, W / 2 - tw / 2, this.tapY() - 24 * u, tw, 48 * u, 24 * u, 'rgba(8,14,44,0.75)');
+      const sub = 'JULENATT  ·  KAPPKJØRING FOR 1–4 NISSER';
+      UI().text(ctx, sub, W / 2, ly + ls * 0.78, { size: UI().fitSize(ctx, sub, Math.max(11, ls * 0.17), W - 30 * u, 800), weight: 800, align: 'center', spacing: 3, color: '#cfe0ff' });
+      // the race button breathes a little, with a glow behind it
+      const rb = this.raceBtn, a = 0.5 + 0.5 * Math.sin(t * 3.2), S = G.art.spr;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.14 * a;
+      ctx.drawImage(S.warm, rb.x - rb.w * 0.15, rb.y - rb.h * 1.1, rb.w * 1.3, rb.h * 3.2);
       ctx.restore();
-      UI().text(ctx, tapTxt, W / 2, this.tapY() + 1, { size: 24 * u, weight: 900, align: 'center', spacing: 4, alpha: a, sd: 1.5 });
-      if (this.saved) UI().text(ctx, G.fmtNum(this.saved.x || 0) + ' m', W / 2, this.tapY() + 36 * u, { size: 12 * u, weight: 800, align: 'center', color: '#c8d4ff', alpha: 0.9 });
+      UI().text(ctx, 'én knapp hver  ·  mot CPU eller hverandre', W / 2, rb.y - 14 * u, { size: 12 * u, weight: 800, align: 'center', color: '#ffe08a', alpha: 0.9 });
+      if (this.saved) UI().text(ctx, 'kjelketuren din står på ' + G.fmtNum(this.saved.x || 0) + ' m', W / 2, this.rowY + 16 * u, { size: 11 * u, weight: 700, align: 'center', color: '#c8d4ff', alpha: 0.85 });
       // level chip
       const c = this.chip, P = G.progress;
       UI().panel(ctx, c.x, c.y, c.w, c.h, c.h / 2, 0.6);

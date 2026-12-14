@@ -144,6 +144,17 @@
         case 'star': G.starPath(ctx, 0, 0.05 * s, 0.8 * s, 0.35 * s, 5, -Math.PI / 2); ctx.fill(); break;
         case 'gift': ctx.fillRect(-0.6 * s, -0.25 * s, 1.2 * s, 0.95 * s); ctx.fillRect(-0.7 * s, -0.5 * s, 1.4 * s, 0.3 * s); ctx.fillStyle = '#ffd34a'; ctx.fillRect(-0.1 * s, -0.5 * s, 0.2 * s, 1.2 * s); ctx.beginPath(); ctx.ellipse(-0.22 * s, -0.62 * s, 0.22 * s, 0.13 * s, -0.5, 0, TAU); ctx.ellipse(0.22 * s, -0.62 * s, 0.22 * s, 0.13 * s, 0.5, 0, TAU); ctx.fill(); break;
         case 'info': ctx.beginPath(); ctx.arc(0, 0, 0.75 * s, 0, TAU); ctx.stroke(); L([[0, -0.05], [0, 0.42]]); ctx.beginPath(); ctx.arc(0, -0.35 * s, 0.09 * s, 0, TAU); ctx.fill(); break;
+        case 'net':
+          // three arcs over a dot: devices talking over the air
+          ctx.beginPath(); ctx.arc(0, 0.55 * s, 0.14 * s, 0, TAU); ctx.fill();
+          for (const r of [0.45, 0.8, 1.15]) { ctx.beginPath(); ctx.arc(0, 0.55 * s, r * s, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke(); }
+          break;
+        case 'sled':
+          // a sled from the side: the seat on two runners curling up at the front
+          ctx.fillRect(-0.7 * s, -0.25 * s, 1.25 * s, 0.22 * s);
+          L([[-0.5, -0.05], [-0.5, 0.35]]); L([[0.35, -0.05], [0.35, 0.35]]);
+          ctx.beginPath(); ctx.moveTo(-0.85 * s, 0.4 * s); ctx.lineTo(0.55 * s, 0.4 * s); ctx.quadraticCurveTo(0.95 * s, 0.4 * s, 0.85 * s, 0.0); ctx.stroke();
+          break;
         default: break;
       }
       ctx.restore();

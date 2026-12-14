@@ -174,6 +174,17 @@
           ctx.beginPath(); ctx.moveTo(-0.25 * s, -0.8 * s); ctx.lineTo(0.25 * s, -0.8 * s); ctx.lineTo(0.8 * s, 0.8 * s); ctx.lineTo(-0.8 * s, 0.8 * s); ctx.closePath(); ctx.stroke();
           ctx.fillRect(-0.05 * s, -0.55 * s, 0.1 * s, 0.25 * s); ctx.fillRect(-0.06 * s, -0.1 * s, 0.12 * s, 0.3 * s); ctx.fillRect(-0.07 * s, 0.42 * s, 0.14 * s, 0.32 * s); break;
         case 'continue': L([[-0.6, 0], [0.5, 0]]); L([[0.05, -0.5], [0.6, 0], [0.05, 0.5]]); break;
+        case 'net':
+          // three arcs over a dot: devices talking over the air
+          ctx.beginPath(); ctx.arc(0, 0.55 * s, 0.14 * s, 0, TAU); ctx.fill();
+          for (const r of [0.45, 0.8, 1.15]) { ctx.beginPath(); ctx.arc(0, 0.55 * s, r * s, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke(); }
+          break;
+        case 'duel':
+          // two heads and shoulders: players taking turns
+          for (const [dx, k] of [[-0.38, 0.85], [0.38, 1]]) { ctx.globalAlpha = k; ctx.beginPath(); ctx.arc(dx * s, -0.32 * s, 0.24 * s, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(dx * s, 0.62 * s, 0.42 * s, Math.PI, TAU); ctx.fill(); }
+          ctx.globalAlpha = 1;
+          break;
+        case 'ring': ctx.beginPath(); ctx.ellipse(0, 0, 0.5 * s, 0.78 * s, 0, 0, TAU); ctx.stroke(); L([[-0.95, 0.1], [0.35, 0.1]]); L([[0.05, -0.2], [0.35, 0.1], [0.05, 0.4]]); break;
         case 'info': ctx.beginPath(); ctx.arc(0, 0, 0.75 * s, 0, TAU); ctx.stroke(); L([[0, -0.05], [0, 0.42]]); ctx.beginPath(); ctx.arc(0, -0.35 * s, 0.09 * s, 0, TAU); ctx.fill(); break;
         // the three events: a jumper lying over the skis, a biathlon target, a curling stone
         case 'jump':
