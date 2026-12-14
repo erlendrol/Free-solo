@@ -771,9 +771,16 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   Lander en kjelke dypt inni en annen (skrått ned, eller bakken i en motbakke steg under den), spretter den av på toppen
   i stedet for å dytte køen gjennom hverandre; til slutt stilles de i kø forfra hvis noe fortsatt overlapper.
   Hvert hopp koster 0,3 m/s. Landing i nedoverbakke gjør 60 % av fallet (ikke hoppets eget) om til fart. **Én fil:**
-  man kan ikke kjøre gjennom en kjelke foran — man dunker borti og mister fart; tyngst dytter lettest (den foran får
-  halvparten av støtet som fart); høyder måles fra bakken under hver kjelke. Lander man oppå en annen, spretter man
-  videre («DUNK!»); flyr man over noen, står det «FORBI!».
+  man kan ikke kjøre gjennom en kjelke foran — man dunker borti og mister fart; tyngst dytter lettest; høyder måles fra
+  bakken under hver kjelke. **Truffet bakfra** (fra økt 25, `BUMP`): den foran får hele støtet som fart, og ved et ekte
+  treff (samme som `bump`-hendelsen: lukkefart > 0,6 m/s, høyst hvert 0,35 s per par) et dytt på inntil 1,5 m/s på
+  toppen (fullt ved 3 m/s lukkefart, ganger 2·m_bak/(m_bak+m_foran) innenfor 0,4–1,2) — «DYTT!» og snøsprut bak den.
+  **Lander man oppå en annen** (fra økt 25, `STOMP`; sentrene sammenlignes): på **fremre halvdel** et lite kick fram
+  (minst 2,2 m/s raskere enn den under, den under bremses 8 %), «SPRETT!»; på **bakre halvdel** bremset til 1 m/s
+  under den andre, som får 1 m/s dytt, «DUNK!». Spretten er et lavt hopp (3,2 m/s) ut fra bakken, ikke rett opp (før:
+  4,5–7 m/s rett opp, og i nedoverbakke rakk den under å kjøre fra, så man ble «kastet bakover»). Glir man langs samme
+  kjelke, gir nye treff innen 0,4 s ikke nytt kick/dytt. Kollisjonsboksene stemmer med tegningene (lengde ±0,1 m,
+  toppen 0,85 av høyden ≈ hode/skuldre). Flyr man over noen, står det «FORBI!».
 - **Poeng:** 4 julestjerneporter (1 poeng til den første gjennom), mål 3 poeng til vinneren; rennet avsluttes 6 s etter
   første i mål. Pop-ups over nissen, nyhetslinje («PORT 2 · GULL»), poeng i hjørnene, stjernene på framdriftslinja får
   eierens farge. Mesterskap: 4 renn, poeng summeres (Σ), lederen starter bakerst i neste renn, pall med fyrverkeri.
@@ -1091,6 +1098,17 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   «fikk ikke kontakt» → «Prøv på samme wifi»; feilmeldingen fra forrige rom står ikke lenger oppå overskriften på
   lave skjermer. `race_net_test` fikk `?lag/jitter/loss`. Med 60–100 ms per strekning og 3 % tap: ALL OK (samme resultat,
   omkamp, verten stenger), rettelser ved øyeblikksbilde snitt 0,045 m, p99 0,45–0,48 m, maks ~2 m (se «Over internett»).
+- 2026-12-14 (økt 25, forts.): Erlend: å bli truffet bakfra må gi mer fart; han landet på fronten av en motstander og
+  ble kastet bakover. `?v=7`, SW-cache `luke3-v7`.
+  - Kollisjonsboksene stemte med tegningene; feilen var spretten: 4,5–7 m/s rett opp i ~1,2 s, og i nedoverbakke kjørte
+    den under fra imens (landing på fremre halvdel endte 1–4 m bak). Nå `STOMP` (fremre halvdel = kick fram, bakre =
+    brems, lavt hopp langs bakken, samme kjelke igjen innen 0,4 s gir ikke nytt kick) og `BUMP` (den foran får hele
+    støtet + inntil 1,5 m/s dytt, «DYTT!»). Se NISSERENNET. Nye enhetstester i `race_test.js`: truffet bakfra (8 → 12,2
+    m/s), landing fremre/bakre halvdel i nedoverbakke (18 + 16 landinger, alle på riktig side når de er nede igjen).
+  - `race_test.js 600` (LETT / MIDDELS / VANSKELIG, før → etter): rennet 70,6 → 63,3 / 71,4 → 63,2 / 71,9 → 63,5 s (færre stopp), noen sparker i
+    gangfart i en bakke 26,8 → 5,0 / 29,8 → 3,5 / 31,4 → 3,8 %, lederskifte i bakkene 29 → 19 / 27,5 → 18 / 27 → 17 % (de høye sprettene
+    over lederen er borte; dyttet bakfra alene gir +2,6 poeng, målt med det skrudd av), alle kjelker vinner 21–29 %.
+    `race_net_test` med 60 + 0–40 ms og 3 % tap: ALT OK, rettelser snitt 0,053 m, p99 0,45–0,47 m.
 
 ---
 

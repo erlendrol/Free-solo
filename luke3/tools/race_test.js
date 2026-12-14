@@ -72,6 +72,51 @@ const pct = (a, b) => (100 * a / Math.max(1, b)).toFixed(1);
   let passed = false; const bumps0 = e.bumps;
   for (let i = 0; i < 240 * 2; i++) { R3.step(1 / 240); if (e.x > f.x + 1) { passed = true; break; } }
   check(passed && e.bumps === bumps0, 'a RUMPEBRETT jumping over a RATTKJELKE gets past it without a bump');
+  // hit from behind (same sleds): the one in front gets the whole exchange and a kick on top
+  {
+    const Rb = solo(['kjelke', 'kjelke', 'kjelke', 'kjelke']);
+    const p = Rb.riders[0], q2 = Rb.riders[1];
+    Rb.place(p, Rb.X0 + 30); Rb.place(q2, Rb.X0 + 30 + p.S.len - 0.05);
+    p.s = 12; q2.s = 8; Rb.place(p, p.x); Rb.place(q2, q2.x);
+    Rb.collide(1 / 240);
+    check(q2.s > 11 && p.s < 10, `hit from behind: the one in front shoots off (${p.s.toFixed(1)} / ${q2.s.toFixed(1)} m/s, was 8)`);
+  }
+  // landing on another sled: on its front half a kick forward (it ends up ahead), on its back half braked (behind);
+  // judged where it comes down (centres), and where it is when it is back on the snow. On a downhill too, where the
+  // one below runs on while the other is in the air (it used to bounce high off the nose and end up behind).
+  {
+    const base = solo(['kjelke', 'kjelke', 'kjelke', 'kjelke'], 7);
+    let xd = null;
+    for (let x = base.X0 + 40; x < base.XF - 60 && xd == null; x += 0.5) {
+      let ok = true;
+      for (let k = -4; k <= 26 && ok; k++) { const m = base.t.slope(x + k); if (m < 0.15 || m > 0.5) ok = false; }
+      if (ok) xd = x;
+    }
+    const land = (upId, lowId, off, vu, vl) => {
+      const Rl = solo([upId, lowId, 'kjelke', 'kjelke'], 7);
+      const U = Rl.riders[0], L = Rl.riders[1];
+      L.s = vl; Rl.place(L, xd);
+      U.mode = 'air'; U.x = xd + off * L.S.len; U.px = U.x; U.vx = vu; U.vy = 4; U.jumped = true; U.coyote = 9;
+      U.y = Rl.t.h(U.x) - (L.S.hgt * 0.85 + 0.6);
+      let front = null;
+      for (let k = 0; k < 240 * 2; k++) {
+        Rl.step(1 / 240);
+        const ev = Rl.events.splice(0);
+        for (const e of ev) if (e.type === 'stomp' && front == null) front = e.front;
+        if (front != null && U.mode === 'ground') break;
+      }
+      return { front, d: U.x - L.x };
+    };
+    const fr = [], bk = [];
+    for (const [u2, l2] of [['kjelke', 'kjelke'], ['rumpe', 'ratt'], ['ratt', 'rumpe']]) {
+      for (const off of [-0.45, -0.15, 0.15, 0.45]) for (const [vu, vl] of [[9, 9], [11, 8], [8, 11]]) {
+        const r = land(u2, l2, off, vu, vl);
+        if (r.front === true) fr.push(r.d); else if (r.front === false) bk.push(r.d);
+      }
+    }
+    check(xd != null && fr.length > 6 && Math.min(...fr) > 0, `landing on the front half of a sled (downhill): ahead of it when back on the snow (${fr.length} landings, closest ${Math.min(...fr).toFixed(1)} m ahead)`);
+    check(xd != null && bk.length > 6 && Math.max(...bk) < 0, `landing on the back half: braked, behind it when back on the snow (${bk.length} landings, closest ${(-Math.max(...bk)).toFixed(1)} m behind)`);
+  }
   // the big ones are big: block, mass and jump in the expected order
   const S = SL.map((id) => G.SLEDS[id]);
   check(S.every((s, i) => i === 0 || (s.len < S[i - 1].len && s.mass < S[i - 1].mass && s.jump > S[i - 1].jump)),

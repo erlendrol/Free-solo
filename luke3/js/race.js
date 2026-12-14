@@ -71,8 +71,16 @@
   // with its feet below VPUSH
   const VCRAWL = 2.6, VPUSH = 7.5, PUSH = 3.2;
   G.RACE_SPEED = { VCRAWL, VPUSH };
-  // a bump shoves the one in front along with this share of the momentum exchange
-  const PUSHK = 0.5;
+  // hit from behind: the one in front gets the whole momentum exchange (share), and on a real hit (the 'bump' event)
+  // a kick forward on top: up to boost m/s, full at a closing speed of full m/s, times the hitter's weight against
+  // the pair (2 ma / (ma + mb), kept within 0.4..1.2: a little one hardly moves a big one)
+  const BUMP = { share: 1, boost: 1.5, full: 3 };
+  // landing on another sled (centres compared): on its front half a kick forward (at least kick m/s faster than it,
+  // and it is pressed down: slow) and a short hop off its nose; on its back half braked to brake m/s below it, and it
+  // gets a push (hit from behind). hop = the bounce (m/s off the slope; it used to be 4.5-7 m/s straight up, and on a
+  // downhill the one below ran off meanwhile). again = s in which landing on the same sled again gives no new kick or push.
+  const STOMP = { kick: 2.2, brake: 1.0, push: 1.0, slow: 0.92, hop: 3.2, again: 0.4 };
+  G.RACE_BUMP = BUMP; G.RACE_STOMP = STOMP;
   // jumps: the leap just after a crest or lip pushes forward (fwd m/s, the same for every sled) and up (up = share
   // of the sled's jump); landing on a downslope turns a share (land) of the fall into speed; snow friction goes on in
   // the air (airf); each push-off costs a little (cost m/s); a press up to buf seconds before an edge waits for it
@@ -467,28 +475,45 @@
       const top = this.lift(low) + low.S.hgt * 0.85, g = this.t.h(up.x);
       if (isFinite(g)) up.y = Math.min(up.y, g - top);
       if (up.mode === 'ground') { up.mode = 'air'; up.airT = 0; up.upJump = null; up.kick = false; }
-      up.vy = -Math.max(4.5, Math.min(7, 0.6 * up.vy + 3.5));
-      up.jumped = true; up.coyote = 9; up.airT = 0; up.upJump = null; up.jn = -up.vy;
-      if (low.mode === 'ground') low.s = Math.max(VCRAWL, low.s * 0.93); else low.vx *= 0.95;
-      up.stomps++;
-      this.emit('stomp', up, { other: low.seat });
+      const vLow = this.vxOf(low), front = up.x >= low.x;
+      const key = 16 + Math.min(up.seat, low.seat) * 4 + Math.max(up.seat, low.seat), again = up.bumpT[key] > this.time - STOMP.again;
+      up.bumpT[key] = this.time;
+      if (front) {
+        // on its nose: off you go, ahead of it
+        up.vx = again ? Math.max(up.vx, vLow + STOMP.kick) : Math.max(up.vx, vLow) + STOMP.kick;
+        if (!again) this.setVx(low, vLow * STOMP.slow);
+      } else {
+        // on its back: you lose your speed to it and slide off behind
+        up.vx = Math.max(2, Math.min(up.vx, vLow - STOMP.brake));
+        if (!again) this.setVx(low, vLow + STOMP.push);
+      }
+      // the hop is off the slope, not straight up (on a downhill the snow falls away under a straight hop, and the
+      // one below runs on meanwhile)
+      up.vy = up.vx * this.t.slope(up.x) - STOMP.hop;
+      up.jumped = true; up.coyote = 9; up.airT = 0; up.upJump = null; up.jn = STOMP.hop;
+      if (!again) up.stomps++;
+      this.emit('stomp', up, { other: low.seat, front, again });
     }
+    // speed along x (on the ground: along the slope)
+    vxOf(r) { return r.mode === 'ground' ? r.s / Math.sqrt(1 + Math.pow(this.t.slope(r.x), 2)) : r.vx; }
     bump(a, b, pen, dt) {
       const ma = a.S.mass, mb = b.S.mass, tot = ma + mb;
       // push apart, heavier moves less
       a.x -= pen * (mb / tot); b.x += pen * (ma / tot);
       for (const r of [a, b]) if (r.mode === 'ground') { r.y = this.t.h(r.x); }
-      const va = a.mode === 'ground' ? a.s / Math.sqrt(1 + Math.pow(this.t.slope(a.x), 2)) : a.vx;
-      const vb = b.mode === 'ground' ? b.s / Math.sqrt(1 + Math.pow(this.t.slope(b.x), 2)) : b.vx;
+      const va = this.vxOf(a), vb = this.vxOf(b);
       const close = va - vb;
       if (close > 0) {
         const e = 0.25, p = ma * va + mb * vb;
         let na = (p - mb * e * close) / tot, nb = (p + ma * e * close) / tot;
         na -= 0.35 * Math.min(1, close / 3);           // bumping into someone costs a little extra
-        nb = vb + (nb - vb) * PUSHK;                   // ...and only part of it shoves the one in front along
-        this.setVx(a, na); this.setVx(b, nb);
+        nb = vb + (nb - vb) * BUMP.share;              // ...and shoves the one in front along
         const key = Math.min(a.seat, b.seat) * 4 + Math.max(a.seat, b.seat);
-        if (close > 0.6 && !(a.bumpT[key] > this.time - 0.35)) { a.bumpT[key] = this.time; a.bumps++; this.emit('bump', a, { other: b.seat, close }); }
+        const hit = close > 0.6 && !(a.bumpT[key] > this.time - 0.35);
+        // a real hit: the one in front gets a kick forward too
+        const boost = hit ? BUMP.boost * Math.min(1, close / BUMP.full) * G.clamp(2 * ma / tot, 0.4, 1.2) : 0;
+        this.setVx(a, na); this.setVx(b, nb + boost);
+        if (hit) { a.bumpT[key] = this.time; a.bumps++; this.emit('bump', a, { other: b.seat, close, boost }); }
       }
     }
     setVx(r, vx) {

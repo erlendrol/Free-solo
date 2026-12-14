@@ -855,8 +855,21 @@
         case 'go': A.sfx('select'); break;
         case 'jump': A.sfx('jump', u, 0.7); R.spray(rd.x - 0.3, rd.y, 5, -2, -2, 3, 0.1, 0.6, 'snow'); break;
         case 'land': if (e.impact > 4) A.sfx('land', u, G.clamp(e.impact / 14, 0.15, 0.7)); R.spray(rd.x, rd.y, 6, rd.vx * 0.15, -3, 4, 0.12, 0.7, 'snow'); rd.pomKick = 6; break;
-        case 'bump': A.sfx('touch', u, G.clamp(e.close / 5, 0.2, 0.9)); R.spray(rd.x + rd.S.len * 0.5, rd.y - 0.3, 6, 0, -2, 3, 0.1, 0.5, 'snow'); rd.pomKick = 4; break;
-        case 'stomp': A.sfx('bounce', u); this.pop('DUNK!', st.light, rd.seat, 0.7, 0.9); break;
+        case 'bump': {
+          A.sfx('touch', u, G.clamp(e.close / 5, 0.2, 0.9)); R.spray(rd.x + rd.S.len * 0.5, rd.y - 0.3, 6, 0, -2, 3, 0.1, 0.5, 'snow'); rd.pomKick = 4;
+          // the one hit from behind shoots off: snow from under its tail, and a word over it
+          const hb = race.riders[e.other];
+          if (hb && e.boost > 0.6) { R.spray(hb.x - hb.S.len * 0.5, hb.y - 0.1, 8, -3, -1.5, 3, 0.1, 0.6, 'snow'); hb.pomKick = 6; this.pop('DYTT!', G.SEATS[hb.seat].light, hb.seat, 0.7, 0.8); }
+          break;
+        }
+        case 'stomp': {
+          if (e.again) break;                                      // (sliding along the same sled: once is enough)
+          A.sfx('bounce', u);
+          // on the nose: a kick forward; on the tail: braked
+          this.pop(e.front ? 'SPRETT!' : 'DUNK!', st.light, rd.seat, 0.7, 0.9);
+          if (e.front) R.spray(rd.x - rd.S.len * 0.3, rd.y + 0.2, 7, -2.5, -1, 3, 0.1, 0.5, 'snow');
+          break;
+        }
         case 'kick': R.spray(rd.x - rd.S.len * 0.3, rd.y - 0.05, 3, -1.5, -1.2, 1.4, 0.09, 0.5, 'snow'); rd.pomKick = 2; break;
         case 'flyover': A.sfx('hop', u, 0.5); this.pop('FORBI!', st.light, rd.seat, 0.75, 0.9); break;
         case 'respawn':
