@@ -212,10 +212,12 @@
   };
 
   // ================= INTRO (cracktro) =================
+  // the player's name from the calendar (KAL in js/lang.js), in letters the pixel font has ('' when there is none)
+  const NAME = F().fold(KAL.NAME);
   const SCROLL =
-    'HO HO HO!     CLAUDE IS PROUD TO PRESENT     * BOXING DAY \'91 *     A CHRISTMAS PRESENT FOR ERLEND, CODED IN DECEMBER 2026.     ' +
+    'HO HO HO!     CLAUDE IS PROUD TO PRESENT     * BOXING DAY \'91 *     A CHRISTMAS PRESENT FOR ' + (NAME || 'YOU') + ', CODED IN DECEMBER 2026.     ' +
     'GREETINGS FLY OUT TO:  FOOTMASTER 91 HQ  *  THE MØRKETID BREWERY  *  JULELANDSBY  *  THE COLDITZ ESCAPE COMMITTEE  *  ' +
-    'KAPITALKOMPASSET  *  THE WOOD STOVE  *  AND EVERYONE WHO EVER WAITED FOR DISK 2 ...     GOD JUL OG GODT NYTT ÅR!     ' +
+    'KAPITALKOMPASSET  *  THE WOOD STOVE  *  AND EVERYONE WHO EVER WAITED FOR DISK 2 ...     ' + KAL.t('GOD JUL OG GODT NYTT ÅR!', 'MERRY CHRISTMAS AND A HAPPY NEW YEAR!') + '     ' +
     'THE SNOWBOUND FOOTBALL GAME THAT NEVER CAME OUT IN 1991 ... UNTIL NOW!     ' +
     'QUICK GUIDE: MOVE WITH THE STICK, TAP PASS, HOLD AND RELEASE SHOOT FOR POWER - THEN STEER THE BALL FOR AFTERTOUCH. ' +
     'WITHOUT THE BALL, PASS SWITCHES PLAYER AND SHOOT IS A SLIDING TACKLE. MIND THE REF - HE HAS A BEARD THIS MONTH!     ' +
@@ -447,7 +449,7 @@
     ['#ffffff', 2, 'CLAUDE'],
     null,
     ['#8090c8', 1, 'MADE AS A CHRISTMAS PRESENT FOR'],
-    ['#ffffff', 2, 'ERLEND'],
+    ['#ffffff', 2, NAME || 'YOU'],
     null,
     ['#8090c8', 1, 'MUSIC (ALL TRADITIONAL)'],
     ['#ffffff', 1, 'JINGLE BELLS - J. PIERPONT, 1857'],
@@ -466,7 +468,7 @@
     ['#8090c8', 1, 'INSPIRED BY THE GREAT 16-BIT'],
     ['#8090c8', 1, 'FOOTBALL GAMES OF THE EARLY 90S'],
     null, null,
-    ['#40ff70', 2, 'GOD JUL!'],
+    ['#40ff70', 2, KAL.t('GOD JUL!', 'MERRY CHRISTMAS!')],
     ['#c8d4ff', 1, 'TRONDHEIM / DECEMBER 2026'],
   ];
   S.credits = {

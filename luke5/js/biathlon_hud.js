@@ -57,17 +57,17 @@
       ctx.bezierCurveTo(hx + hs * 0.6, hy - hs * 1.1, hx + hs * 1.3, hy - hs * 0.1, hx, hy + hs * 0.9);
       ctx.fill();
       H.t(ctx, String(Math.round(o.hr)), x + 46 * u, y + 21 * u, 21 * u, { w: 900 });
-      H.t(ctx, 'PULS', x + 47 * u + UI.measure(ctx, String(Math.round(o.hr)), 21 * u, 900), y + 25 * u, 9.5 * u, { c: DIM, w: 800 });
+      H.t(ctx, KAL.t('PULS', 'BPM'), x + 47 * u + UI.measure(ctx, String(Math.round(o.hr)), 21 * u, 900), y + 25 * u, 9.5 * u, { c: DIM, w: 800 });
       // the ECG trace
       if (o.ecg) H.ecg(ctx, o.ecg, x + 112 * u, y + 8 * u, 92 * u, 26 * u);
       // the reserve
       const bx = x + 18 * u, by = y + 42 * u, bw = 120 * u, bh = 7 * u, wf = G.clamp(o.wf, 0, 1);
-      H.t(ctx, 'OVERSKUDD', bx, by - 5 * u, 9 * u, { c: DIM, w: 800 });
+      H.t(ctx, KAL.t('OVERSKUDD', 'RESERVE'), bx, by - 5 * u, 9 * u, { c: DIM, w: 800 });
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(bx, by, bw, bh);
       ctx.fillStyle = wf < 0.15 ? RED : wf < 0.35 ? AMBER : GREEN; ctx.fillRect(bx, by, bw * wf, bh);
-      if (o.blown) H.t(ctx, 'STIV!', bx + bw + 6 * u, by + 4 * u, 11 * u, { c: RED, w: 900 });
+      if (o.blown) H.t(ctx, KAL.t('STIV!', 'SPENT!'), bx + bw + 6 * u, by + 4 * u, 11 * u, { c: RED, w: 900 });
       // the effort chip
-      const lab = o.mode === 'attack' ? 'ANGREP' : o.mode === 'cruise' ? 'FART' : o.tuck ? 'HUKK' : 'GLI';
+      const lab = o.mode === 'attack' ? KAL.t('ANGREP', 'ATTACK') : o.mode === 'cruise' ? KAL.t('FART', 'SPEED') : o.tuck ? KAL.t('HUKK', 'TUCK') : KAL.t('GLI', 'GLIDE');
       const col = o.mode === 'attack' ? RED : o.mode === 'cruise' ? GREEN : ICE;
       const cx = x + w - 62 * u, cy = y + 40 * u;
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(cx, cy, 52 * u, 16 * u);
@@ -140,7 +140,7 @@
     tag(ctx, x, y, bib, name, nat, you, a) {
       const u = G.u;
       ctx.globalAlpha = a;
-      const label = you ? 'DU' : name;
+      const label = you ? BI.PLAYER.name : name;
       const tw = UI.measure(ctx, label, 10.5 * u, 900) + 34 * u;
       ctx.fillStyle = you ? 'rgba(120,80,0,0.85)' : 'rgba(8,14,38,0.78)'; ctx.fillRect(x - tw / 2, y - 16 * u, tw, 15 * u);
       ctx.fillStyle = you ? GOLD : '#ffffff'; ctx.fillRect(x - tw / 2, y - 16 * u, 18 * u, 15 * u);
@@ -184,7 +184,7 @@
       if (!holding) return;
       ctx.strokeStyle = f < 0.6 ? 'rgba(70,240,138,0.85)' : f < 0.85 ? 'rgba(255,179,71,0.9)' : 'rgba(255,77,77,0.95)';
       ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * (1 - Math.min(1, f))); ctx.stroke();
-      if (warn) H.t(ctx, 'PUST!', cx, cy + r + 16 * u, 14 * u, { a: 'center', c: RED, w: 900, sh: true });
+      if (warn) H.t(ctx, KAL.t('PUST!', 'BREATHE!'), cx, cy + r + 16 * u, 14 * u, { a: 'center', c: RED, w: 900, sh: true });
     },
     // the stage analysis: the target plate with the five impacts, times
     analysis(ctx, R, x, y, w, title) {
@@ -227,7 +227,7 @@
         H.t(ctx, r.gap ? '…' : String(r.rank), x + 26 * u, cy, 12.5 * u, { a: 'right', w: 900, c: r.rank <= 3 ? GOLD : WHITE });
         if (r.gap) return;
         H.flagRect(ctx, r.A.nat, x + 34 * u, y + 5 * u, 18 * u, 12 * u);
-        const name = me ? 'DU' : r.A.name;
+        const name = me ? BI.PLAYER.name : r.A.name;
         const nw = w - (narrow ? 190 : 250) * u;
         H.t(ctx, name, x + 58 * u, cy, UI.fitSize(ctx, name, 12.5 * u, nw, 800), { w: 800, c: me ? GOLD : WHITE });
         if (!narrow) H.t(ctx, r.A.nat, x + w - 196 * u, cy, 10.5 * u, { c: DIM, w: 800 });
@@ -253,7 +253,7 @@
       });
       ctx.globalAlpha = 1;
     },
-    // ---------- the big screen in the stadium ----------
+    // ---------- the big screen in the stadium (part of the Norwegian arena: its words stay Norwegian) ----------
     paintScreen(x, o) {
       const W = 512, Hh = 288;
       x.fillStyle = '#050a1c'; x.fillRect(0, 0, W, Hh);

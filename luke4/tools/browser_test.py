@@ -25,7 +25,7 @@ def check(ok, msg):
 
 async def run(b, name):
     w, h, dpr, touch = ALL[name]
-    ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, is_mobile=touch)
+    ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, is_mobile=touch, locale='nb-NO')
     page = await ctx.new_page()
     errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))

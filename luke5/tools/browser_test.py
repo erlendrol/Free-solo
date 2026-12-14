@@ -20,7 +20,7 @@ async def run(b, name):
     errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and '404' not in m.text else None)
-    await page.goto(URL + '?fresh=1&q=low')
+    await page.goto(URL + '?fresh=1&q=low&lang=no')
     await page.wait_for_timeout(1500)
     cdp = await ctx.new_cdp_session(page)
     ev = page.evaluate

@@ -58,12 +58,12 @@
       const u = G.u, W = G.W, H = G.H, port = G.portrait, sf = G.safe;
       const it = (label, icon, action, primary) => ({ label, icon, action, primary });
       const items = [
-        it('SPILL', 'play', () => G.setScene('levels', {}), true),
-        it('DUELL', 'duel', () => G.setScene('duelSetup', {})),
-        it('KAPPFLYGING', 'gate', () => G.setScene('kappNet', {})),
-        it('HVORDAN', 'help', () => G.setScene('help', {})),
-        it('INNSTILLINGER', 'gear', () => G.setScene('settings', {})),
-        it('KALENDER', 'cal', () => G.toCalendar()),
+        it(KAL.t('SPILL', 'PLAY'), 'play', () => G.setScene('levels', {}), true),
+        it(KAL.t('DUELL', 'DUEL'), 'duel', () => G.setScene('duelSetup', {})),
+        it(KAL.t('KAPPFLYGING', 'AIR RACE'), 'gate', () => G.setScene('kappNet', {})),
+        it(KAL.t('HVORDAN', 'HOW TO'), 'help', () => G.setScene('help', {})),
+        it(KAL.t('INNSTILLINGER', 'SETTINGS'), 'gear', () => G.setScene('settings', {})),
+        it(KAL.t('KALENDER', 'CALENDAR'), 'cal', () => G.toCalendar()),
       ];
       const gap = 10 * u, put = (q, x, y, w, h, o) => Object.assign(q, { x, y, w, h }, o || {});
       if (port) {
@@ -92,8 +92,9 @@
       const size = Math.min(W / (UI.logoRatio() * 1.25), 96 * u, H * 0.16);
       const ly = G.portrait ? H * 0.2 : Math.max(G.safe.t + size * 0.95, H * 0.2);
       UI.logo(ctx, W / 2, ly, size, this.t);
-      UI.text(ctx, 'RAKETTSLEDEN OVER TRONDHEIM', W / 2, ly + size * 0.72, { size: Math.max(11, size * 0.2), weight: 800, align: 'center', color: '#ffe6a8', spacing: 3 });
-      if (this.ending) UI.text(ctx, 'Alt er levert. God jul!', W / 2, ly + size * 1.1, { size: Math.max(13, size * 0.24), weight: 800, align: 'center', color: '#ffffff' });
+      const tag = KAL.t('RAKETTSLEDEN OVER TRONDHEIM', 'THE ROCKET SLEIGH OVER TRONDHEIM'), end = KAL.t('Alt er levert. God jul!', 'Everything is delivered. Merry Christmas!');
+      UI.text(ctx, tag, W / 2, ly + size * 0.72, { size: UI.fitSize(ctx, tag, Math.max(11, size * 0.2), W - 30 * u - tag.length * 3, 800), weight: 800, align: 'center', color: '#ffe6a8', spacing: 3 });
+      if (this.ending) UI.text(ctx, end, W / 2, ly + size * 1.1, { size: UI.fitSize(ctx, end, Math.max(13, size * 0.24), W - 30 * u, 800), weight: 800, align: 'center', color: '#ffffff' });
       const st = G.REC.starsTotal();
       if (st > 0) UI.text(ctx, '★ ' + st + ' / ' + G.LEVELS.list.length, W - G.safe.r - 14 * u, G.safe.t + 22 * u, { size: 14 * u, weight: 900, align: 'right', color: '#ffd36a' });
       this.drawButtons(ctx);
@@ -121,7 +122,7 @@
     render(ctx) {
       const u = G.u, W = G.W;
       UI.dim(ctx, 0.45);
-      UI.text(ctx, 'VELG BANE', W / 2, G.safe.t + 34 * u, { size: 24 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
+      UI.text(ctx, KAL.t('VELG BANE', 'CHOOSE A LEVEL'), W / 2, G.safe.t + 34 * u, { size: 24 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
       const kb = G.input.lastDevice === 'keyboard' || G.input.lastDevice === 'gamepad';
       for (let i = 0; i < this.buttons.length; i++) {
         const b = this.buttons[i];
@@ -150,8 +151,9 @@
   }));
 
   // ---------- settings ----------
-  const ASSIST = [['strong', 'STERK'], ['normal', 'VANLIG'], ['weak', 'SVAK'], ['off', 'AV']];
-  const QUAL = [['auto', 'AUTO'], ['high', 'HØY'], ['medium', 'MIDDELS'], ['low', 'LAV']];
+  const ASSIST = [['strong', KAL.t('STERK', 'STRONG')], ['normal', KAL.t('VANLIG', 'NORMAL')], ['weak', KAL.t('SVAK', 'WEAK')], ['off', KAL.t('AV', 'OFF')]];
+  const QUAL = [['auto', 'AUTO'], ['high', KAL.t('HØY', 'HIGH')], ['medium', KAL.t('MIDDELS', 'MEDIUM')], ['low', KAL.t('LAV', 'LOW')]];
+  const ON = KAL.t('PÅ', 'ON'), OFF = KAL.t('AV', 'OFF');
   const cyc = (list, v) => list[(list.findIndex((q) => q[0] === v) + 1) % list.length][0];
   const nm = (list, v) => (list.find((q) => q[0] === v) || list[0])[1];
   G.scenes.settings = G.menuScene(Object.assign({}, common, {
@@ -159,16 +161,16 @@
     layout() {
       const u = G.u, W = G.W, H = G.H, s = G.settings;
       const rows = [
-        [() => 'STYREHJELP: ' + nm(ASSIST, s.assist), 'sled', () => { s.assist = cyc(ASSIST, s.assist); }],
-        [() => 'KONTROLLER: ' + (s.mirror ? 'SPEILVENDT' : 'VANLIG'), 'mirror', () => { s.mirror = !s.mirror; }],
-        [() => 'SPØKELSE: ' + (s.ghost ? 'PÅ' : 'AV'), 'ghost', () => { s.ghost = !s.ghost; }],
-        [() => 'MUSIKK: ' + s.music, 'music', () => { s.music = (s.music + 2) % 12; if (s.music > 10) s.music = 0; G.audio.applyVolumes(); }],
-        [() => 'LYD: ' + s.sfx, 'sound', () => { s.sfx = (s.sfx + 2) % 12; if (s.sfx > 10) s.sfx = 0; G.audio.applyVolumes(); G.audio.sfx('hook'); }],
-        [() => 'GRAFIKK: ' + nm(QUAL, s.quality), 'gear', () => { s.quality = cyc(QUAL, s.quality); G.applyQuality(true); }],
-        [() => 'VIBRASJON: ' + (s.haptics ? 'PÅ' : 'AV'), 'radio', () => { s.haptics = !s.haptics; G.vibrate(30); }],
-        [() => 'FULLSKJERM: ' + (s.fullscreen ? 'PÅ' : 'AV'), 'continue', () => { s.fullscreen = !s.fullscreen; }],
+        [() => KAL.t('STYREHJELP: ', 'GYRO ASSIST: ') + nm(ASSIST, s.assist), 'sled', () => { s.assist = cyc(ASSIST, s.assist); }],
+        [() => KAL.t('KONTROLLER: ', 'CONTROLS: ') + (s.mirror ? KAL.t('SPEILVENDT', 'MIRRORED') : KAL.t('VANLIG', 'NORMAL')), 'mirror', () => { s.mirror = !s.mirror; }],
+        [() => KAL.t('SPØKELSE: ', 'GHOST: ') + (s.ghost ? ON : OFF), 'ghost', () => { s.ghost = !s.ghost; }],
+        [() => KAL.t('MUSIKK: ', 'MUSIC: ') + s.music, 'music', () => { s.music = (s.music + 2) % 12; if (s.music > 10) s.music = 0; G.audio.applyVolumes(); }],
+        [() => KAL.t('LYD: ', 'SOUND: ') + s.sfx, 'sound', () => { s.sfx = (s.sfx + 2) % 12; if (s.sfx > 10) s.sfx = 0; G.audio.applyVolumes(); G.audio.sfx('hook'); }],
+        [() => KAL.t('GRAFIKK: ', 'GRAPHICS: ') + nm(QUAL, s.quality), 'gear', () => { s.quality = cyc(QUAL, s.quality); G.applyQuality(true); }],
+        [() => KAL.t('VIBRASJON: ', 'VIBRATION: ') + (s.haptics ? ON : OFF), 'radio', () => { s.haptics = !s.haptics; G.vibrate(30); }],
+        [() => KAL.t('FULLSKJERM: ', 'FULL SCREEN: ') + (s.fullscreen ? ON : OFF), 'continue', () => { s.fullscreen = !s.fullscreen; }],
       ];
-      if (G.REC.starsTotal() >= G.LEVELS.list.length) rows.push([() => 'GULLSLEDEN: ' + (s.gold ? 'PÅ' : 'AV'), 'star', () => { s.gold = !s.gold; }]);
+      if (G.REC.starsTotal() >= G.LEVELS.list.length) rows.push([() => KAL.t('GULLSLEDEN: ', 'GOLDEN SLEIGH: ') + (s.gold ? ON : OFF), 'star', () => { s.gold = !s.gold; }]);
       const two = !G.portrait && W > 640 * u;
       const bw = two ? Math.min(300 * u, (W - 70 * u) / 2) : Math.min(W - 40 * u, 340 * u), bh = Math.min(48 * u, (H - G.safe.t - G.safe.b - 140 * u) / (two ? Math.ceil(rows.length / 2) : rows.length) - 9 * u);
       const n = two ? Math.ceil(rows.length / 2) : rows.length, top = G.safe.t + 72 * u;
@@ -182,15 +184,18 @@
     render(ctx) {
       const u = G.u, W = G.W, H = G.H;
       UI.dim(ctx, 0.55);
-      UI.text(ctx, 'INNSTILLINGER', W / 2, G.safe.t + 34 * u, { size: 24 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
+      UI.text(ctx, KAL.t('INNSTILLINGER', 'SETTINGS'), W / 2, G.safe.t + 34 * u, { size: 24 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
       this.drawButtons(ctx);
-      const s = G.settings, info = {
+      const s = G.settings, info = KAL.t({
         strong: 'Sterk: gyroen retter sleden raskt opp når du slipper.', normal: 'Vanlig: gyroen hjelper, men du må styre selv.',
         weak: 'Svak: sleden holder lenge på hellingen – for viderekomne.', off: 'Av: ingen gyro. Lykke til!',
-      }[s.assist];
-      UI.text(ctx, info, W / 2, H - G.safe.b - 40 * u, { size: 12.5 * u, weight: 700, align: 'center', color: '#c8d4ff' });
+      }, {
+        strong: 'Strong: the gyro quickly rights the sleigh when you let go.', normal: 'Normal: the gyro helps, but you steer yourself.',
+        weak: 'Weak: the sleigh keeps its tilt for long – for experts.', off: 'Off: no gyro. Good luck!',
+      })[s.assist];
+      UI.text(ctx, info, W / 2, H - G.safe.b - 40 * u, { size: UI.fitSize(ctx, info, 12.5 * u, W - 24 * u, 700), weight: 700, align: 'center', color: '#c8d4ff' });
       this.verR = { x: W / 2 - 60 * u, y: H - G.safe.b - 24 * u, w: 120 * u, h: 24 * u };
-      UI.text(ctx, 'versjon ' + G.VERSION, W / 2, H - G.safe.b - 14 * u, { size: 11 * u, weight: 600, align: 'center', color: '#6f7ca8' });
+      UI.text(ctx, KAL.t('versjon ', 'version ') + G.VERSION, W / 2, H - G.safe.b - 14 * u, { size: 11 * u, weight: 600, align: 'center', color: '#6f7ca8' });
     },
     onPointerDown(ptr) {
       if (this.verR && UI.inRect(this.verR, ptr.x, ptr.y)) { if (++this.taps >= 5) { this.taps = 0; G.settings.fps = !G.settings.fps; G.saveSettings(); } return; }
@@ -206,9 +211,22 @@
     render(ctx) {
       const u = G.u, W = G.W, H = G.H;
       UI.dim(ctx, 0.62);
-      UI.text(ctx, 'SLIK FLYR DU', W / 2, G.safe.t + 34 * u, { size: 24 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
+      UI.text(ctx, KAL.t('SLIK FLYR DU', 'HOW TO FLY'), W / 2, G.safe.t + 34 * u, { size: 24 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
       const touch = G.input.touchSeen, sw = G.settings.mirror;
-      const lines = [
+      const lines = KAL.en ? [
+        touch ? (sw ? 'The left half of the screen fires the RIGHT engine, the right half fires the LEFT.' : 'The left half of the screen fires the LEFT engine, the right half fires the RIGHT.')
+          : '← / A fires the left engine, → / D the right. ↑, W or space fires both.',
+        'Both engines lift the sleigh. One engine alone tips it: the left engine sends you right, the right one left.',
+        'The gyro rights the sleigh again when you let go. How strongly is up to you in Settings.',
+        'Fly slowly over a load and the hook picks it up. Lower it into the chimney or the area with the same colour as its ribbon.',
+        'The load hangs on a rope and swings. Calm moves = a calm load. The star and the pot can\'t take hard knocks.',
+        'Land with both runners on a platform. Green lights = refuelling.',
+        'Crash or empty tank: back to the last platform, and 5 seconds are added to your time.',
+        'Every level has a golden star hidden somewhere. If you find all ten …',
+        'DUEL: 2–4 players fly the same level in turns on one device. The fastest time gets the most points, and the leader flies along as a ghost.',
+        'AIR RACE: everyone in the air at once, each on their own device (ideally on the same wifi; over the internet when everyone has their own IP address) or against the CPU. Fly between the flag poles in order – the number is on the flags, and the finish has chequered flags.',
+        touch ? 'The back button or the pause button at the top right pauses the game.' : 'Esc = pause, R = restart the level. Gamepad: LB/RB or LT/RT.',
+      ] : [
         touch ? (sw ? 'Venstre halvdel av skjermen tenner HØYRE motor, høyre halvdel tenner VENSTRE.' : 'Venstre halvdel av skjermen tenner VENSTRE motor, høyre halvdel tenner HØYRE.')
           : '← / A tenner venstre motor, → / D tenner høyre. ↑, W eller mellomrom tenner begge.',
         'Begge motorene løfter sleden. Én motor alene vipper den: venstre motor sender deg mot høyre, høyre mot venstre.',

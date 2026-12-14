@@ -30,7 +30,9 @@
 
   G.initScreen();
   if (!G.render.init()) {
-    document.getElementById('nogl').style.display = 'block';
+    const el = document.getElementById('nogl');
+    if (KAL.en) el.innerHTML = 'This game needs WebGL, which this browser did not give us.<br><br><a href="../">Back to the calendar</a>';
+    el.style.display = 'block';
     return;
   }
   G.input.init();

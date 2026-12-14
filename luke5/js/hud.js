@@ -6,6 +6,9 @@
   const G = window.G;
   const UI = G.ui;
   const NAVY = 'rgba(8,14,38,0.86)', NAVY2 = 'rgba(14,24,62,0.92)', ICE = '#56c8ff', GOLD = '#ffd36a', GREEN = '#46f08a', RED = '#ff4d4d', WHITE = '#ffffff', DIM = '#a9b8e0';
+  const KMH = KAL.t('km/t', 'km/h'), GATE = KAL.t('PORT ', 'GATE ');
+  // a length in metres without a trailing ",0" / ".0"
+  const metres = (d) => G.fmt1(d).replace(/[,.]0$/, '') + ' m';
   const H = (G.hud = {
     // a skewed plate (parallelogram) with an accent bar on the left. The slant follows the height up to a banner's
     // size and stops there: a tall panel (the score card, the standings) keeps a narrow edge that the text clears
@@ -41,7 +44,7 @@
       ctx.beginPath(); ctx.moveTo(ax + dir * len, ay); ctx.lineTo(ax - dir * len * 0.2, ay - 6 * u); ctx.lineTo(ax - dir * len * 0.2, ay + 6 * u); ctx.closePath(); ctx.fill();
       ctx.fillRect(Math.min(ax - dir * len * 0.2, ax - dir * len), ay - 2 * u, len * 0.9, 4 * u);
       H.t(ctx, (w >= 0 ? '+' : '−') + G.fmt1(Math.abs(w)) + ' m/s', x + 44 * u, ay + 1, 13 * u, { w: 900 });
-      if (gate != null) H.t(ctx, 'PORT ' + gate, x + W - 12 * u, ay + 1, 11 * u, { a: 'right', c: DIM });
+      if (gate != null) H.t(ctx, GATE + gate, x + W - 12 * u, ay + 1, 11 * u, { a: 'right', c: DIM });
       if (sensors) {
         // five little bars: the anemometers down the hill
         const bx = x + 12 * u, by = y + 36 * u;
@@ -85,17 +88,17 @@
       const u = G.u, x = G.safe.l + 14 * u, y = G.H - G.safe.b - 50 * u;
       H.plate(ctx, x, y, 150 * u, 36 * u);
       H.t(ctx, G.fmt1(kmh), x + 18 * u, y + 19 * u, 22 * u, { w: 900 });
-      H.t(ctx, label || 'km/t', x + 92 * u, y + 21 * u, 11 * u, { c: DIM });
+      H.t(ctx, label || KMH, x + 92 * u, y + 21 * u, 11 * u, { c: DIM });
     },
     // in the air: height above the snow, speed, air time (and distance down the hill)
     flight(ctx, h, kmh, t, d) {
       const u = G.u, x = G.safe.l + 14 * u, y = G.H - G.safe.b - 50 * u, w = 286 * u;
       H.plate(ctx, x, y, w, 36 * u);
       const col = (lbl, val, cx) => { H.t(ctx, lbl, cx, y + 11 * u, 8.5 * u, { c: DIM, w: 800, sp: 1 }); H.t(ctx, val, cx, y + 25 * u, 15 * u, { w: 900 }); };
-      col('HØYDE', G.fmt1(h) + ' m', x + 18 * u);
-      col('FART', Math.round(kmh) + ' km/t', x + 86 * u);
-      col('TID', G.fmt1(t) + ' s', x + 168 * u);
-      col('UNDER DEG', Math.round(d) + ' m', x + 222 * u);
+      col(KAL.t('HØYDE', 'HEIGHT'), G.fmt1(h) + ' m', x + 18 * u);
+      col(KAL.t('FART', 'SPEED'), Math.round(kmh) + ' ' + KMH, x + 86 * u);
+      col(KAL.t('TID', 'TIME'), G.fmt1(t) + ' s', x + 168 * u);
+      col(KAL.t('UNDER DEG', 'BELOW YOU'), Math.round(d) + ' m', x + 222 * u);
     },
     tag(ctx, big, small, col, x, y, alpha) {
       const u = G.u, fs = 22 * u;
@@ -131,13 +134,13 @@
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(k) * (R + 4 * u), cy + Math.sin(k) * (R + 4 * u)); ctx.stroke();
     },
     // ---------- after the landing ----------
-    LANDING: { telemark: 'TELEMARK', two: 'TO BEIN', hand: 'HÅNDNEDSETTING', fall: 'FALL' },
+    LANDING: { telemark: 'TELEMARK', two: KAL.t('TO BEIN', 'TWO FEET'), hand: KAL.t('HÅNDNEDSETTING', 'HAND DOWN'), fall: 'FALL' },
     landingCol(type) { return type === 'fall' || type === 'hand' ? RED : type === 'telemark' ? GREEN : DIM; },
     // the length on a big plate. p (optional): { cx, y } = the plate's centre, label: false = without the landing under it
     distance(ctx, d, type, alpha, rec, p) {
       p = p || {};
       const u = G.u, cx = p.cx == null ? G.W / 2 : p.cx, y = p.y == null ? G.H * 0.2 : p.y;
-      const s = G.fmt1(d).replace(',0', '') + ' m';
+      const s = metres(d);
       const label = p.label === false ? '' : H.LANDING[type] || '';
       ctx.globalAlpha = alpha == null ? 1 : alpha;
       const fs = 44 * u, tw = UI.measure(ctx, s, fs, 900) + 60 * u;
@@ -156,11 +159,11 @@
       // everything sits between the same two margins, clear of the slanted edges at both ends
       const L = x + 34 * u, R = x + w - 28 * u, cw = R - L;
       H.plate(ctx, x, y, w, hgt, { fill: NAVY2 });
-      const name = o.name || 'DU', land = H.LANDING[r.landing] || '';
+      const name = o.name || G.PLAYER.name, land = H.LANDING[r.landing] || '';
       H.t(ctx, name, L, y + 21 * u, 16 * u, { w: 900 });
       let rx = R;
-      if (o.dist) { const ds = G.fmt1(r.dist).replace(',0', '') + ' m'; H.t(ctx, ds, rx, y + 21 * u, 18 * u, { w: 900, a: 'right', c: GOLD }); rx -= UI.measure(ctx, ds, 18 * u, 900) + 12 * u; }
-      const sp = r.speed ? G.fmt1(r.speed) + ' km/t' : '';
+      if (o.dist) { const ds = metres(r.dist); H.t(ctx, ds, rx, y + 21 * u, 18 * u, { w: 900, a: 'right', c: GOLD }); rx -= UI.measure(ctx, ds, 18 * u, 900) + 12 * u; }
+      const sp = r.speed ? G.fmt1(r.speed) + ' ' + KMH : '';
       if (sp) { H.t(ctx, sp, rx, y + 22 * u, 11 * u, { a: 'right', c: DIM }); rx -= UI.measure(ctx, sp, 11 * u, 800) + 12 * u; }
       const lx = L + UI.measure(ctx, name, 16 * u, 900) + 12 * u;
       if (land && rx - lx > 40 * u) H.t(ctx, land, lx, y + 22 * u, UI.fitSize(ctx, land, 11 * u, rx - lx - land.length * u, 900), { w: 900, c: H.landingCol(r.landing), sp: 1 });
@@ -176,14 +179,15 @@
       });
       const row = (lbl, val, yy, col) => { H.t(ctx, lbl, L, yy, 12 * u, { c: DIM, w: 700 }); H.t(ctx, val, R, yy, 13 * u, { a: 'right', w: 900, c: col || WHITE }); };
       const sg = (v) => (v >= 0 ? '+' : '−') + G.fmt1(Math.abs(v));
-      row('LENGDE', G.fmt1(r.distPts), y + 90 * u);
-      row('STIL', G.fmt1(r.style), y + 106 * u);
-      row('PORT ' + r.gate + ' · VIND ' + (r.wind >= 0 ? '+' : '−') + G.fmt1(Math.abs(r.wind)), sg(r.gateComp) + '  ' + sg(r.windComp), y + 122 * u, DIM);
+      row(KAL.t('LENGDE', 'DISTANCE'), G.fmt1(r.distPts), y + 90 * u);
+      row(KAL.t('STIL', 'STYLE'), G.fmt1(r.style), y + 106 * u);
+      row(GATE + r.gate + KAL.t(' · VIND ', ' · WIND ') + (r.wind >= 0 ? '+' : '−') + G.fmt1(Math.abs(r.wind)), sg(r.gateComp) + '  ' + sg(r.windComp), y + 122 * u, DIM);
       ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(L, y + 134 * u, cw, 1);
-      H.t(ctx, 'POENG', L, y + 151 * u, 14 * u, { w: 900 });
+      const PTS = KAL.t('POENG', 'POINTS');
+      H.t(ctx, PTS, L, y + 151 * u, 14 * u, { w: 900 });
       H.t(ctx, G.fmt1(r.total), R, y + 151 * u, 22 * u, { a: 'right', w: 900, c: GOLD });
       if (o.rank) {
-        const a = L + UI.measure(ctx, 'POENG', 14 * u, 900) + 12 * u, b = R - UI.measure(ctx, G.fmt1(r.total), 22 * u, 900) - 12 * u;
+        const a = L + UI.measure(ctx, PTS, 14 * u, 900) + 12 * u, b = R - UI.measure(ctx, G.fmt1(r.total), 22 * u, 900) - 12 * u;
         H.t(ctx, o.rank, (a + b) / 2, y + 151 * u, UI.fitSize(ctx, o.rank, 13 * u, b - a, 900), { a: 'center', w: 900, c: GREEN });
       }
       // analysis: one line, as large as the card allows
@@ -205,7 +209,7 @@
       const L = x + 32 * u, R = x + w - 26 * u, nx = L + 24 * u, natW = w >= 280 * u ? 34 * u : 0;
       const ptsW = UI.measure(ctx, '000,0', 12 * u, 900) + 10 * u;
       H.plate(ctx, x, y, w, hgt, { fill: NAVY });
-      H.t(ctx, o.title || 'RESULTATER', L, y + 16 * u, 12 * u, { w: 900, c: ICE, sp: 1 });
+      H.t(ctx, o.title || KAL.t('RESULTATER', 'RESULTS'), L, y + 16 * u, 12 * u, { w: 900, c: ICE, sp: 1 });
       list.forEach((r, i) => {
         const yy = y + 30 * u + i * lh + lh / 2, you = r.id === 'you';
         if (you) { ctx.fillStyle = 'rgba(255,211,106,0.18)'; ctx.fillRect(L - 6 * u, yy - lh / 2 + 1, R - L + 12 * u, lh - 2); }
@@ -219,9 +223,11 @@
     // a label pinned to the green line on the snow
     beatTag(ctx, p, d, who) {
       if (!p) return;
-      const u = G.u, s = G.fmt1(d).replace(',0', '') + ' m', fs = 12 * u;
+      const u = G.u, s = metres(d), fs = 12 * u;
       const tw = UI.measure(ctx, s, fs, 900) + 22 * u;
-      const x = G.clamp(p.x, 10 * u, G.W - tw - 10 * u), y = G.clamp(p.y - 30 * u, 70 * u, G.H - 40 * u);
+      // (the word under the tag may be the wider one: it stays on the screen too)
+      const ww = who ? UI.measure(ctx, who, 9 * u, 800) + 4 * u : 0;
+      const x = G.clamp(p.x, 10 * u, G.W - Math.max(tw, ww) - 10 * u), y = G.clamp(p.y - 30 * u, 70 * u, G.H - 40 * u);
       ctx.fillStyle = 'rgba(8,40,22,0.85)'; ctx.fillRect(x, y, tw, 20 * u);
       ctx.fillStyle = GREEN; ctx.fillRect(x, y, 3 * u, 20 * u);
       H.t(ctx, s, x + 10 * u, y + 10 * u, fs, { w: 900, c: GREEN });
@@ -231,9 +237,9 @@
       const u = G.u, x = G.W - G.safe.r - 16 * u, y = G.safe.t + 16 * u;
       ctx.fillStyle = (Math.floor(t * 2) % 2) ? '#ff3b3b' : '#a01818'; ctx.beginPath(); ctx.arc(x - 118 * u, y + 13 * u, 5 * u, 0, Math.PI * 2); ctx.fill();
       H.plate(ctx, x - 106 * u, y, 106 * u, 26 * u, { accent: GOLD });
-      H.t(ctx, 'REPRISE', x - 84 * u, y + 13 * u, 13 * u, { w: 900, sp: 1 });
+      H.t(ctx, KAL.t('REPRISE', 'REPLAY'), x - 84 * u, y + 13 * u, 13 * u, { w: 900, sp: 1 });
       if (name) H.t(ctx, name, x - 4 * u, y + 40 * u, 11 * u, { a: 'right', c: GOLD, sh: true, sp: 1 });
-      H.t(ctx, 'TRYKK FOR Å HOPPE OVER', G.W / 2, G.H - G.safe.b - 18 * u, 11 * u, { a: 'center', c: DIM, sh: true, sp: 1 });
+      H.t(ctx, KAL.t('TRYKK FOR Å HOPPE OVER', 'TAP TO SKIP'), G.W / 2, G.H - G.safe.b - 18 * u, 11 * u, { a: 'center', c: DIM, sh: true, sp: 1 });
     },
     // y (optional): the big line's middle; the plate reaches from 30 u over it to 30 u (46 u with a second line) under
     banner(ctx, s, sub, col, t, y) {

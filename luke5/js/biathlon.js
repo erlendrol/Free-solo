@@ -18,7 +18,11 @@
   BI.saveSet = (s) => G.store.set('bi_set', s);
   BI.records = () => Object.assign({ races: 0, best: {}, bestRank: {}, shots: 0, hits: 0, prone: [0, 0], stand: [0, 0], clean: 0, elk: 0, storm: 0, wins: 0 }, G.store.get('bi_rec', {}));
   BI.saveRecords = (r) => G.store.set('bi_rec', r);
-  const LEVEL_NAME = { lett: 'LETT', middels: 'MIDDELS', vanskelig: 'VANSKELIG' };
+  const T = (no, en) => KAL.t(no, en);
+  const LEVEL_NAME = { lett: T('LETT', 'EASY'), middels: T('MIDDELS', 'MEDIUM'), vanskelig: T('VANSKELIG', 'HARD') };
+  const PRONE = T('LIGGENDE', 'PRONE'), STANDING = T('STÅENDE', 'STANDING'), MENU = T('MENY', 'MENU'), YOU = T('DU', 'YOU');
+  // the TV's lower thirds name the split; the big screen in the arena keeps its Norwegian name (e.name)
+  const splitName = (e) => (!KAL.en ? e.name : e.id[0] === 's' ? 'AFTER RANGE ' + e.id.slice(1) : e.id === 'fin' ? 'FINISH' : e.name.replace(',', '.'));
 
   // ---------- the venue (built once per quality step) ----------
   BI.getVenue = function () {
@@ -77,11 +81,11 @@
       const x = G.W / 2 - bw / 2;
       const list = [
         { label: 'SPRINT 10 KM', primary: true, action: () => this.startRace() },
-        { label: 'SKYTEBANE  (TRENING)', action: () => this.startPractice() },
-        { label: () => 'NIVÅ: ' + LEVEL_NAME[this.set.level], action: () => { const L = ['lett', 'middels', 'vanskelig']; this.set.level = L[(L.indexOf(this.set.level) + 1) % 3]; BI.saveSet(this.set); } },
-        { label: () => 'STYRING: ' + (this.set.scheme === 'stav' ? 'STAV (TAKT)' : 'SKYV (DRA)'), action: () => { this.set.scheme = this.set.scheme === 'stav' ? 'drag' : 'stav'; BI.saveSet(this.set); } },
-        { label: () => 'HJELPELINJER: ' + (this.set.aids ? 'PÅ' : 'AV'), action: () => { this.set.aids = !this.set.aids; BI.saveSet(this.set); } },
-        { label: this.onDone || this.onExit ? 'TILBAKE' : 'KALENDER', icon: 'back', action: () => this.leave() },
+        { label: T('SKYTEBANE  (TRENING)', 'SHOOTING RANGE  (PRACTICE)'), action: () => this.startPractice() },
+        { label: () => T('NIVÅ: ', 'LEVEL: ') + LEVEL_NAME[this.set.level], action: () => { const L = ['lett', 'middels', 'vanskelig']; this.set.level = L[(L.indexOf(this.set.level) + 1) % 3]; BI.saveSet(this.set); } },
+        { label: () => T('STYRING: ', 'CONTROLS: ') + (this.set.scheme === 'stav' ? T('STAV (TAKT)', 'POLES (RHYTHM)') : T('SKYV (DRA)', 'PUSH (DRAG)')), action: () => { this.set.scheme = this.set.scheme === 'stav' ? 'drag' : 'stav'; BI.saveSet(this.set); } },
+        { label: () => T('HJELPELINJER: ', 'GUIDES: ') + (this.set.aids ? T('PÅ', 'ON') : T('AV', 'OFF')), action: () => { this.set.aids = !this.set.aids; BI.saveSet(this.set); } },
+        { label: this.onDone || this.onExit ? T('TILBAKE', 'BACK') : T('KALENDER', 'CALENDAR'), icon: 'back', action: () => this.leave() },
       ];
       const total = list.length * (bh + gap);
       let y = Math.max(G.safe.t + 112 * u, (G.H - total) / 2 + 46 * u);
@@ -115,7 +119,7 @@
       this.elk = (rec.races === 0 || r() < 0.6) ? { lap: r() < 0.5 ? 2 : 3, s: ES.s, side: ES.side, state: 'wait', t: 0, p: ES.p.slice(), hd: ES.hd.slice() } : null;
       if (this.elk) this.elk.p[1] = V.groundY(this.elk.p[0], this.elk.p[2]);
       void L;
-      this.lowerAt(0.3, { tag: 'START', text: 'START NR ' + this.race.player.bib + '  ·  DU', nat: 'NOR', right: LEVEL_NAME[this.set.level], sub: this.race.field.length + ' løpere · 3 runder · liggende og stående skyting' }, 6.5);
+      this.lowerAt(0.3, { tag: 'START', text: T('START NR ', 'BIB ') + this.race.player.bib + '  ·  ' + YOU, nat: 'NOR', right: LEVEL_NAME[this.set.level], sub: this.race.field.length + T(' løpere · 3 runder · liggende og stående skyting', ' racers · 3 laps · prone and standing shooting') }, 6.5);
       this.screenPaint({ title: 'SPRINT 10 KM', right: 'DIREKTE', big: 'START ' + this.race.player.bib, bigSub: 'Neste ut: DU' });
       this.buttons = this.hudButtons();
     },
@@ -147,10 +151,10 @@
         BI.A.silence();
         const u = G.u, bw = Math.min(300 * u, G.W - 40 * u), bh = 40 * u, gap = 9 * u, x = G.W / 2 - bw / 2;
         const list = [
-          { label: 'FORTSETT', primary: true, icon: 'play', action: () => this.pause(false) },
-          { label: () => 'KAMERA: ' + (this.set.cam === 'tv' ? 'TV' : 'BAK'), action: () => { this.set.cam = this.set.cam === 'tv' ? 'chase' : 'tv'; BI.saveSet(this.set); } },
-          { label: 'START PÅ NYTT', icon: 'restart', action: () => { this.paused = false; if (this.st === 'practice') this.newSeries(); else this.startRace(); } },
-          { label: 'MENY', icon: 'list', action: () => { this.paused = false; this.toMenu(); } },
+          { label: T('FORTSETT', 'RESUME'), primary: true, icon: 'play', action: () => this.pause(false) },
+          { label: () => T('KAMERA: ', 'CAMERA: ') + (this.set.cam === 'tv' ? 'TV' : T('BAK', 'CHASE')), action: () => { this.set.cam = this.set.cam === 'tv' ? 'chase' : 'tv'; BI.saveSet(this.set); } },
+          { label: T('START PÅ NYTT', 'RESTART'), icon: 'restart', action: () => { this.paused = false; if (this.st === 'practice') this.newSeries(); else this.startRace(); } },
+          { label: MENU, icon: 'list', action: () => { this.paused = false; this.toMenu(); } },
         ];
         let y = (G.H - list.length * (bh + gap)) / 2 + 20 * u;
         this.pauseButtons = list.map((b) => { const o = Object.assign({ x, y, w: bw, h: bh }, b); y += bh + gap; return o; });
@@ -294,20 +298,20 @@
       const race = this.race, P = race.player;
       switch (e.type) {
         case 'split': {
-          const tag = e.id === 'fin' ? 'MÅL' : e.id[0] === 's' ? 'ETTER SKYTING' : 'MELLOMTID';
+          const tag = e.id === 'fin' ? T('MÅL', 'FINISH') : e.id[0] === 's' ? T('ETTER SKYTING', 'AFTER THE RANGE') : T('MELLOMTID', 'SPLIT TIME');
           if (e.id === 'fin') break;
-          const leader = e.leader && e.rank > 1 ? 'Leder: ' + e.leader.name + ' (' + e.leader.nat + ')' : e.of > 1 ? 'Beste tid så langt!' : 'Første mann gjennom';
-          this.lowerAt(e.id[0] === 's' ? 2.2 : 0, { tag, text: e.rank + '.  DU  ·  ' + e.name, nat: 'NOR', right: e.rank === 1 ? BI.fmtTime(e.time) : BI.fmtBehind(e.behind), rightCol: e.rank === 1 ? H.GREEN : H.GOLD, sub: leader + (e.id[0] === 's' ? '  ·  skyting ' + e.misses.slice(0, e.id === 's1' ? 1 : 2).join('+') : ''), accent: e.rank === 1 ? H.GREEN : H.ICE }, 4.8);
+          const leader = e.leader && e.rank > 1 ? T('Leder: ', 'Leader: ') + e.leader.name + ' (' + e.leader.nat + ')' : e.of > 1 ? T('Beste tid så langt!', 'Fastest so far!') : T('Første mann gjennom', 'First one through');
+          this.lowerAt(e.id[0] === 's' ? 2.2 : 0, { tag, text: G.ord(e.rank) + '  ' + YOU + '  ·  ' + splitName(e), nat: 'NOR', right: e.rank === 1 ? BI.fmtTime(e.time) : BI.fmtBehind(e.behind), rightCol: e.rank === 1 ? H.GREEN : H.GOLD, sub: leader + (e.id[0] === 's' ? T('  ·  skyting ', '  ·  shooting ') + e.misses.slice(0, e.id === 's1' ? 1 : 2).join('+') : ''), accent: e.rank === 1 ? H.GREEN : H.ICE }, 4.8);
           // the big screen follows the race
           const b = race.board(e.id).slice(0, 6);
           this.screenPaint({ title: e.name, right: 'DIREKTE', rows: b });
           break;
         }
-        case 'lap': if (e.lap === 3) this.lowerAt(0.5, { tag: 'SISTE RUNDE', text: 'Siste runde! Tøm tanken på oppløpet', accent: H.GOLD }, 3.5); break;
+        case 'lap': if (e.lap === 3) this.lowerAt(0.5, { tag: T('SISTE RUNDE', 'LAST LAP'), text: T('Siste runde! Tøm tanken på oppløpet', 'Last lap! Empty the tank on the home stretch'), accent: H.GOLD }, 3.5); break;
         case 'rangeIn': BI.A.chime(); break;
         case 'mat': {
           this.rangeView = { t0: this.gt, lane: e.lane, stage: e.stage, zoom: 0 };
-          this.lowerAt(0.6, { tag: e.stage ? 'STÅENDE' : 'LIGGENDE', text: 'SKYTEBANE · SKIVE ' + e.lane, right: Math.round(e.hr) + ' bpm', rightCol: e.hr > 175 ? H.RED : e.hr > 160 ? '#ffb347' : H.GREEN, sub: e.hr > 172 ? 'Høy puls inn på standplass — ta deg tid?' : e.hr < 150 ? 'Rolig inn på matta' : '' }, 3.6);
+          this.lowerAt(0.6, { tag: e.stage ? STANDING : PRONE, text: T('SKYTEBANE · SKIVE ', 'SHOOTING RANGE · LANE ') + e.lane, right: Math.round(e.hr) + ' bpm', rightCol: e.hr > 175 ? H.RED : e.hr > 160 ? '#ffb347' : H.GREEN, sub: e.hr > 172 ? T('Høy puls inn på standplass — ta deg tid?', 'High pulse coming onto the range — take your time?') : e.hr < 150 ? T('Rolig inn på matta', 'Calm onto the mat') : '' }, 3.6);
           this.cheer = 0.55;
           break;
         }
@@ -325,23 +329,23 @@
             this.cheer = 1; BI.A.roar(1);
             if (e.stage === 1) {
               this.stormT = 1;
-              this.lowerAt(1.0, { tag: 'FEILFRI!', text: 'Fem av fem stående — og himmelen svarer', accent: H.GREEN, right: '5/5', rightCol: H.GREEN, sub: 'Nordlyset blusser opp over stadion' }, 6);
+              this.lowerAt(1.0, { tag: T('FEILFRI!', 'CLEAN!'), text: T('Fem av fem stående — og himmelen svarer', 'Five for five standing — and the sky answers'), accent: H.GREEN, right: '5/5', rightCol: H.GREEN, sub: T('Nordlyset blusser opp over stadion', 'The northern lights flare up over the stadium') }, 6);
               this.screenPaint({ title: 'STÅENDE', right: 'FEILFRI', big: '5 / 5', bigCol: H.GREEN, bigSub: 'DU · NOR' });
             } else this.screenPaint({ title: 'LIGGENDE', right: 'FEILFRI', big: '5 / 5', bigCol: H.GREEN, bigSub: 'DU · NOR' });
           } else {
-            this.lowerAt(1.0, { tag: 'STRAFFERUNDE', text: e.misses + ' bom — ' + e.misses + ' × 150 m strafferunde', accent: H.RED, right: (5 - e.misses) + '/5', rightCol: H.RED }, 4.2);
+            this.lowerAt(1.0, { tag: T('STRAFFERUNDE', 'PENALTY LOOP'), text: T(e.misses + ' bom — ' + e.misses + ' × 150 m strafferunde', e.misses + (e.misses > 1 ? ' misses — ' : ' miss — ') + e.misses + ' × 150 m penalty loop'), accent: H.RED, right: (5 - e.misses) + '/5', rightCol: H.RED }, 4.2);
             this.screenPaint({ title: e.stage ? 'STÅENDE' : 'LIGGENDE', right: 'DU · NOR', big: (5 - e.misses) + ' / 5', bigCol: '#ff8a7a', bigSub: e.misses + ' strafferund' + (e.misses > 1 ? 'er' : 'e') });
           }
           break;
         }
-        case 'loop': if (e.n === 1 || e.n === e.of) this.lowerAt(0, { tag: 'STRAFFERUNDE', text: 'Strafferunde ' + e.n + ' av ' + e.of, accent: H.RED }, 2.6); break;
+        case 'loop': if (e.n === 1 || e.n === e.of) this.lowerAt(0, { tag: T('STRAFFERUNDE', 'PENALTY LOOP'), text: T('Strafferunde ' + e.n + ' av ' + e.of, 'Penalty loop ' + e.n + ' of ' + e.of), accent: H.RED }, 2.6); break;
         case 'finish': {
           this.finishT = 0;
           BI.A.roar(1.2); this.cheer = 1; G.vibrate([40, 60, 40]);
           for (let i = 0; i < 3; i++) this.fx.flashes([[-20 + i * 20, 3, 34]], 12);
           const res = race.results(), me = res.find((r) => r.A.player);
           this.final = { res, me };
-          this.lowerAt(0.4, { tag: 'MÅL', text: me.rank + '.  DU  ·  ' + BI.fmtTime(P.total), nat: 'NOR', right: me.rank === 1 ? 'VINNER!' : BI.fmtBehind(me.behind), rightCol: me.rank === 1 ? H.GREEN : H.GOLD, sub: 'Skyting ' + P.misses.join('+') + '  ·  ' + (10 - P.misses[0] - P.misses[1]) + '/10 treff', accent: me.rank <= 3 ? H.GOLD : H.ICE }, 5.5);
+          this.lowerAt(0.4, { tag: T('MÅL', 'FINISH'), text: G.ord(me.rank) + '  ' + YOU + '  ·  ' + BI.fmtTime(P.total), nat: 'NOR', right: me.rank === 1 ? T('VINNER!', 'WINNER!') : BI.fmtBehind(me.behind), rightCol: me.rank === 1 ? H.GREEN : H.GOLD, sub: T('Skyting ', 'Shooting ') + P.misses.join('+') + '  ·  ' + (10 - P.misses[0] - P.misses[1]) + T('/10 treff', '/10 hits'), accent: me.rank <= 3 ? H.GOLD : H.ICE }, 5.5);
           this.screenPaint({ title: 'MÅL', right: 'RESULTATER', rows: res.slice(0, 6) });
           break;
         }
@@ -369,7 +373,7 @@
           }
           RV.lastShot = this.gt;
         } else if (e.type === 'beat') { const k = clamp((R.hr - 70) / 110, 0.1, 1); BI.A.heart(0.35 + k * 0.65 * (R.holding ? 1.2 : 0.8)); this.beatGlow = 1; }
-        else if (e.type === 'starve') { this.toastAt('Du må puste!', H.RED); BI.A.breath(0.12, 1, false); }
+        else if (e.type === 'starve') { this.toastAt(T('Du må puste!', 'You have to breathe!'), H.RED); BI.A.breath(0.12, 1, false); }
         else if (e.type === 'cancel') { BI.A.breath(0.08, 0.6, true); }
       }
       R.events.length = 0;
@@ -411,10 +415,10 @@
       const y0 = G.H - G.safe.b - 12 * u - bh * 2 - gap;
       const x0 = G.W / 2 - bw - gap / 2, x1 = G.W / 2 + gap / 2;
       return [
-        { x: x0, y: y0, w: bw, h: bh, label: 'NY SERIE', primary: true, action: () => this.newSeries() },
-        { x: x1, y: y0, w: bw, h: bh, label: () => (this.prac.pos === 'prone' ? 'LIGGENDE' : 'STÅENDE'), action: () => { this.prac.pos = this.prac.pos === 'prone' ? 'standing' : 'prone'; this.newSeries(); } },
-        { x: x0, y: y0 + bh + gap, w: bw, h: bh, label: () => 'PULS: ' + (this.prac.hrSet === 'rolig' ? 'ROLIG' : 'HØY'), action: () => { this.prac.hrSet = this.prac.hrSet === 'rolig' ? 'hoy' : 'rolig'; this.newSeries(); } },
-        { x: x1, y: y0 + bh + gap, w: bw, h: bh, label: 'MENY', icon: 'list', action: () => this.toMenu() },
+        { x: x0, y: y0, w: bw, h: bh, label: T('NY SERIE', 'NEW SERIES'), primary: true, action: () => this.newSeries() },
+        { x: x1, y: y0, w: bw, h: bh, label: () => (this.prac.pos === 'prone' ? PRONE : STANDING), action: () => { this.prac.pos = this.prac.pos === 'prone' ? 'standing' : 'prone'; this.newSeries(); } },
+        { x: x0, y: y0 + bh + gap, w: bw, h: bh, label: () => T('PULS: ', 'PULSE: ') + (this.prac.hrSet === 'rolig' ? T('ROLIG', 'CALM') : T('HØY', 'HIGH')), action: () => { this.prac.hrSet = this.prac.hrSet === 'rolig' ? 'hoy' : 'rolig'; this.newSeries(); } },
+        { x: x1, y: y0 + bh + gap, w: bw, h: bh, label: MENU, icon: 'list', action: () => this.toMenu() },
       ];
     },
     ecgStep(dt, R, hr) {
@@ -468,7 +472,7 @@
           const leg = race.legNow;
           if (leg.kind === 'lap' && leg.lap === E.lap) {
             const s = race.playerGeom().s;
-            if (s > E.s - 46 && s < E.s - 10) { E.state = 'show'; E.t = 0; BI.A.grunt(E.side * 0.6); this.lowerAt(0.4, { tag: 'DIREKTE', text: 'ELG VED LØYPA', right: 'PUBLIKUMSREKORD?', rightCol: H.GOLD, sub: 'Den har stått og fulgt rennet fra skogkanten hele kvelden' }, 4.5); const rec = BI.records(); rec.elk++; BI.saveRecords(rec); }
+            if (s > E.s - 46 && s < E.s - 10) { E.state = 'show'; E.t = 0; BI.A.grunt(E.side * 0.6); this.lowerAt(0.4, { tag: T('DIREKTE', 'LIVE'), text: T('ELG VED LØYPA', 'MOOSE BY THE TRAIL'), right: T('PUBLIKUMSREKORD?', 'RECORD CROWD?'), rightCol: H.GOLD, sub: T('Den har stått og fulgt rennet fra skogkanten hele kvelden', 'It has watched the race from the forest edge all evening') }, 4.5); const rec = BI.records(); rec.elk++; BI.saveRecords(rec); }
           }
         }
       } else if (E.state === 'show') {
@@ -656,8 +660,8 @@
       const u = G.u, bw = Math.min(210 * u, (G.W - 50 * u) / 2), bh = 40 * u, gap = 10 * u;
       const y = G.H - G.safe.b - bh - 12 * u;
       this.buttons = [
-        { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: 'NYTT RENN', primary: true, icon: 'restart', action: () => this.startRace() },
-        { x: G.W / 2 + gap / 2, y, w: bw, h: bh, label: this.onDone ? 'FERDIG' : 'MENY', icon: 'list', action: () => (this.onDone ? this.leave() : this.toMenu()) },
+        { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: T('NYTT RENN', 'NEW RACE'), primary: true, icon: 'restart', action: () => this.startRace() },
+        { x: G.W / 2 + gap / 2, y, w: bw, h: bh, label: this.onDone ? T('FERDIG', 'DONE') : MENU, icon: 'list', action: () => (this.onDone ? this.leave() : this.toMenu()) },
       ];
       this.focus = 0;
     },
@@ -1013,7 +1017,7 @@
     // ======================================================================== render (2D)
     render(ctx) {
       const u = G.u;
-      if (this.st === 'load') { H.t(ctx, 'SKISKYTING', G.W / 2, G.H / 2 - 12 * u, 26 * u, { a: 'center', w: 900 }); H.t(ctx, 'Lysløypa tennes …', G.W / 2, G.H / 2 + 18 * u, 13 * u, { a: 'center', c: H.DIM }); return; }
+      if (this.st === 'load') { H.t(ctx, T('SKISKYTING', 'BIATHLON'), G.W / 2, G.H / 2 - 12 * u, 26 * u, { a: 'center', w: 900 }); H.t(ctx, T('Lysløypa tennes …', 'Lighting the trail …'), G.W / 2, G.H / 2 + 18 * u, 13 * u, { a: 'center', c: H.DIM }); return; }
       if (this.st === 'menu') this.renderMenu(ctx);
       else if (this.st === 'race') this.renderRace(ctx);
       else if (this.st === 'practice') this.renderPractice(ctx);
@@ -1029,13 +1033,13 @@
       UI.dim(ctx, 0.25);
       const ty = Math.max(G.safe.t + 22 * u, this.buttons[0].y - 92 * u);
       UI.text(ctx, 'FROSTLEKENE', G.W / 2, ty, { size: 12 * u, weight: 900, color: H.ICE, spacing: 3, align: 'center', shadow: false });
-      UI.text(ctx, 'SKISKYTING', G.W / 2, ty + 34 * u, { size: 40 * u, weight: 900, align: 'center', spacing: 2 });
-      UI.text(ctx, 'Sprint 10 km under lyskasterne', G.W / 2, ty + 64 * u, { size: 13 * u, weight: 700, align: 'center', color: H.DIM });
+      UI.text(ctx, T('SKISKYTING', 'BIATHLON'), G.W / 2, ty + 34 * u, { size: 40 * u, weight: 900, align: 'center', spacing: 2 });
+      UI.text(ctx, T('Sprint 10 km under lyskasterne', 'Sprint 10 km under the floodlights'), G.W / 2, ty + 64 * u, { size: 13 * u, weight: 700, align: 'center', color: H.DIM });
       this.drawBtns(ctx, this.buttons, this.focus);
       const rec = BI.records(), lv = this.set.level;
-      const parts = [];
-      if (rec.best[lv]) parts.push('Beste tid (' + LEVEL_NAME[lv].toLowerCase() + '): ' + BI.fmtTime(rec.best[lv]) + (rec.bestRank[lv] ? '  ·  beste plass ' + rec.bestRank[lv] + '.' : ''));
-      if (rec.shots) parts.push('Treff: ' + Math.round((rec.hits / rec.shots) * 100) + ' %  ·  liggende ' + Math.round((rec.prone[0] / Math.max(1, rec.prone[1])) * 100) + ' %  ·  stående ' + Math.round((rec.stand[0] / Math.max(1, rec.stand[1])) * 100) + ' %');
+      const parts = [], pc = KAL.t(' %', '%');
+      if (rec.best[lv]) parts.push(T('Beste tid (', 'Best time (') + LEVEL_NAME[lv].toLowerCase() + '): ' + BI.fmtTime(rec.best[lv]) + (rec.bestRank[lv] ? T('  ·  beste plass ', '  ·  best place ') + G.ord(rec.bestRank[lv]) : ''));
+      if (rec.shots) parts.push(T('Treff: ', 'Hits: ') + Math.round((rec.hits / rec.shots) * 100) + pc + T('  ·  liggende ', '  ·  prone ') + Math.round((rec.prone[0] / Math.max(1, rec.prone[1])) * 100) + pc + T('  ·  stående ', '  ·  standing ') + Math.round((rec.stand[0] / Math.max(1, rec.stand[1])) * 100) + pc);
       const last = this.buttons[this.buttons.length - 1];
       parts.forEach((s, i) => UI.text(ctx, s, G.W / 2, last.y + last.h + 16 * u + i * 16 * u, { size: 11.5 * u, weight: 700, align: 'center', color: H.DIM }));
     },
@@ -1061,13 +1065,13 @@
       // the bug and the clock
       const leg = race.legNow;
       const lap = leg ? (leg.lap || (leg.kind === 'finish' ? 3 : leg.kind === 'start' ? 1 : null)) : 3;
-      let sub = 'RUNDE ' + (lap || (P.leg >= 6 ? 3 : P.leg >= 2 ? 2 : 1)) + '/3';
-      if (P.state === 'mat' || P.state === 'up') sub = race.rangeStage ? 'STÅENDE · SKIVE ' + P.lanes[1] : 'LIGGENDE · SKIVE ' + P.lanes[0];
-      if (leg && leg.kind === 'loop') sub = 'STRAFFERUNDE ' + leg.n + '/' + leg.of;
-      H.bug(ctx, 'SKISKYTING · SPRINT', sub);
+      let sub = T('RUNDE ', 'LAP ') + (lap || (P.leg >= 6 ? 3 : P.leg >= 2 ? 2 : 1)) + '/3';
+      if (P.state === 'mat' || P.state === 'up') sub = race.rangeStage ? STANDING + T(' · SKIVE ', ' · LANE ') + P.lanes[1] : PRONE + T(' · SKIVE ', ' · LANE ') + P.lanes[0];
+      if (leg && leg.kind === 'loop') sub = T('STRAFFERUNDE ', 'PENALTY LOOP ') + leg.n + '/' + leg.of;
+      H.bug(ctx, T('SKISKYTING · SPRINT', 'BIATHLON · SPRINT'), sub);
       const tRace = P.state === 'pre' ? 0 : P.state === 'done' ? P.total : race.clock - P.start;
       const right = this.buttons[0] ? this.buttons[0].x - 8 * u : G.W - 60 * u;
-      H.clock(ctx, P.state === 'pre' ? '−' + Math.max(0, Math.ceil(P.start - race.clock)) : BI.fmtTime(tRace), P.state === 'pre' ? 'START OM' : null, right);
+      H.clock(ctx, P.state === 'pre' ? '−' + Math.max(0, Math.ceil(P.start - race.clock)) : BI.fmtTime(tRace), P.state === 'pre' ? T('START OM', 'START IN') : null, right);
       this.drawBtns(ctx, this.buttons, -1);
       if (rpl) this.renderReplayHud(ctx, rpl, race.range);
       else if (inSight) { this.renderSightHud(ctx, race.range, false); }
@@ -1080,12 +1084,12 @@
           const tmp = {};
           for (const A of race.field) { if (A.player) continue; const s = race.rivalAt(A, race.clock, tmp); if (s.state === 'race' && s.leg >= 0 && A.legsDef[s.leg].kind === 'lap' && A.legsDef[s.leg].lap === leg.lap) rivals.push({ s: s.sr / C.lap.D }); }
         }
-        H.profile(ctx, C, { s: leg && leg.kind === 'lap' ? P.sr / C.lap.D : null, rivals, label: leg && leg.kind === 'lap' ? 'RUNDE ' + leg.lap + ' · ' + (race.LEN.lap / 1000).toFixed(1).replace('.', ',') + ' KM' : 'STADION' });
+        H.profile(ctx, C, { s: leg && leg.kind === 'lap' ? P.sr / C.lap.D : null, rivals, label: leg && leg.kind === 'lap' ? T('RUNDE ', 'LAP ') + leg.lap + ' · ' + (race.LEN.lap / 1000).toFixed(1).replace('.', G.DEC) + ' KM' : T('STADION', 'STADIUM') });
       }
       if (this.analysis && !inSight && this.gt - this.analysis.t0 < 7) {
         const A = this.analysis, w = Math.min(G.W - 40 * u, 420 * u), a = clamp((7 - (this.gt - A.t0)) * 2, 0, 1);
         ctx.globalAlpha = a;
-        H.analysis(ctx, A.R, (G.W - w) / 2, G.safe.t + 92 * u, w, (A.stage ? 'STÅENDE' : 'LIGGENDE') + '  ·  ' + (5 - A.misses) + '/5  ·  ' + G.fmt1(A.R.t) + ' s');
+        H.analysis(ctx, A.R, (G.W - w) / 2, G.safe.t + 92 * u, w, (A.stage ? STANDING : PRONE) + '  ·  ' + (5 - A.misses) + '/5  ·  ' + G.fmt1(A.R.t) + ' s');
         ctx.globalAlpha = 1;
       }
       // lower thirds (one at a time)
@@ -1093,7 +1097,8 @@
       // the first-race hint
       if (this.hintT < 9 && P.state !== 'mat') {
         const a = clamp(Math.min(this.hintT < 0.3 ? 1 : 1, (9 - this.hintT) / 1.5), 0, 1) * (P.state === 'pre' ? 1 : 1);
-        const lines = this.set.scheme === 'stav' ? [['HOLD', '= fart (jevnt tempo)'], ['TRYKK I TAKT', '= angrep (stavtak når ringen er full)'], ['SLIPP', '= gli / hukk i utforbakkene']] : [['HOLD OG DRA OPP/NED', '= mer / mindre innsats'], ['SLIPP', '= gli / hukk i utforbakkene']];
+        const glide = [T('SLIPP', 'RELEASE'), T('= gli / hukk i utforbakkene', '= glide / tuck on the downhills')];
+        const lines = this.set.scheme === 'stav' ? [['HOLD', T('= fart (jevnt tempo)', '= speed (steady pace)')], [T('TRYKK I TAKT', 'TAP IN TIME'), T('= angrep (stavtak når ringen er full)', '= attack (pole plant at a full ring)')], glide] : [[T('HOLD OG DRA OPP/NED', 'HOLD AND DRAG UP/DOWN'), T('= mer / mindre innsats', '= more / less effort')], glide];
         H.hint(ctx, lines, a, G.safe.t + (G.portrait ? 130 : 96) * u);
       }
       if (this.toast && this.gt - this.toast.t0 < 1.6) H.t(ctx, this.toast.text, G.W / 2, G.H * 0.22, 22 * u, { a: 'center', c: this.toast.col, w: 900, sh: true, alpha: clamp((1.6 - (this.gt - this.toast.t0)) * 2, 0, 1) });
@@ -1129,16 +1134,16 @@
       const x = G.safe.l + 10 * u, y = G.H - G.safe.b - 50 * u;
       H.plate(ctx, x, y, 150 * u, 40 * u, { accent: R.hr > 160 ? '#ff4d4d' : R.hr > 140 ? '#ffb347' : '#46f08a' });
       H.t(ctx, Math.round(R.hr) + '', x + 24 * u, y + 20 * u, 19 * u, { w: 900 });
-      H.t(ctx, 'PULS', x + 24 * u + UI.measure(ctx, Math.round(R.hr) + '', 19 * u, 900) + 4 * u, y + 24 * u, 9 * u, { c: H.DIM });
+      H.t(ctx, T('PULS', 'BPM'), x + 24 * u + UI.measure(ctx, Math.round(R.hr) + '', 19 * u, 900) + 4 * u, y + 24 * u, 9 * u, { c: H.DIM });
       H.ecg(ctx, this.ecg, x + 80 * u, y + 6 * u, 62 * u, 26 * u);
-      if (!R.ready && !R.done) H.t(ctx, R.t < R.setup ? 'KLAR …' : 'PUST …', S.cx, S.cy - S.ring[1] - 26 * u, 14 * u, { a: 'center', c: H.DIM, w: 900, sh: true });
+      if (!R.ready && !R.done) H.t(ctx, R.t < R.setup ? T('KLAR …', 'READY …') : T('PUST …', 'BREATHE …'), S.cx, S.cy - S.ring[1] - 26 * u, 14 * u, { a: 'center', c: H.DIM, w: 900, sh: true });
       // first time: the gestures
-      if (this.set.hints && (BI.records().shots < 10) && !R.done) H.hint(ctx, [['HOLD', '= hold pusten'], ['DRA', '= sikt (fint)'], ['SLIPP', '= skudd'], ['SVEIP NED', '= senk og pust']], 0.85, G.portrait ? G.H - G.safe.b - 200 * u : G.safe.t + 96 * u, G.portrait ? null : G.safe.l + 10 * u);
+      if (this.set.hints && (BI.records().shots < 10) && !R.done) H.hint(ctx, [['HOLD', T('= hold pusten', '= hold your breath')], [T('DRA', 'DRAG'), T('= sikt (fint)', '= aim (fine)')], [T('SLIPP', 'RELEASE'), T('= skudd', '= shoot')], [T('SVEIP NED', 'SWIPE DOWN'), T('= senk og pust', '= lower and breathe')]], 0.85, G.portrait ? G.H - G.safe.b - 200 * u : G.safe.t + 96 * u, G.portrait ? null : G.safe.l + 10 * u);
       void practice;
     },
     renderReplayHud(ctx, rp, R) {
       const u = G.u, S = this.sightGeom();
-      const lab = 'REPRISE · SKUDD ' + (rp.shot.i + 1) + (rp.shot.hit ? ' · TREFF' : ' · BOM');
+      const lab = T('REPRISE · SKUDD ', 'REPLAY · SHOT ') + (rp.shot.i + 1) + (rp.shot.hit ? T(' · TREFF', ' · HIT') : T(' · BOM', ' · MISS'));
       H.plate(ctx, S.cx - 120 * u, S.cy - S.ap + 8 * u, 240 * u, 28 * u, { fill: H.NAVY2, accent: rp.shot.hit ? H.GREEN : H.RED });
       H.t(ctx, lab, S.cx + 4 * u, S.cy - S.ap + 22.5 * u, 13 * u, { a: 'center', w: 900 });
       // where the bullet went (after the release)
@@ -1148,20 +1153,20 @@
         ctx.beginPath(); ctx.arc(x, y, 6 * u, 0, TAU); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x - 10 * u, y); ctx.lineTo(x + 10 * u, y); ctx.moveTo(x, y - 10 * u); ctx.lineTo(x, y + 10 * u); ctx.stroke();
       }
-      H.t(ctx, 'puls ' + Math.round(rp.shot.hr) + '  ·  pusten holdt ' + G.fmt1(rp.shot.hold) + ' s  ·  vind ' + G.fmt1(Math.abs(rp.shot.wind)) + ' m/s', S.cx, S.cy + S.ap - 18 * u, 12 * u, { a: 'center', c: H.DIM, w: 800, sh: true });
+      H.t(ctx, T('puls ', 'pulse ') + Math.round(rp.shot.hr) + T('  ·  pusten holdt ', '  ·  breath held ') + G.fmt1(rp.shot.hold) + T(' s  ·  vind ', ' s  ·  wind ') + G.fmt1(Math.abs(rp.shot.wind)) + ' m/s', S.cx, S.cy + S.ap - 18 * u, 12 * u, { a: 'center', c: H.DIM, w: 800, sh: true });
       void R;
     },
     renderPractice(ctx) {
       const P = this.prac, R = P.R, u = G.u;
-      H.bug(ctx, 'SKYTEBANE · TRENING', (P.pos === 'prone' ? 'LIGGENDE' : 'STÅENDE') + ' · PULS ' + (P.hrSet === 'rolig' ? 'ROLIG' : 'HØY'));
+      H.bug(ctx, T('SKYTEBANE · TRENING', 'RANGE · PRACTICE'), (P.pos === 'prone' ? PRONE : STANDING) + T(' · PULS ', ' · PULSE ') + (P.hrSet === 'rolig' ? T('ROLIG', 'CALM') : T('HØY', 'HIGH')));
       this.drawBtns(ctx, this.buttons, -1);
       if (!R.done || (this.lastCam && this.lastCam.sight > 0.6)) this.renderSightHud(ctx, R, true);
       if (this.analysis) {
         const w = Math.min(G.W - 40 * u, 420 * u);
         const hits = R.shots.filter((s) => s.hit).length;
-        H.analysis(ctx, R, (G.W - w) / 2, G.safe.t + 100 * u, w, (5 - (5 - hits)) + '/5 treff  ·  ' + G.fmt1(R.t - R.setup) + ' s');
+        H.analysis(ctx, R, (G.W - w) / 2, G.safe.t + 100 * u, w, (5 - (5 - hits)) + T('/5 treff  ·  ', '/5 hits  ·  ') + G.fmt1(R.t - R.setup) + ' s');
         const ser = P.series;
-        if (ser.length > 1) UI.text(ctx, 'Serier: ' + ser.join(' · ') + '   (snitt ' + G.fmt1(ser.reduce((a, b) => a + b, 0) / ser.length) + ')', G.W / 2, G.safe.t + 100 * u + w * 0.42 + 18 * u, { size: 12 * u, align: 'center', color: H.DIM, weight: 700 });
+        if (ser.length > 1) UI.text(ctx, T('Serier: ', 'Series: ') + ser.join(' · ') + T('   (snitt ', '   (avg ') + G.fmt1(ser.reduce((a, b) => a + b, 0) / ser.length) + ')', G.W / 2, G.safe.t + 100 * u + w * 0.42 + 18 * u, { size: 12 * u, align: 'center', color: H.DIM, weight: 700 });
       }
     },
     renderResults(ctx) {
@@ -1173,24 +1178,24 @@
       for (let i = 0; i < Math.min(n, res.length); i++) rows.push(res[i]);
       if (I.me.rank > n) { rows.push({ gap: true, A: {}, rank: 0 }); rows[rows.length - 1] = { gap: true, A: { nat: '' }, rank: '…' }; rows.push(I.me); }
       const top = G.safe.t + 14 * u;
-      const end = H.board(ctx, rows.map((r) => (r.gap ? { gap: true, A: { nat: '' }, rank: 0 } : r)), { title: 'SPRINT 10 KM · RESULTAT', sub: LEVEL_NAME[this.set.level], y: top });
+      const end = H.board(ctx, rows.map((r) => (r.gap ? { gap: true, A: { nat: '' }, rank: 0 } : r)), { title: T('SPRINT 10 KM · RESULTAT', 'SPRINT 10 KM · RESULTS'), sub: LEVEL_NAME[this.set.level], y: top });
       // your race in numbers
       const P = this.race.player, y = end + 10 * u, w = Math.min(G.W - 24 * u, 640 * u), x = (G.W - w) / 2;
       ctx.fillStyle = 'rgba(8,14,38,0.82)'; ctx.fillRect(x, y, w, 50 * u);
       const cols = [
-        ['PLASS', I.me.rank + '. av ' + res.length],
-        ['TID', BI.fmtTime(P.total)],
-        ['SKYTING', P.misses.join('+') + '  (' + I.hits * 10 + ' %)'],
-        ['LØPSTID', I.courseRank + '. beste'],
+        [T('PLASS', 'PLACE'), G.ord(I.me.rank) + T(' av ', ' of ') + res.length],
+        [T('TID', 'TIME'), BI.fmtTime(P.total)],
+        [T('SKYTING', 'SHOOTING'), P.misses.join('+') + '  (' + I.hits * 10 + T(' %)', '%)')],
+        [T('LØPSTID', 'SKI TIME'), G.ord(I.courseRank) + T(' beste', ' best')],
       ];
       cols.forEach((c, i) => { const cx = x + (i + 0.5) * w / cols.length; H.t(ctx, c[0], cx, y + 15 * u, 9.5 * u, { a: 'center', c: H.DIM }); H.t(ctx, c[1], cx, y + 34 * u, UI.fitSize(ctx, c[1], 15 * u, w / cols.length - 8 * u, 900), { a: 'center', w: 900, c: i === 0 && I.me.rank <= 3 ? H.GOLD : H.WHITE }); });
-      if (I.newBest) H.t(ctx, 'NY PERSONLIG REKORD!', G.W / 2, y + 64 * u, 13 * u, { a: 'center', c: H.GOLD, w: 900, sh: true });
+      if (I.newBest) H.t(ctx, T('NY PERSONLIG REKORD!', 'NEW PERSONAL BEST!'), G.W / 2, y + 64 * u, 13 * u, { a: 'center', c: H.GOLD, w: 900, sh: true });
       this.drawBtns(ctx, this.buttons, this.focus);
     },
     renderPause(ctx) {
       const u = G.u;
       UI.dim(ctx, 0.6);
-      UI.text(ctx, 'PAUSE', G.W / 2, this.pauseButtons[0].y - 34 * u, { size: 28 * u, weight: 900, align: 'center' });
+      UI.text(ctx, T('PAUSE', 'PAUSED'), G.W / 2, this.pauseButtons[0].y - 34 * u, { size: 28 * u, weight: 900, align: 'center' });
       this.drawBtns(ctx, this.pauseButtons, this.pfocus);
     },
   };

@@ -55,7 +55,7 @@
         { label: 'SCORES', icon: 'trophy', action: () => G.setScene('scores') },
         { label: 'HOW TO', icon: 'help', action: () => G.setScene('howto') },
         { label: 'SETTINGS', icon: 'gear', action: () => G.setScene('settings') },
-        { label: 'KALENDER', icon: 'cal', action: () => G.toCalendar() },
+        { label: KAL.t('KALENDER', 'CALENDAR'), icon: 'cal', action: () => G.toCalendar() },
       ];
       let buttons;
       if (G.portrait) {
@@ -71,13 +71,13 @@
       // saved ride, or a new one)
       {
         const bw = Math.min(340 * u, W - s.l - s.r - 32 * u), bh = 66 * u;
-        this.raceBtn = { x: (W - bw) / 2, y: this.tapY() - bh / 2, w: bw, h: bh, label: 'NISSERENNET', icon: 'flag', primary: true, big: true, fs: 26 * u, action: () => G.setScene('raceSetup') };
+        this.raceBtn = { x: (W - bw) / 2, y: this.tapY() - bh / 2, w: bw, h: bh, label: KAL.t('NISSERENNET', 'ELF RACE'), icon: 'flag', primary: true, big: true, fs: 26 * u, action: () => G.setScene('raceSetup') };
         buttons.push(this.raceBtn);
-        const row = [{ label: 'PÅ NETT', icon: 'net', action: () => G.setScene('raceNet', { back: 'title' }) }];
+        const row = [{ label: KAL.t('PÅ NETT', 'ONLINE'), icon: 'net', action: () => G.setScene('raceNet', { back: 'title' }) }];
         if (this.saved) {
-          row.push({ label: 'FORTSETT TUREN', icon: 'play', action: () => this.go(false) });
-          row.push({ label: 'NY TUR', icon: 'restart', action: () => this.go(true) });
-        } else row.push({ label: 'KJELKETUR', icon: 'sled', action: () => this.go(false) });
+          row.push({ label: KAL.t('FORTSETT TUREN', 'CONTINUE RIDE'), icon: 'play', action: () => this.go(false) });
+          row.push({ label: KAL.t('NY TUR', 'NEW RIDE'), icon: 'restart', action: () => this.go(true) });
+        } else row.push({ label: KAL.t('KJELKETUR', 'SLED RIDE'), icon: 'sled', action: () => this.go(false) });
         const gap = 10 * u, h = 42 * u;
         const w = Math.min(this.saved ? 150 * u : 168 * u, (W - s.l - s.r - 24 * u - gap * (row.length - 1)) / row.length);
         let x = (W - (w * row.length + gap * (row.length - 1))) / 2;
@@ -132,15 +132,16 @@
       ctx.fillStyle = g; ctx.fillRect(0, H * 0.6, W, H * 0.4);
       const ly = this.logoY(), ls = this.logoSize();
       UI().logo(ctx, W / 2, ly, ls, t);
-      const sub = 'JULENATT  ·  KAPPKJØRING FOR 1–4 NISSER';
-      UI().text(ctx, sub, W / 2, ly + ls * 0.78, { size: UI().fitSize(ctx, sub, Math.max(11, ls * 0.17), W - 30 * u, 800), weight: 800, align: 'center', spacing: 3, color: '#cfe0ff' });
+      const sub = KAL.t('JULENATT  ·  KAPPKJØRING FOR 1–4 NISSER', 'CHRISTMAS NIGHT  ·  A RACE FOR 1–4 ELVES');
+      UI().text(ctx, sub, W / 2, ly + ls * 0.78, { size: UI().fitSize(ctx, sub, Math.max(11, ls * 0.17), Math.min(W - 30 * u, W - 8 * u - sub.length * 3), 800), weight: 800, align: 'center', spacing: 3, color: '#cfe0ff' });
       // the race button breathes a little, with a glow behind it
       const rb = this.raceBtn, a = 0.5 + 0.5 * Math.sin(t * 3.2), S = G.art.spr;
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.14 * a;
       ctx.drawImage(S.warm, rb.x - rb.w * 0.15, rb.y - rb.h * 1.1, rb.w * 1.3, rb.h * 3.2);
       ctx.restore();
-      UI().text(ctx, 'én knapp hver  ·  mot CPU eller hverandre', W / 2, rb.y - 14 * u, { size: 12 * u, weight: 800, align: 'center', color: '#ffe08a', alpha: 0.9 });
-      if (this.saved) UI().text(ctx, 'kjelketuren din står på ' + G.fmtNum(this.saved.x || 0) + ' m', W / 2, this.rowY + 16 * u, { size: 11 * u, weight: 700, align: 'center', color: '#c8d4ff', alpha: 0.85 });
+      const tag = KAL.t('én knapp hver  ·  mot CPU eller hverandre', 'one button each  ·  against the CPU or each other');
+      UI().text(ctx, tag, W / 2, rb.y - 14 * u, { size: UI().fitSize(ctx, tag, 12 * u, W - 24 * u, 800), weight: 800, align: 'center', color: '#ffe08a', alpha: 0.9 });
+      if (this.saved) UI().text(ctx, KAL.t('kjelketuren din står på ', 'your sled ride is waiting at ') + G.fmtNum(this.saved.x || 0) + ' m', W / 2, this.rowY + 16 * u, { size: 11 * u, weight: 700, align: 'center', color: '#c8d4ff', alpha: 0.85 });
       // level chip
       const c = this.chip, P = G.progress;
       UI().panel(ctx, c.x, c.y, c.w, c.h, c.h / 2, 0.6);
@@ -469,7 +470,7 @@
         ['EVERYTHING ON SCREEN', 12, '#a8b4e0'], ['is painted by code while you play —', 16, '#cfe0ff'], ['no images, no samples, no fonts to download.', 16, '#cfe0ff'], ['', 24],
         ['GRAPHICS', 12, '#a8b4e0'], ['AUTO in Settings adapts to your device.', 16, '#cfe0ff'], ['Tap the version number there five times', 16, '#cfe0ff'], ['for a frame-rate meter.', 16, '#cfe0ff'], ['', 24],
         ['MUSIC', 12, '#a8b4e0'], ['"Kjelkenatt" — an original tune', 16, '#cfe0ff'], ['that grows with your speed', 16, '#cfe0ff'], ['', 24],
-        ['THANKS FOR RIDING', 12, '#a8b4e0'], ['God jul!', 30, '#ffd34a'],
+        ['THANKS FOR RIDING', 12, '#a8b4e0'], [KAL.t('God jul!', 'Merry Christmas!'), 30, '#ffd34a'],
       ];
       let y = H * 0.75 - this.scroll;
       const total = lines.reduce((a, l) => a + l[1] * u * 1.6, 0);

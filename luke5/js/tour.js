@@ -18,7 +18,7 @@
     { id: 'lade', name: 'AKSEL LADE', nat: 'NOR', skill: 0.58, pers: 'young', look: { suit: [0.08, 0.15, 0.45], suit2: [0.95, 0.95, 0.97], suit3: [0.72, 0.08, 0.12], helmet: [0.08, 0.15, 0.45] } },
     { id: 'grakall', name: 'EIRIK GRÅKALL', nat: 'NOR', skill: 0.5, pers: 'young', look: { suit: [0.95, 0.95, 0.97], suit2: [0.72, 0.08, 0.12], suit3: [0.08, 0.15, 0.45], helmet: [0.72, 0.08, 0.12] } },
   ];
-  G.PLAYER = { id: 'you', name: 'DU', nat: 'NOR', look: { suit: [0.78, 0.08, 0.12], suit2: [0.95, 0.95, 0.97], suit3: [0.1, 0.2, 0.55], helmet: [0.95, 0.95, 0.97] } };
+  G.PLAYER = { id: 'you', name: KAL.t('DU', 'YOU'), nat: 'NOR', look: { suit: [0.78, 0.08, 0.12], suit2: [0.95, 0.95, 0.97], suit3: [0.1, 0.2, 0.55], helmet: [0.95, 0.95, 0.97] } };
   G.HILL_RECORD = { normal: { d: 108.5, who: 'VEIKKO KUUSELA' }, stor: { d: 143.5, who: 'ANTON HAGLEITNER' }, fly: { d: 246.5, who: 'VEIKKO KUUSELA' } };
 
   // a rival's bot skill: blend + personality + form

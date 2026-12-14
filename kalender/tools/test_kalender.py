@@ -68,8 +68,26 @@ def watch(page):
     return errs
 
 
+# Norwegian browser, and a name already given (the calendar asks for name and language at first start,
+# kalender/lang.js); ?fresh=1 forgets them again, so the first-start dialog is answered with who() there
+SEED = "try { if (!localStorage.getItem('kalender_name')) { localStorage.setItem('kalender_name', '\"Test\"'); localStorage.setItem('kalender_lang', '\"no\"'); } } catch (e) {}"
+
+
 async def new_ctx(b, w=1280, h=800, dpr=1, touch=True, **kw):
-    return await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, is_mobile=touch and dpr > 1.5, ignore_https_errors=True, **kw)
+    kw.setdefault('locale', 'nb-NO')
+    ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, is_mobile=touch and dpr > 1.5, ignore_https_errors=True, **kw)
+    await ctx.add_init_script(SEED)
+    return ctx
+
+
+async def who(page, touch=True):
+    """Answer the first-start dialog (name + language) if it is open; True if it was."""
+    if not await page.evaluate("document.body.classList.contains('who-open')"):
+        return False
+    await page.fill('#who-name', 'Test')
+    await press(page, '#who-go', touch)
+    await page.wait_for_timeout(400)
+    return True
 
 
 async def press(page, sel, touch):
@@ -99,6 +117,9 @@ async def ui(b):
         await page.goto(ORIGIN + '/?fresh=1')
         await page.wait_for_timeout(900)
         check(await page.evaluate('location.search') == '', f'{name}: ?fresh=1 is removed from the URL')
+        check(await who(page, touch) and await page.evaluate("[KAL.name, localStorage.getItem('kalender_name'), document.body.classList.contains('who-open')]") == ['Test', '"Test"', False],
+              f'{name}: first start asks for the name, and remembers it')
+        check('Test' in await page.evaluate("document.querySelector('#gift').textContent"), f'{name}: the gift line names the player')
         info = await page.evaluate("""(() => {
             const doors = [...document.querySelectorAll('.door')];
             const r = (e) => e.getBoundingClientRect();
@@ -165,6 +186,7 @@ async def ui(b):
     errs = watch(page)
     await page.goto(ORIGIN + '/?fresh=1')
     await page.wait_for_timeout(700)
+    await who(page)
     await page.tap('.door[data-n="2"]')
     await page.wait_for_timeout(1800)
     st = await page.evaluate("[...document.querySelectorAll('.door')].map(d => d.className)")
@@ -192,6 +214,7 @@ async def nav(b):
     errs = watch(page)
     await page.goto(ORIGIN + '/?fresh=1')
     await page.wait_for_timeout(700)
+    await who(page)
     await page.tap('.door[data-n="1"]')
     await page.wait_for_timeout(1700)
     await page.tap('.door[data-n="1"]')

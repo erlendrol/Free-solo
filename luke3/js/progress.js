@@ -3,42 +3,46 @@
    Pure logic around a small key/value store (G.store in the browser, a plain object in tests). */
 (function () {
   const G = (window.G = window.G || {});
+  // names shown on screen: English when the calendar says so (js/lang.js); Norwegian without it (node)
+  const say = (no, en) => (window.KAL ? window.KAL.t(no, en) : no);
 
   // ---------- cosmetics ----------
   G.COSMETICS = {
     sled: [
-      { id: 'kjelke', name: 'KJELKE', lvl: 1 },
-      { id: 'ratt', name: 'RATTKJELKE', lvl: 4 },
-      { id: 'akebrett', name: 'AKEBRETT', lvl: 8 },
+      { id: 'kjelke', name: say('KJELKE', 'SLED'), lvl: 1 },
+      { id: 'ratt', name: say('RATTKJELKE', 'WHEEL SLED'), lvl: 4 },
+      { id: 'akebrett', name: say('AKEBRETT', 'TOBOGGAN'), lvl: 8 },
       { id: 'pulk', name: 'PULK', lvl: 11 },
-      { id: 'slede', name: 'GULLSLEDE', lvl: 15 },
+      { id: 'slede', name: say('GULLSLEDE', 'GOLDEN SLEIGH'), lvl: 15 },
     ],
     hat: [
-      { id: 'lue', name: 'NISSELUE', lvl: 1 },
-      { id: 'marius', name: 'MARIUSLUE', lvl: 2 },
-      { id: 'gevir', name: 'REINSDYRGEVIR', lvl: 6 },
-      { id: 'stjerne', name: 'STJERNELUE', lvl: 10 },
-      { id: 'krone', name: 'KRONE', lvl: 14 },
+      { id: 'lue', name: say('NISSELUE', 'SANTA HAT'), lvl: 1 },
+      { id: 'marius', name: say('MARIUSLUE', 'MARIUS BEANIE'), lvl: 2 },
+      { id: 'gevir', name: say('REINSDYRGEVIR', 'ANTLERS'), lvl: 6 },
+      { id: 'stjerne', name: say('STJERNELUE', 'STAR HAT'), lvl: 10 },
+      { id: 'krone', name: say('KRONE', 'CROWN'), lvl: 14 },
     ],
     scarf: [
-      { id: 'rod', name: 'RØDT', lvl: 1 },
-      { id: 'svarthvit', name: 'SVART-HVITT', lvl: 3 },
-      { id: 'nordlys', name: 'NORDLYS', lvl: 7 },
-      { id: 'gull', name: 'GULL', lvl: 12 },
+      { id: 'rod', name: say('RØDT', 'RED'), lvl: 1 },
+      { id: 'svarthvit', name: say('SVART-HVITT', 'BLACK & WHITE'), lvl: 3 },
+      { id: 'nordlys', name: say('NORDLYS', 'AURORA'), lvl: 7 },
+      { id: 'gull', name: say('GULL', 'GOLD'), lvl: 12 },
     ],
     trail: [
-      { id: 'none', name: 'INGEN', lvl: 1 },
-      { id: 'gnist', name: 'GNISTER', lvl: 5 },
-      { id: 'nordlys', name: 'NORDLYS', lvl: 9 },
-      { id: 'stjerner', name: 'STJERNER', lvl: 13 },
-      { id: 'regnbue', name: 'REGNBUE', lvl: 16 },
+      { id: 'none', name: say('INGEN', 'NONE'), lvl: 1 },
+      { id: 'gnist', name: say('GNISTER', 'SPARKS'), lvl: 5 },
+      { id: 'nordlys', name: say('NORDLYS', 'AURORA'), lvl: 9 },
+      { id: 'stjerner', name: say('STJERNER', 'STARS'), lvl: 13 },
+      { id: 'regnbue', name: say('REGNBUE', 'RAINBOW'), lvl: 16 },
     ],
   };
   G.CAT_NAMES = { sled: 'SLED', hat: 'HAT', scarf: 'SCARF', trail: 'TRAIL' };
 
-  const RANKS = ['FJØSNISSE', 'LÅVENISSE', 'KJELKENISSE', 'BAKKENISSE', 'HOPPNISSE', 'PAKKENISSE', 'PIPENISSE', 'STJERNENISSE',
-    'SKREDNISSE', 'NORDLYSNISSE', 'BYMARKSNISSE', 'GRÅKALLNISSE', 'DOMNISSE', 'BAKKLANDSNISSE', 'JULENISSE'];
-  G.rankName = (lvl) => (lvl <= RANKS.length ? RANKS[lvl - 1] : 'JULENISSE ★' + (lvl - RANKS.length));
+  const RANKS = say(['FJØSNISSE', 'LÅVENISSE', 'KJELKENISSE', 'BAKKENISSE', 'HOPPNISSE', 'PAKKENISSE', 'PIPENISSE', 'STJERNENISSE',
+    'SKREDNISSE', 'NORDLYSNISSE', 'BYMARKSNISSE', 'GRÅKALLNISSE', 'DOMNISSE', 'BAKKLANDSNISSE', 'JULENISSE'],
+  ['BARN ELF', 'HAYLOFT ELF', 'SLED ELF', 'HILL ELF', 'JUMP ELF', 'PARCEL ELF', 'CHIMNEY ELF', 'STAR ELF',
+    'AVALANCHE ELF', 'AURORA ELF', 'BYMARKA ELF', 'GRÅKALLEN ELF', 'CATHEDRAL ELF', 'BAKKLANDET ELF', 'SANTA CLAUS']);
+  G.rankName = (lvl) => (lvl <= RANKS.length ? RANKS[lvl - 1] : RANKS[RANKS.length - 1] + ' ★' + (lvl - RANKS.length));
 
   // ---------- missions ----------
   // stat: key in the run stats; total: counts over many runs (from when the mission appeared)

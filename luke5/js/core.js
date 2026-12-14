@@ -22,8 +22,12 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   };
-  G.fmt1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
-  G.fmtD = (d) => (d % 1 ? d.toFixed(1).replace('.', ',') : String(d)) + ' m';
+  // numbers and places in the player's language (KAL, js/lang.js): 12,5 / 3. in Norwegian, 12.5 / 3rd in English
+  G.DEC = KAL.t(',', '.');
+  G.fmt1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', G.DEC);
+  G.fmtD = (d) => (d % 1 ? d.toFixed(1).replace('.', G.DEC) : String(d)) + ' m';
+  G.ord = (n) => (KAL.en ? n + ((n % 100 > 10 && n % 100 < 14) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : n + '.');
+  G.ORD = (n) => G.ord(n).toUpperCase();
 
   // localStorage can throw (private mode, some webviews): keep an in-memory copy as a fallback
   const memStore = Object.create(null);

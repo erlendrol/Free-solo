@@ -8,6 +8,10 @@
   const V3 = G.v3;
   const STEP = 1 / 120;
   const LTYPE = { 1: 'telemark', 2: 'two', 3: 'hand', 4: 'fall' };
+  // the two kinds of line to beat (also the tag under the green line)
+  const MINE = KAL.t('DIN REKORD', 'YOUR RECORD'), LEAD = KAL.t('TIL LEDELSE', 'TO LEAD');
+  const GATE = KAL.t('PORT ', 'GATE '), KMH = KAL.t('km/t', 'km/h');
+  const round = (n) => KAL.t(n + '. OMGANG', 'ROUND ' + n);
 
   const S = (G.scenes.jump = Object.assign(G.menuScene({}), {
     enter(p) {
@@ -58,8 +62,8 @@
       const HR = this.hillRecord();
       this.toBeat = null;
       if (Cn) this.toBeat = Cn.toBeat(J.meanWind(0));
-      else { const best = G.Records.best(H.id); if (best) this.toBeat = { d: best.dist, who: 'DIN REKORD' }; }
-      if (this.mode === 'demo' && p.beat) this.toBeat = { d: +p.beat, who: p.beatWho || 'TIL LEDELSE' };
+      else { const best = G.Records.best(H.id); if (best) this.toBeat = { d: best.dist, who: MINE }; }
+      if (this.mode === 'demo' && p.beat) this.toBeat = { d: +p.beat, who: p.beatWho || LEAD };
       G.R.lines = [H.K, H.HS, this.toBeat ? this.toBeat.d : 0, HR.d];
       G.R.recordBoard(HR.d, HR.who);
       G.R.lineA = [1, this.toBeat ? 1 : 0, 0.85, 0];
@@ -78,7 +82,8 @@
     hillRecord() {
       const H = this.hill, base = G.HILL_RECORD[H.id] || { d: H.HS + 5, who: '' };
       const mine = G.store.get('hillrec', {})[H.id];
-      return mine && mine.d > base.d ? mine : base;
+      // (the stored record is always the player's: named in today's language, whatever it was saved in)
+      return mine && mine.d > base.d ? { d: mine.d, who: G.PLAYER.name } : base;
     },
     // ---------- input ----------
     onPointerDown(ptr) {
@@ -91,7 +96,7 @@
       if (this.C.down) { this.C.second(); return; }
       ptr.finger = true;
       this.C.press(ptr.y);
-      if (this.C.hint === 'red') { this.flashHint('VENT PÅ GRØNT LYS'); this.C.hint = ''; }
+      if (this.C.hint === 'red') { this.flashHint(KAL.t('VENT PÅ GRØNT LYS', 'WAIT FOR THE GREEN LIGHT')); this.C.hint = ''; }
     },
     onPointerMove(ptr) { if (ptr.finger) this.C.move(ptr.y); },
     onPointerUp(ptr, cancel) {
@@ -126,18 +131,18 @@
       const W = G.W, Hh = G.H;
       if (this.paused) {
         const w = Math.min(300 * u, W - 40 * u), h = 50 * u, x = W / 2 - w / 2, y0 = Hh / 2 - 90 * u;
-        b.push({ x, y: y0, w, h, label: 'FORTSETT', primary: true, icon: 'play', action: () => this.togglePause() });
-        if (this.mode !== 'contest' || this.state === 'live') b.push({ x, y: y0 + 62 * u, w, h, label: 'START HOPPET PÅ NYTT', icon: 'restart', action: () => { this.paused = false; this.newJump({ seed: this.seed }); } });
-        b.push({ x, y: y0 + 124 * u, w, h, label: 'MENY', icon: 'back', action: () => this.toMenu() });
+        b.push({ x, y: y0, w, h, label: KAL.t('FORTSETT', 'RESUME'), primary: true, icon: 'play', action: () => this.togglePause() });
+        if (this.mode !== 'contest' || this.state === 'live') b.push({ x, y: y0 + 62 * u, w, h, label: KAL.t('START HOPPET PÅ NYTT', 'RESTART THE JUMP'), icon: 'restart', action: () => { this.paused = false; this.newJump({ seed: this.seed }); } });
+        b.push({ x, y: y0 + 124 * u, w, h, label: KAL.t('MENY', 'MENU'), icon: 'back', action: () => this.toMenu() });
       } else if (this.state === 'results') {
         const w = Math.min(230 * u, (W - 60 * u) / 3), h = 48 * u, y = Hh - G.safe.b - h - 14 * u;
         const Cn = this.mode === 'contest' ? G.contest : null;
-        const nextLabel = Cn ? (Cn.finished() ? 'RESULTATER' : 'NESTE HOPP') : 'HOPP IGJEN';
+        const nextLabel = Cn ? (Cn.finished() ? KAL.t('RESULTATER', 'RESULTS') : KAL.t('NESTE HOPP', 'NEXT JUMP')) : KAL.t('HOPP IGJEN', 'JUMP AGAIN');
         // three in a row share one text size; on a narrow screen they go without icons, so the words keep theirs
         const ic = w >= 130 * u;
         b.push({ x: W / 2 + w / 2 + 10 * u, y, w, h, label: nextLabel, primary: true, icon: ic ? 'continue' : null, action: () => this.next() });
-        b.push({ x: W / 2 - w / 2, y, w, h, label: 'REPRISE', icon: ic ? 'restart' : null, action: () => this.startReplay() });
-        b.push({ x: W / 2 - w * 1.5 - 10 * u, y, w, h, label: 'MENY', icon: ic ? 'back' : null, action: () => this.toMenu() });
+        b.push({ x: W / 2 - w / 2, y, w, h, label: KAL.t('REPRISE', 'REPLAY'), icon: ic ? 'restart' : null, action: () => this.startReplay() });
+        b.push({ x: W / 2 - w * 1.5 - 10 * u, y, w, h, label: KAL.t('MENY', 'MENU'), icon: ic ? 'back' : null, action: () => this.toMenu() });
         for (const q of b) q.mates = b;
       } else if (this.state === 'live' && !this.bot) {
         const s = 44 * u;
@@ -243,13 +248,13 @@
         this.phases[e.name] = e.t;
         switch (e.name) {
           case 'go': case 'autogo': G.audio.sfx('push'); this.layout(); break;
-          case 'standup': this.flashHint('FOR TIDLIG! HOLD TIL KANTEN'); break;
+          case 'standup': this.flashHint(KAL.t('FOR TIDLIG! HOLD TIL KANTEN', 'TOO EARLY! HOLD TO THE EDGE')); break;
           case 'takeoff': {
             const q = e.data.q;
             G.audio.sfx('takeoff', { q });
             G.vibrate(15);
             this.fx.spray([J.x - 0.5, J.y, 0], [0.4, 0.3, 0], 4, 25, 1.2, { size: 0.09 });
-            this.tags.push({ big: 'SATS ' + e.data.label, small: (e.data.err >= 0 ? '+' : '−') + Math.abs(e.data.err).toFixed(3).replace('.', ',') + ' s · ' + G.fmt1(e.data.kmh) + ' km/t', col: q > 0.95 ? '#46f08a' : q > 0.75 ? '#ffffff' : '#ffd36a', t: 0, dur: 2.2 });
+            this.tags.push({ big: KAL.t('SATS ', 'TAKE-OFF ') + e.data.label, small: (e.data.err >= 0 ? '+' : '−') + Math.abs(e.data.err).toFixed(3).replace('.', G.DEC) + ' s · ' + G.fmt1(e.data.kmh) + ' ' + KMH, col: q > 0.95 ? '#46f08a' : q > 0.75 ? '#ffffff' : '#ffd36a', t: 0, dur: 2.2 });
             if (q >= 0.9) { this.slowT = 0.45; this.slowK = 0.3; }
             break;
           }
@@ -295,7 +300,7 @@
         const all = G.store.get('hillrec', {}); all[H.id] = { d, who: G.PLAYER.name }; G.store.set('hillrec', all);
         setTimeout(() => { G.R.recordBoard(d, G.PLAYER.name); G.R.lines[3] = d; }, 1500);
         setTimeout(() => G.audio.sfx('record'), 300);
-        this.banners.push({ s: 'BAKKEREKORD!', sub: G.fmtD(d) + ' – forrige ' + G.fmtD(HR.d) + (HR.who ? ' (' + HR.who + ')' : ''), col: '#ffd36a', t: -0.6, dur: 6 });
+        this.banners.push({ s: KAL.t('BAKKEREKORD!', 'HILL RECORD!'), sub: G.fmtD(d) + KAL.t(' – forrige ', ' – previous ') + G.fmtD(HR.d) + (HR.who ? ' (' + HR.who + ')' : ''), col: '#ffd36a', t: -0.6, dur: 6 });
         this.storm = 1;
         setTimeout(() => { this.storm = 0.35; }, 5000);
       } else { this.storm = 0; if (this.stormOn) G.audio.sfx('gasp'); }
@@ -330,7 +335,7 @@
           Cn.runCpu();
           G.store.set('contest', Cn.save());
           const st = Cn.standings(), me = st.find((s) => s.id === 'you');
-          this.rankLabel = me ? me.rank + '. PLASS' : '';
+          this.rankLabel = me ? G.ORD(me.rank) + KAL.t(' PLASS', ' PLACE') : '';
           this.standings = st;
         }
       }
@@ -342,13 +347,14 @@
     analyse() {
       const J = this.J, t = J.take, S = J.st, L = J.landing || {};
       const parts = [];
-      if (t) parts.push('SATS ' + (t.err >= 0 ? '+' : '−') + Math.round(Math.abs(t.err) * 1000) + ' ms');
-      else parts.push('INGEN SATS');
-      if (S.trT != null) parts.push('INN I V ' + G.fmt1(S.trT) + ' s');
+      if (t) parts.push(KAL.t('SATS ', 'TAKE-OFF ') + (t.err >= 0 ? '+' : '−') + Math.round(Math.abs(t.err) * 1000) + ' ms');
+      else parts.push(KAL.t('INGEN SATS', 'NO TAKE-OFF'));
+      // (the English words are as short as the Norwegian: the line fits the card on a narrow phone)
+      if (S.trT != null) parts.push(KAL.t('INN I V ', 'V IN ') + G.fmt1(S.trT) + ' s');
       // flight: how close the attack angle stayed to the record holder's line
       const fe = this.flightScore();
-      if (fe != null) parts.push('SVEV ' + fe + ' %');
-      if (L.prepT != null && L.prepT >= 0) parts.push('NEDSLAG ' + G.fmt1(L.prepT) + ' s før');
+      if (fe != null) parts.push(KAL.t('SVEV ' + fe + ' %', 'FLIGHT ' + fe + '%'));
+      if (L.prepT != null && L.prepT >= 0) parts.push(KAL.t('NEDSLAG ' + G.fmt1(L.prepT) + ' s før', 'LANDING −' + G.fmt1(L.prepT) + ' s'));
       return parts.join(' · ');
     },
     flightScore() {
@@ -483,7 +489,7 @@
           jp = this.rRag.W.pel;
         } else { this.poseModel(M, f, this.rt, false); jp = [f[2], f[3], 0]; }
         const c = seg.cam(f, H);
-        if (this.ragInit && this.rt >= this.ragInit.t && seg.name !== 'SATSEN') c.at = [jp[0], jp[1] + 0.4, jp[2]];
+        if (this.ragInit && this.rt >= this.ragInit.t && seg.id !== 'takeoff') c.at = [jp[0], jp[1] + 0.4, jp[2]];
         cam = c;
       } else {
         if (this.rag) {
@@ -567,10 +573,10 @@
       const J = this.J, H = this.hill, u = G.u, HUD = G.hud;
       const Cn = this.mode === 'contest' ? G.contest : null;
       const title = H.name + '  HS ' + H.HS;
-      const sub = this.mode === 'contest' && Cn ? (Math.min(Cn.round, Cn.rounds - 1) + 1) + '. OMGANG' : this.mode === 'practice' ? 'TRENING' : '';
+      const sub = this.mode === 'contest' && Cn ? round(Math.min(Cn.round, Cn.rounds - 1) + 1) : this.mode === 'practice' ? KAL.t('TRENING', 'PRACTICE') : '';
       if (this.paused) {
         G.ui.dim(ctx, 0.55); HUD.bug(ctx, title, sub);
-        if (this.buttons.length) G.ui.text(ctx, 'PAUSE', G.W / 2, this.buttons[0].y - 30 * u, { size: 30 * u, weight: 900, align: 'center', spacing: 3 });
+        if (this.buttons.length) G.ui.text(ctx, KAL.t('PAUSE', 'PAUSED'), G.W / 2, this.buttons[0].y - 30 * u, { size: 30 * u, weight: 900, align: 'center', spacing: 3 });
         this.drawButtons(ctx); return;
       }
       if (this.state === 'replay') {
@@ -587,18 +593,18 @@
         if (J.phase === 'gate' || J.phase === 'inrun') windB = HUD.wind(ctx, J.meanWind(), J.gate, sensors, this.bot ? G.W - G.safe.r - 10 * u : null);
         if (J.phase === 'gate') {
           const best = G.Records.best(H.id);
-          const beat = this.toBeat ? (this.toBeat.who === 'DIN REKORD' ? 'DIN REKORD ' : 'TIL LEDELSE ') + G.fmtD(this.toBeat.d) : (best ? '' : 'K ' + H.K + ' · HS ' + H.HS);
+          const beat = this.toBeat ? (this.toBeat.who === MINE ? MINE : LEAD) + ' ' + G.fmtD(this.toBeat.d) : (best ? '' : 'K ' + H.K + ' · HS ' + H.HS);
           const green = J.isGreen();
-          const hint = this.bot ? null : green ? 'HOLD FINGEREN NEDE FOR Å STARTE' : 'VENT PÅ GRØNT LYS';
+          const hint = this.bot ? null : green ? KAL.t('HOLD FINGEREN NEDE FOR Å STARTE', 'HOLD YOUR FINGER DOWN TO START') : KAL.t('VENT PÅ GRØNT LYS', 'WAIT FOR THE GREEN LIGHT');
           // the standings so far hang under the wind in the corner; the hint in the middle keeps clear of them
-          const lead = Cn && Cn.leader() ? HUD.board(ctx, Cn.standings(), { n: 5, title: (Math.min(Cn.round, Cn.rounds - 1) + 1) + '. OMGANG', y: windB + 4 * u, w: Math.min(300 * u, G.W - 24 * u) }) : null;
-          HUD.start(ctx, { bib: this.mode === 'contest' ? 31 : 1, name: this.mode === 'demo' ? (this.p.name || 'DEMO') : G.PLAYER.name, sub: 'PORT ' + J.gate + ' · K ' + H.K + ' · HS ' + H.HS + ' · ' + J.cond.temp + ' °C', beat, green, left: green ? J.greenLeft() : null, hint: this.hintT > 0 ? this.hint : hint, avoid: lead });
-          if (this.gateUI) HUD.t(ctx, 'PORT ' + J.gate, this.gateUI.x, this.gateUI.y, 13 * u, { a: 'center', w: 900, sh: true });
+          const lead = Cn && Cn.leader() ? HUD.board(ctx, Cn.standings(), { n: 5, title: round(Math.min(Cn.round, Cn.rounds - 1) + 1), y: windB + 4 * u, w: Math.min(300 * u, G.W - 24 * u) }) : null;
+          HUD.start(ctx, { bib: this.mode === 'contest' ? 31 : 1, name: this.mode === 'demo' ? (this.p.name || 'DEMO') : G.PLAYER.name, sub: GATE + J.gate + ' · K ' + H.K + ' · HS ' + H.HS + ' · ' + J.cond.temp + ' °C', beat, green, left: green ? J.greenLeft() : null, hint: this.hintT > 0 ? this.hint : hint, avoid: lead });
+          if (this.gateUI) HUD.t(ctx, GATE + J.gate, this.gateUI.x, this.gateUI.y, 13 * u, { a: 'center', w: 900, sh: true });
         }
         if (J.phase === 'inrun') {
           HUD.speed(ctx, J.speedKmh());
           if (G.settings.aids) HUD.takeoffRing(ctx, J.timeToEdge());
-          if (this.jumpN <= 2 && !this.bot && J.timeToEdge() < 1.4) HUD.tag(ctx, 'SLIPP VED KANTEN', null, '#ffd36a', G.W / 2, G.H * 0.3, 1);
+          if (this.jumpN <= 2 && !this.bot && J.timeToEdge() < 1.4) HUD.tag(ctx, KAL.t('SLIPP VED KANTEN', 'RELEASE AT THE EDGE'), null, '#ffd36a', G.W / 2, G.H * 0.3, 1);
         }
         if (J.phase === 'air') HUD.flight(ctx, Math.max(0, J.hPerp()), J.speedKmh(), J.airT, H.dist(Math.max(0, J.x)));
         // the take-off verdict during the slow beat
@@ -609,8 +615,8 @@
             const sp = G.R.toScreen([J.x, J.y + 1.2, 0]);
             if (sp) HUD.angleGauge(ctx, sp.x - 60 * u, sp.y - 30 * u, J.scheme === 'balance' && J.bal != null ? J.bal : J.alpha, G.planAt(G.PLAN_EXPERT, J.x / H.K), J.alpha < G.JP.A_DIVE);
           }
-          if (!J.engaged && J.airT > 0.25 && J.airT < 2 && this.jumpN <= 3) HUD.tag(ctx, 'TRYKK IGJEN – FLY!', J.scheme === 'balance' ? 'hold, og balanser med små bevegelser opp/ned' : 'hold, og skyv opp for å lene deg fram', '#56c8ff', G.W / 2, G.H * 0.3, 1);
-          else if (G.settings.aids && J.landT == null && J.airT > 1 && J.timeToTouch() < 0.85) HUD.tag(ctx, 'SLIPP = TELEMARK', 'slipp + trykk = to bein (tryggere)', '#ffd36a', G.W / 2, G.H * 0.3, 1);
+          if (!J.engaged && J.airT > 0.25 && J.airT < 2 && this.jumpN <= 3) HUD.tag(ctx, KAL.t('TRYKK IGJEN – FLY!', 'PRESS AGAIN – FLY!'), J.scheme === 'balance' ? KAL.t('hold, og balanser med små bevegelser opp/ned', 'hold, and balance with small moves up/down') : KAL.t('hold, og skyv opp for å lene deg fram', 'hold, and push up to lean forward'), '#56c8ff', G.W / 2, G.H * 0.3, 1);
+          else if (G.settings.aids && J.landT == null && J.airT > 1 && J.timeToTouch() < 0.85) HUD.tag(ctx, KAL.t('SLIPP = TELEMARK', 'RELEASE = TELEMARK'), KAL.t('slipp + trykk = to bein (tryggere)', 'release + tap = two feet (safer)'), '#ffd36a', G.W / 2, G.H * 0.3, 1);
         }
         if (this.toBeat && J.phase === 'air' && G.R.lineA[1] > 0) {
           const bx = H.xAt(this.toBeat.d), sp = G.R.toScreen([bx, H.groundY(bx) + 0.5, H.halfWidth(bx) * 0.7]);
@@ -631,9 +637,9 @@
         else if (k < 1) HUD.distance(ctx, r.dist, r.landing, 1 - k, !!this.record);
         if (this.cardT > 0.35) {
           ctx.globalAlpha = G.clamp((this.cardT - 0.35) * 4, 0, 1);
-          const rank = this.mode === 'contest' ? this.rankLabel : this.rank === 1 ? 'PERSONLIG REKORD!' : this.rank ? this.rank + '. BESTE' : '';
+          const rank = this.mode === 'contest' ? this.rankLabel : this.rank === 1 ? KAL.t('PERSONLIG REKORD!', 'PERSONAL BEST!') : this.rank ? G.ORD(this.rank) + KAL.t(' BESTE', ' BEST') : '';
           HUD.card(ctx, r, { x: L.card.x, y: L.card.y, w: L.card.w, dist: !L.plate, name: this.mode === 'demo' ? (this.p.name || 'DEMO') : G.PLAYER.name, rank, analysis: this.analysis });
-          if (L.board) HUD.board(ctx, this.standings, { n: 7, x: L.board.x, y: L.board.y, w: L.board.w, h: L.board.h, title: 'RESULTATER' });
+          if (L.board) HUD.board(ctx, this.standings, { n: 7, x: L.board.x, y: L.board.y, w: L.board.w, h: L.board.h, title: KAL.t('RESULTATER', 'RESULTS') });
           ctx.globalAlpha = 1;
         }
         this.drawButtons(ctx);

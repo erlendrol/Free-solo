@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="kalender/icons/icon-192.png">
 <link rel="apple-touch-icon" href="kalender/icons/icon-192.png">
-<link rel="stylesheet" href="kalender/kalender.css?v=7">
+<link rel="stylesheet" href="kalender/kalender.css?v=8">
 </head>
 <body>
 <div class="scene" aria-hidden="true">
@@ -37,13 +37,31 @@
 
   <footer class="foot">
     <button class="pill install" id="install" hidden>Legg til på startskjermen</button>
-    <span>Laget av Claude til Erlend · jula 2026</span>
+    <span id="gift">En gave fra Claude · jula 2026</span>
   </footer>
 </div>
 
+<button class="sound who-btn" id="who-btn" type="button" aria-label="Navn og språk" title="Navn og språk">
+  <svg class="ic" aria-hidden="true"><use href="#i-who"/></svg>
+</button>
 <button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Lyd av" title="Lyd">
   <svg class="ic" aria-hidden="true"><use href="#i-sound-off"/></svg>
 </button>
+
+<div class="who" id="who" hidden>
+  <form class="who-card" id="who-form" role="dialog" aria-modal="true" aria-labelledby="who-title" autocomplete="off" novalidate>
+    <svg class="who-rose" aria-hidden="true"><use href="#i-selbu"/></svg>
+    <h2 class="who-title" id="who-title">Hvem er kalenderen til?</h2>
+    <label class="who-lbl" for="who-name" id="who-name-lbl">Navnet ditt</label>
+    <input class="who-name" id="who-name" type="text" maxlength="16" spellcheck="false" autocapitalize="words" enterkeyhint="done">
+    <div class="who-lang" role="radiogroup" aria-labelledby="who-lang-lbl">
+      <span class="who-lbl" id="who-lang-lbl">Språk · Language</span>
+      <button type="button" role="radio" data-lang="no" aria-checked="true">Norsk</button>
+      <button type="button" role="radio" data-lang="en" aria-checked="false">English</button>
+    </div>
+    <button class="pill who-go" id="who-go" type="submit" disabled>Åpne kalenderen</button>
+  </form>
+</div>
 
 <canvas id="fx" aria-hidden="true"></canvas>
 
@@ -66,6 +84,11 @@
     <symbol id="i-star" viewBox="0 0 24 24">
       <path fill="currentColor" d="M12 1.8l2.7 6.4 6.9.6-5.2 4.6 1.6 6.8L12 16.6l-6 3.6 1.6-6.8-5.2-4.6 6.9-.6z"/>
     </symbol>
+    <symbol id="i-who" viewBox="0 0 24 24">
+      <circle cx="12" cy="8.2" r="4.2" fill="currentColor"/>
+      <path fill="currentColor" d="M3.6 20.4c.6-4.4 4.1-7 8.4-7s7.8 2.6 8.4 7c.1.6-.4 1.1-1 1.1H4.6c-.6 0-1.1-.5-1-1.1z"/>
+      <path fill="none" stroke="#0b1330" stroke-width="1.3" stroke-linecap="round" d="M9.8 7.6h.01M14.2 7.6h.01M10.2 9.9c1.1.8 2.5.8 3.6 0"/>
+    </symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6c0 .8.9 1.3 1.6.8l10.2-6.8a1 1 0 0 0 0-1.6L9.6 4.4C8.9 3.9 8 4.4 8 5.2z"/></symbol>
     <symbol id="i-sound-on" viewBox="0 0 24 24">
       <path fill="currentColor" d="M4 9.2h3.2L12 5v14l-4.8-4.2H4z"/>
@@ -78,8 +101,9 @@
   </defs>
 </svg>
 
-<script src="kalender/doors.js?v=7"></script>
-<script src="kalender/scene.js?v=7"></script>
-<script src="kalender/kalender.js?v=7"></script>
+<script src="kalender/lang.js?v=8"></script>
+<script src="kalender/doors.js?v=8"></script>
+<script src="kalender/scene.js?v=8"></script>
+<script src="kalender/kalender.js?v=8"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'luke6-v3';
+const CACHE = 'luke6-v4';
 const ASSETS = [
-  './', './index.html', './css/style.css', './manifest.webmanifest', './js/core.js', './js/m4.js', './js/sim.js', './js/levels.js', './js/kapp.js', './js/gl3d.js', './js/mesh.js', './js/shaders.js', './js/world.js', './js/sled.js', './js/render.js', './js/fx.js', './js/audio.js', './js/input.js', './js/ui.js', './js/hud.js', './js/game.js', './js/scenes.js', './js/duel.js', './js/net.js', './js/kappnet.js', './js/main.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
+  './', './index.html', './css/style.css', './manifest.webmanifest', './js/lang.js', './js/core.js', './js/m4.js', './js/sim.js', './js/levels.js', './js/kapp.js', './js/gl3d.js', './js/mesh.js', './js/shaders.js', './js/world.js', './js/sled.js', './js/render.js', './js/fx.js', './js/audio.js', './js/input.js', './js/ui.js', './js/hud.js', './js/game.js', './js/scenes.js', './js/duel.js', './js/net.js', './js/kappnet.js', './js/main.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {

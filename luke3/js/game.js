@@ -278,7 +278,7 @@
         case 'comboEnd': if (e.n >= 3) this.pop('COMBO ×' + e.n, '+' + G.fmtNum(e.pts), '#ffffff', 1.15); break;
         case 'zone': this.banner = { text: e.name, sub: null, t: 0 }; break;
         case 'avalanche':
-          if (e.phase === 'start') { A.sfx('avalanche'); this.banner = { text: 'SNØSKRED!', sub: 'keep your speed up', t: 0, warn: true }; G.vibrate([30, 60, 30]); }
+          if (e.phase === 'start') { A.sfx('avalanche'); this.banner = { text: KAL.t('SNØSKRED!', 'SNOW SLIDE!'), sub: 'keep your speed up', t: 0, warn: true }; G.vibrate([30, 60, 30]); }
           else { A.sfx('outrun', u); this.pop('OUTRAN THE SNOW SLIDE!', '+' + e.pts, '#7dffb0', 1); }
           break;
         default: break;

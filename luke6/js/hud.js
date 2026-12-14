@@ -6,41 +6,50 @@
 (function () {
   const G = window.G;
   const UI = G.ui, TAU = Math.PI * 2;
-  const BAND = { red: 'rødt bånd', gold: 'gullbånd', blue: 'blått bånd', green: 'grønt bånd', white: 'hvitt bånd', pink: 'rosa bånd' };
-  const DEF = { red: 'røde', gold: 'gule', blue: 'blå', green: 'grønne', white: 'hvite', pink: 'rosa' };
+  const BAND = KAL.t({ red: 'rødt bånd', gold: 'gullbånd', blue: 'blått bånd', green: 'grønt bånd', white: 'hvitt bånd', pink: 'rosa bånd' },
+    { red: 'the red ribbon', gold: 'the gold ribbon', blue: 'the blue ribbon', green: 'the green ribbon', white: 'the white ribbon', pink: 'the pink ribbon' });
+  const DEF = KAL.t({ red: 'røde', gold: 'gule', blue: 'blå', green: 'grønne', white: 'hvite', pink: 'rosa' },
+    { red: 'red', gold: 'yellow', blue: 'blue', green: 'green', white: 'white', pink: 'pink' });
   G.BAND = BAND; G.COLDEF = DEF;
   const css = (c, a) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a == null ? 1 : a})`;
   G.css = css;
-  G.fmtT = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1).replace('.', ','); };
+  // the decimal sign: a comma in Norwegian, a point in English
+  G.dec = (s) => s.replace('.', KAL.t(',', '.'));
+  G.fmtT = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + G.dec(s.toFixed(1)); };
+  // a place: "2." in Norwegian, "2nd" in English
+  G.ord = (n) => (KAL.en ? n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th') : n + '.');
 
   // the loads by name, definite form ("pakken", "kassa" ...)
-  G.DEFN = { gift: 'pakken', star: 'stjerna', tree: 'juletreet', crate: 'kassa', pot: 'gryta' };
+  G.DEFN = KAL.t({ gift: 'pakken', star: 'stjerna', tree: 'juletreet', crate: 'kassa', pot: 'gryta' },
+    { gift: 'the parcel', star: 'the star', tree: 'the Christmas tree', crate: 'the crate', pot: 'the pot' });
+  G.LOADN = KAL.t('lasten', 'the load');
   const H = (G.HUD = {
     taskText(run) {
       const M = run.M, T = M.task(), W = run.W;
       if (T.kind === 'deliver') {
         const Z = T.Z;
-        if (Z.kind === 'chimney') return { t: 'Senk ' + (G.DEFN[T.C.kind] || 'lasten') + ' ned i pipa med ' + (BAND[T.C.tag] || 'bånd'), col: G.TAG[T.C.tag] };
-        if (Z.kind === 'top') return { t: 'Sett stjerna på toppen av juletreet', col: G.TAG.gold };
-        if (T.C.kind === 'tree') return { t: 'Sett juletreet ned i foten på torget', col: G.TAG.green };
-        if (T.C.kind === 'pot') return { t: 'Sett gryta på kanten ved restauranten', col: G.TAG.gold };
-        if (T.C.kind === 'crate') return { t: 'Sett kassa ned i det ' + DEF[T.C.tag] + ' feltet på lagertaket', col: G.TAG[T.C.tag] };
-        return { t: 'Sett ' + (G.DEFN[T.C.kind] || 'lasten') + ' ned i det ' + DEF[T.C.tag] + ' feltet', col: G.TAG[T.C.tag] };
+        if (Z.kind === 'chimney') return { t: KAL.t('Senk ' + (G.DEFN[T.C.kind] || 'lasten') + ' ned i pipa med ' + (BAND[T.C.tag] || 'bånd'), 'Lower ' + (G.DEFN[T.C.kind] || 'the load') + ' into the chimney with ' + (BAND[T.C.tag] || 'the ribbon')), col: G.TAG[T.C.tag] };
+        if (Z.kind === 'top') return { t: KAL.t('Sett stjerna på toppen av juletreet', 'Put the star on top of the Christmas tree'), col: G.TAG.gold };
+        if (T.C.kind === 'tree') return { t: KAL.t('Sett juletreet ned i foten på torget', 'Set the Christmas tree in its stand on the square'), col: G.TAG.green };
+        if (T.C.kind === 'pot') return { t: KAL.t('Sett gryta på kanten ved restauranten', 'Put the pot on the ledge by the restaurant'), col: G.TAG.gold };
+        if (T.C.kind === 'crate') return { t: KAL.t('Sett kassa ned i det ' + DEF[T.C.tag] + ' feltet på lagertaket', 'Put the crate in the ' + DEF[T.C.tag] + ' area on the warehouse roof'), col: G.TAG[T.C.tag] };
+        return { t: KAL.t('Sett ' + (G.DEFN[T.C.kind] || 'lasten') + ' ned i det ' + DEF[T.C.tag] + ' feltet', 'Put ' + (G.DEFN[T.C.kind] || 'the load') + ' down in the ' + DEF[T.C.tag] + ' area'), col: G.TAG[T.C.tag] };
       }
       if (T.kind === 'pickup') {
         const kinds = {}; for (const c of T.list) kinds[c.kind] = (kinds[c.kind] || 0) + 1;
         const k = Object.keys(kinds);
-        const nm = { gift: ['pakken', 'en pakke'], star: ['stjerna', 'stjerna'], tree: ['juletreet', 'juletreet'], crate: ['kassa', 'en kasse'], pot: ['gryta', 'gryta'] };
+        const nm = KAL.t({ gift: ['pakken', 'en pakke'], star: ['stjerna', 'stjerna'], tree: ['juletreet', 'juletreet'], crate: ['kassa', 'en kasse'], pot: ['gryta', 'gryta'] },
+          { gift: ['the parcel', 'a parcel'], star: ['the star', 'the star'], tree: ['the Christmas tree', 'the Christmas tree'], crate: ['the crate', 'a crate'], pot: ['the pot', 'the pot'] });
         const one = T.list.length === 1;
-        let s = 'Hent ' + (k.length === 1 ? nm[k[0]][one ? 0 : 1] : 'neste last');
-        if (M.nDeliver > 1) s += '  (' + M.nDone + '/' + M.nDeliver + ' levert)';
+        let s = KAL.t('Hent ', 'Pick up ') + (k.length === 1 ? nm[k[0]][one ? 0 : 1] : KAL.t('neste last', 'the next load'));
+        if (M.nDeliver > 1) s += '  (' + M.nDone + '/' + M.nDeliver + KAL.t(' levert)', ' delivered)');
         return { t: s, col: null };
       }
-      if (T.kind === 'wait') return { t: 'Lasten blir hentet tilbake …', col: null };
-      if (T.kind === 'visit') return { t: 'Land på plattform ' + T.pad.id, col: [1, 1, 1] };
-      if (W.finish === 'S') return { t: 'Land på plattformen på toppen', col: [1, 0.85, 0.4] };
-      if (W.finish === 'F') return { t: 'Fly hjem og land – god jul!', col: [1, 0.85, 0.4] };
-      return { t: 'Fly hjem og land på verkstedet', col: [1, 0.85, 0.4] };
+      if (T.kind === 'wait') return { t: KAL.t('Lasten blir hentet tilbake …', 'The load is being brought back …'), col: null };
+      if (T.kind === 'visit') return { t: KAL.t('Land på plattform ', 'Land on platform ') + T.pad.id, col: [1, 1, 1] };
+      if (W.finish === 'S') return { t: KAL.t('Land på plattformen på toppen', 'Land on the platform at the top'), col: [1, 0.85, 0.4] };
+      if (W.finish === 'F') return { t: KAL.t('Fly hjem og land – god jul!', 'Fly home and land – merry Christmas!'), col: [1, 0.85, 0.4] };
+      return { t: KAL.t('Fly hjem og land på verkstedet', 'Fly home and land at the workshop'), col: [1, 0.85, 0.4] };
     },
     // the current target in the world (for the edge arrow)
     target(run) {
@@ -85,12 +94,16 @@
       }
       // task panel
       const tw = narrow ? right - left - bw - 140 * u : Math.min(W * 0.36, 430 * u);
-      const lines = UI.wrap(ctx, tt.t, tw - 26 * u, 15 * u, 800).slice(0, 2);
+      // (two lines at most: a longer task is set a little smaller)
+      let tfs = 15 * u, lines = UI.wrap(ctx, tt.t, tw - 26 * u, tfs, 800);
+      while (lines.length > 2 && tfs > 11 * u) { tfs -= 0.5 * u; lines = UI.wrap(ctx, tt.t, tw - 26 * u, tfs, 800); }
+      lines = lines.slice(0, 2);
       const ph = 30 * u + lines.length * 19 * u;
       UI.panel(ctx, left, top, tw, ph, 12 * u, 0.6);
       if (tt.col) { ctx.fillStyle = css(tt.col, 0.95); ctx.fillRect(left + 8 * u, top + 9 * u, 4 * u, ph - 18 * u); }
-      UI.text(ctx, run.W.name + '  ·  ' + run.W.def.place.toUpperCase(), left + 18 * u, top + 15 * u, { size: 10.5 * u, weight: 800, color: '#ffd36a', spacing: 1.2 });
-      lines.forEach((l, i) => UI.text(ctx, l, left + 18 * u, top + 34 * u + i * 19 * u, { size: 15 * u, weight: 800 }));
+      const lp = run.W.name + '  ·  ' + run.W.def.place.toUpperCase();
+      UI.text(ctx, lp, left + 18 * u, top + 15 * u, { size: UI.fitSize(ctx, lp, 10.5 * u, tw - 26 * u - lp.length * 1.2, 800), weight: 800, color: '#ffd36a', spacing: 1.2 });
+      lines.forEach((l, i) => UI.text(ctx, l, left + 18 * u, top + 34 * u + i * 19 * u, { size: tfs, weight: 800 }));
       // gauges: fuel and hull
       const gy = top + ph + 8 * u, gw = Math.min(tw, 230 * u), gh = 9 * u;
       const fuel = F.fuel / F.fuelMax, low = fuel < 0.25, bl = low && Math.sin(G.time * 10) > 0;
@@ -142,8 +155,9 @@
         const a = Math.min(1, g.showHalves);
         ctx.fillStyle = `rgba(255,255,255,${0.05 * a})`; ctx.fillRect(W / 2 - 1, Hh * 0.25, 2, Hh * 0.7);
         const sw = G.settings.mirror;
-        UI.text(ctx, sw ? 'HØYRE MOTOR' : 'VENSTRE MOTOR', W * 0.25, Hh * 0.62, { size: 13 * u, weight: 800, align: 'center', alpha: 0.75 * a, spacing: 1.5 });
-        UI.text(ctx, sw ? 'VENSTRE MOTOR' : 'HØYRE MOTOR', W * 0.75, Hh * 0.62, { size: 13 * u, weight: 800, align: 'center', alpha: 0.75 * a, spacing: 1.5 });
+        const LM = KAL.t('VENSTRE MOTOR', 'LEFT ENGINE'), RM = KAL.t('HØYRE MOTOR', 'RIGHT ENGINE');
+        UI.text(ctx, sw ? RM : LM, W * 0.25, Hh * 0.62, { size: 13 * u, weight: 800, align: 'center', alpha: 0.75 * a, spacing: 1.5 });
+        UI.text(ctx, sw ? LM : RM, W * 0.75, Hh * 0.62, { size: 13 * u, weight: 800, align: 'center', alpha: 0.75 * a, spacing: 1.5 });
       }
     },
     // the warning under the sleigh: coming down too fast near the ground
@@ -180,7 +194,7 @@
         const a = G.clamp(Math.min(m.t * 5, (m.life - m.t) * 2), 0, 1), sz = (m.big ? 34 : 19) * u;
         const s = UI.fitSize(ctx, m.text, sz, W - 40 * u, 900);
         UI.text(ctx, m.text, W / 2, my, { size: s, weight: 900, align: 'center', color: m.col || '#ffffff', alpha: a, spacing: m.big ? 2 : 0.5 });
-        if (m.sub) UI.text(ctx, m.sub, W / 2, my + s * 0.85, { size: 14 * u, weight: 700, align: 'center', color: '#dfe8ff', alpha: a });
+        if (m.sub) UI.text(ctx, m.sub, W / 2, my + s * 0.85, { size: UI.fitSize(ctx, m.sub, 14 * u, W - 30 * u, 700), weight: 700, align: 'center', color: '#dfe8ff', alpha: a });
         my += s * 1.2 + (m.sub ? 20 * u : 0);
       }
     },

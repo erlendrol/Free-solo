@@ -480,10 +480,10 @@
 
   G.takeLabel = function (d) {
     const a = Math.abs(d);
-    if (a <= 0.02) return 'PERFEKT';
-    if (a <= 0.045) return d < 0 ? 'LITT TIDLIG' : 'LITT SEINT';
-    if (a <= 0.1) return d < 0 ? 'TIDLIG' : 'SEINT';
-    return d < 0 ? 'ALT FOR TIDLIG' : 'ALT FOR SEINT';
+    if (a <= 0.02) return KAL.t('PERFEKT', 'PERFECT');
+    if (a <= 0.045) return d < 0 ? KAL.t('LITT TIDLIG', 'A BIT EARLY') : KAL.t('LITT SEINT', 'A BIT LATE');
+    if (a <= 0.1) return d < 0 ? KAL.t('TIDLIG', 'EARLY') : KAL.t('SEINT', 'LATE');
+    return d < 0 ? KAL.t('ALT FOR TIDLIG', 'WAY TOO EARLY') : KAL.t('ALT FOR SEINT', 'WAY TOO LATE');
   };
 
   // ---------- hill design: a reference flight in free air (perfect pop, quick transition, attack angle REF_A) ----------

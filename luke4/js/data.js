@@ -3,6 +3,8 @@
    loaded by the node tools. All names, cars and tunes are invented for this game. */
 (function () {
   const G = (window.G = window.G || {});
+  // language from the calendar (js/lang.js); Norwegian if it is missing
+  const KAL = window.KAL || { en: false, t: (no) => no };
 
   // ---------------- cars ----------------
   // torque: [rpm, Nm] points; gears: ratios; final: final drive; r: wheel radius (m); cda: drag area (m^2);
@@ -10,8 +12,8 @@
   // slide: how much the tail steps out when the tyres give up (visual + scrub); eng: sound model.
   G.CARS = [
     {
-      id: 'jerv', name: 'JERV', kind: 'MIDTMOTOR · FLAT-SEKSER', eng: 'flat6',
-      blurb: 'Lav, bred og nervøs. Seks sylindre rett bak ryggen din.',
+      id: 'jerv', name: 'JERV', kind: KAL.t('MIDTMOTOR · FLAT-SEKSER', 'MID-ENGINE · FLAT SIX'), eng: 'flat6',
+      blurb: KAL.t('Lav, bred og nervøs. Seks sylindre rett bak ryggen din.', 'Low, wide and nervous. Six cylinders right behind your back.'),
       hp: 295, kg: 1340, idle: 850, redline: 7200, limiter: 7350, drive: 'RWD',
       torque: [[800, 210], [2000, 280], [3500, 320], [4400, 340], [6000, 340], [6800, 315], [7400, 280]],
       gears: [3.82, 2.20, 1.52, 1.22, 1.02, 0.84], final: 3.44, r: 0.32, cda: 0.62, tract: 0.6,
@@ -19,8 +21,8 @@
       colors: [['VAKTRØD', '#b8141b'], ['ARKTISK SØLV', '#aab2bc'], ['BASALT', '#202328'], ['FJORDBLÅ', '#1c4c8c'], ['SPEEDGUL', '#e0b21a']],
     },
     {
-      id: 'falk', name: 'FALK', kind: 'LANGT PANSER · REKKESEKSER', eng: 'i6',
-      blurb: 'Dobbel boble på taket, 8000 omdreininger og en hale som vil leke.',
+      id: 'falk', name: 'FALK', kind: KAL.t('LANGT PANSER · REKKESEKSER', 'LONG BONNET · STRAIGHT SIX'), eng: 'i6',
+      blurb: KAL.t('Dobbel boble på taket, 8000 omdreininger og en hale som vil leke.', 'A double-bubble roof, 8000 rpm and a tail that wants to play.'),
       hp: 343, kg: 1420, idle: 900, redline: 7900, limiter: 8050, drive: 'RWD',
       torque: [[800, 220], [2000, 290], [3500, 335], [4900, 365], [6500, 350], [7500, 325], [8100, 290]],
       gears: [4.23, 2.53, 1.67, 1.23, 1.00, 0.83], final: 3.62, r: 0.32, cda: 0.66, tract: 0.52,
@@ -28,8 +30,8 @@
       colors: [['INTERLAGO', '#1a3a86'], ['SVART SAFIR', '#15171c'], ['SØLVGRÅ', '#9da5ae'], ['IMOLARØD', '#a8121e'], ['FJELLGRØNN', '#1d4a39']],
     },
     {
-      id: 'orn', name: 'ØRN', kind: 'FIRESETER · REKKESEKSER', eng: 'i6b',
-      blurb: 'Fire seter, bagasjerom og samme hylende rekkesekser. Rolig til den ikke er det.',
+      id: 'orn', name: 'ØRN', kind: KAL.t('FIRESETER · REKKESEKSER', 'FOUR-SEATER · STRAIGHT SIX'), eng: 'i6b',
+      blurb: KAL.t('Fire seter, bagasjerom og samme hylende rekkesekser. Rolig til den ikke er det.', 'Four seats, a boot and the same howling straight six. Calm until it isn\'t.'),
       hp: 343, kg: 1570, idle: 880, redline: 7900, limiter: 8000, drive: 'RWD',
       torque: [[800, 225], [2000, 295], [3500, 340], [4900, 365], [6500, 350], [7500, 322], [8000, 295]],
       gears: [4.23, 2.53, 1.67, 1.23, 1.00, 0.83], final: 3.62, r: 0.33, cda: 0.7, tract: 0.53,
@@ -37,8 +39,8 @@
       colors: [['TITANSØLV', '#8f98a2'], ['LAGUNEBLÅ', '#2466a2'], ['KARBONSVART', '#17191d'], ['IMOLARØD', '#a8121e'], ['ALPINHVIT', '#dfe2e6']],
     },
     {
-      id: 'stille', name: 'STILLE', kind: 'ELEKTRISK GT · FIRHJULSTREKK', eng: 'ev',
-      blurb: 'To motorer, null tomgang. Momentet er der før du har tenkt tanken.',
+      id: 'stille', name: 'STILLE', kind: KAL.t('ELEKTRISK GT · FIRHJULSTREKK', 'ELECTRIC GT · ALL-WHEEL DRIVE'), eng: 'ev',
+      blurb: KAL.t('To motorer, null tomgang. Momentet er der før du har tenkt tanken.', 'Two motors, zero idle. The torque arrives before the thought does.'),
       hp: 600, kg: 2250, idle: 0, redline: 16000, limiter: 16000, drive: 'AWD', ev: true,
       // electric: constant torque up to base speed, then constant power; one gear; capped at vmax
       evTorque: 850, evPowerKW: 440, vmax: 250 / 3.6,
@@ -49,6 +51,14 @@
     },
   ];
   G.carById = (id) => G.CARS.find((c) => c.id === id) || G.CARS[0];
+  // the name of a paint (one entry of a car's colors, ['VAKTRØD', '#b8141b']) in the player's language
+  const PAINT_EN = {
+    'VAKTRØD': 'GUARD RED', 'ARKTISK SØLV': 'ARCTIC SILVER', 'BASALT': 'BASALT', 'FJORDBLÅ': 'FJORD BLUE', 'SPEEDGUL': 'SPEED YELLOW',
+    'INTERLAGO': 'INTERLAGO', 'SVART SAFIR': 'SAPPHIRE BLACK', 'SØLVGRÅ': 'SILVER GREY', 'IMOLARØD': 'IMOLA RED', 'FJELLGRØNN': 'MOUNTAIN GREEN',
+    'TITANSØLV': 'TITANIUM SILVER', 'LAGUNEBLÅ': 'LAGOON BLUE', 'KARBONSVART': 'CARBON BLACK', 'ALPINHVIT': 'ALPINE WHITE',
+    'PERLEHVIT': 'PEARL WHITE', 'NATTSVART': 'NIGHT BLACK', 'POLARBLÅ': 'POLAR BLUE', 'KOBBER': 'COPPER', 'GRAFITT': 'GRAPHITE',
+  };
+  G.colorName = (c) => (KAL.en && PAINT_EN[c[0]]) || c[0];
 
   // ---------------- biomes ----------------
   // Road look and scenery for a stretch of road. lanes: lanes in our direction (+ an opposite lane when
@@ -194,9 +204,9 @@
 
   // ---------------- radio ----------------
   G.STATIONS = [
-    { id: 'fjell', name: 'FJELL FM', freq: '89,7', song: 'FJELLOVERGANG', mood: 'Kjøremusikk med sol i sinnet' },
-    { id: 'stjerne', name: 'STJERNE 104', freq: '104,2', song: 'SNØ PÅ PANSERET', mood: 'Koselig julemiks' },
-    { id: 'morketid', name: 'MØRKETID', freq: '98,4', song: 'NATTMIL', mood: 'Synth for lange netter' },
-    { id: 'off', name: 'RADIO AV', freq: '—', song: 'BARE MOTOR', mood: 'For deg som vil høre seks sylindre' },
+    { id: 'fjell', name: 'FJELL FM', freq: '89,7', song: 'FJELLOVERGANG', mood: KAL.t('Kjøremusikk med sol i sinnet', 'Driving music with sunshine in mind') },
+    { id: 'stjerne', name: 'STJERNE 104', freq: '104,2', song: 'SNØ PÅ PANSERET', mood: KAL.t('Koselig julemiks', 'A cosy Christmas mix') },
+    { id: 'morketid', name: 'MØRKETID', freq: '98,4', song: 'NATTMIL', mood: KAL.t('Synth for lange netter', 'Synth for long nights') },
+    { id: 'off', name: KAL.t('RADIO AV', 'RADIO OFF'), freq: '—', song: KAL.t('BARE MOTOR', 'ENGINE ONLY'), mood: KAL.t('For deg som vil høre seks sylindre', 'Just you and six cylinders') },
   ];
 })();

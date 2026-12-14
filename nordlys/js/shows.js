@@ -277,7 +277,8 @@
           d.text(G.fmt(s.score), W - 2, y, 4, 's', 'r');
         }
       } else if (phase === 4) {
-        d.text('GOD JUL', W / 2, 3, blink(lt, 1.5) ? 4 : 3, 'h', 'c');
+        if (KAL.en) { d.text('MERRY', W / 2, 3, blink(lt, 1.5) ? 4 : 3, 'b', 'c'); d.text('CHRISTMAS', W / 2, 13, blink(lt, 1.5) ? 4 : 3, 'b', 'c'); }
+        else d.text('GOD JUL', W / 2, 3, blink(lt, 1.5) ? 4 : 3, 'h', 'c');
       } else {
         const last = G.lastScore;
         if (last) { d.text('LAST GAME', W / 2, 2, 3, 's', 'c'); d.fitText(G.fmt(last), 8, 4); }
@@ -287,7 +288,9 @@
   });
 
   // ---------- high score table ----------
-  const DEFAULT = [['JUL', 3000000], ['ELG', 2000000], ['SNØ', 1500000], ['LYS', 1000000], ['ERL', 750000]];
+  // fifth place: the first three letters of the player's name from the calendar (REN, the reindeer, without one)
+  const MINE = G.font.fold(KAL.NAME).replace(/[^A-Z0-9ÆØÅ]/g, '').slice(0, 3) || 'REN';
+  const DEFAULT = [['JUL', 3000000], ['ELG', 2000000], ['SNØ', 1500000], ['LYS', 1000000], [MINE, 750000]];
   G.scores = {
     list() {
       const l = G.store.get('scores', null);

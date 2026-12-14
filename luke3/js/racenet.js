@@ -8,15 +8,17 @@
   const G = window.G;
   const UI = () => G.ui;
   const APP = 'luke3-renn';
-  const OWNER = { host: 'VERT', local: 'HER', cpu: 'CPU', guest: 'GJEST' };
+  const say = (no, en) => KAL.t(no, en);
+  const OWNER = { host: say('VERT', 'HOST'), local: say('HER', 'HERE'), cpu: 'CPU', guest: say('GJEST', 'GUEST') };
   const WHY = {
-    notfound: (c) => 'Fant ikke rom ' + c + '. Sjekk koden, og at verten har rommet åpent.',
-    full: () => 'Rommet er fullt.',
-    busy: () => 'De er midt i et renn. Prøv igjen når det er ferdig.',
-    old: () => 'Verten har en annen utgave av spillet. Last siden på nytt på begge.',
-    noconnect: () => 'Fant rommet, men fikk ikke kontakt. Prøv på samme wifi.',
-    lost: () => 'Mistet kontakten med verten.',
+    notfound: (c) => say('Fant ikke rom ' + c + '. Sjekk koden, og at verten har rommet åpent.', 'Couldn’t find room ' + c + '. Check the code and that the room is open.'),
+    full: () => say('Rommet er fullt.', 'The room is full.'),
+    busy: () => say('De er midt i et renn. Prøv igjen når det er ferdig.', 'They’re in the middle of a race. Try again when it’s over.'),
+    old: () => say('Verten har en annen utgave av spillet. Last siden på nytt på begge.', 'The host has another version of the game. Reload the page on both.'),
+    noconnect: () => say('Fant rommet, men fikk ikke kontakt. Prøv på samme wifi.', 'Found the room, but couldn’t connect. Try on the same wifi.'),
+    lost: () => say('Mistet kontakten med verten.', 'Lost contact with the host.'),
   };
+  const RW = () => G.raceWords;                // KJØR! and the race modes (racescenes.js)
 
   // ---------- the session ----------
   class Session {
@@ -130,7 +132,7 @@
       G.audio.quiet();
       const N = G.raceNet;
       this.view = !N ? 'menu' : N.host ? 'host' : N.status === 'lobby' ? 'guest' : 'connecting';
-      if (!G.Net.supported()) this.msg = 'Denne nettleseren kan dessverre ikke spille på nett.';
+      if (!G.Net.supported()) this.msg = say('Denne nettleseren kan dessverre ikke spille på nett.', 'Sorry, this browser can’t play online.');
       this.code = '';
       this.focus = null;
       this.layout();
@@ -197,8 +199,8 @@
         b.push(back());
         const bw = Math.min(300 * u, W - 40), bh = 56 * u, x = (W - bw) / 2;
         const y = G.portrait ? H * 0.56 : Math.max(H * 0.56, s.t + 200 * u);
-        b.push({ x, y, w: bw, h: bh, label: 'LAG ROM', icon: 'flag', primary: true, big: true, action: () => this.makeRoom() });
-        b.push({ x, y: y + bh + 12 * u, w: bw, h: bh, label: 'BLI MED', icon: 'net', big: true, action: () => this.go('code') });
+        b.push({ x, y, w: bw, h: bh, label: say('LAG ROM', 'MAKE A ROOM'), icon: 'flag', primary: true, big: true, action: () => this.makeRoom() });
+        b.push({ x, y: y + bh + 12 * u, w: bw, h: bh, label: say('BLI MED', 'JOIN'), icon: 'net', big: true, action: () => this.go('code') });
         this.focus = this.focus == null ? 1 : this.focus;
       } else if (this.view === 'code') {
         b.push(back());
@@ -215,7 +217,7 @@
         this.focus = this.focus == null ? 1 : this.focus;
       } else if (this.view === 'connecting') {
         const bw = Math.min(260 * u, W - 40);
-        b.push({ x: (W - bw) / 2, y: H * 0.62, w: bw, h: 50 * u, label: 'AVBRYT', icon: 'back', sfx: 'back', action: () => this.leave() });
+        b.push({ x: (W - bw) / 2, y: H * 0.62, w: bw, h: 50 * u, label: say('AVBRYT', 'CANCEL'), icon: 'back', sfx: 'back', action: () => this.leave() });
       } else if (N && N.seats) {
         this.lobbyButtons(b, N, back);
       }
@@ -236,7 +238,7 @@
       const u = G.u, W = G.W, H = G.H, s = G.safe;
       const L = (this.L = G.scenes.raceSetup.cards());
       const host = N.host;
-      if (G.portrait) b.push(back(host ? 'STENG' : 'FORLAT'));
+      if (G.portrait) b.push(back(host ? say('STENG', 'CLOSE') : say('FORLAT', 'LEAVE')));
       const bh = Math.min(46 * u, L.ch * 0.2);
       for (const st of G.SEATS) {
         const [cx, cy] = L.pos[st.corner], i = st.id, q = N.seats[i];
@@ -261,10 +263,10 @@
         b.push({ x: cx + aw + 10 * u, y: py, w: L.cw - 2 * aw - 20 * u, h: ph, ghost: true, label: '', action: cyc(1), seat: i });
       }
       if (!host) {
-        if (!G.portrait) { const w = L.colW - 16 * u; b.push({ x: L.colX + 8 * u + w * 0.15, y: H - s.b - 70 * u, w: w * 0.7, h: 44 * u, label: 'FORLAT', icon: 'back', sfx: 'back', action: () => this.leave() }); }
+        if (!G.portrait) { const w = L.colW - 16 * u; b.push({ x: L.colX + 8 * u + w * 0.15, y: H - s.b - 70 * u, w: w * 0.7, h: 44 * u, label: say('FORLAT', 'LEAVE'), icon: 'back', sfx: 'back', action: () => this.leave() }); }
         return;
       }
-      const mode = () => (N.mode === 'cup' ? 'MESTERSKAP · 4 RENN' : 'ENKELT RENN');
+      const mode = () => RW().mode(N.mode === 'cup');
       const setMode = () => { N.mode = N.mode === 'cup' ? 'single' : 'cup'; N.newCup(); N.sendLobby(); };
       const level = () => 'CPU: ' + G.RACE_LEVELS[N.level].name;
       const setLevel = () => { N.level = (N.level + 1) % 3; N.sendLobby(); };
@@ -274,13 +276,13 @@
         let y = H - s.b - 14 * u - 44 * u - 56 * u - 2 * h - 3 * gap - 8 * u;
         b.push({ x, y, w, h, fs: 13 * u, icon: 'trophy', label: mode, action: setMode }); y += h + gap;
         b.push({ x, y, w, h, fs: 13 * u, label: level, action: setLevel }); y += h + gap + 8 * u;
-        b.push({ x, y, w, h: 56 * u, big: true, primary: true, icon: 'play', label: 'KJØR!', action: go }); y += 56 * u + gap;
-        b.push({ x: x + w * 0.15, y, w: w * 0.7, h: 40 * u, label: 'STENG ROMMET', fs: 12 * u, icon: 'back', sfx: 'back', action: () => this.leave() });
+        b.push({ x, y, w, h: 56 * u, big: true, primary: true, icon: 'play', label: RW().go, action: go }); y += 56 * u + gap;
+        b.push({ x: x + w * 0.15, y, w: w * 0.7, h: 40 * u, label: say('STENG ROMMET', 'CLOSE THE ROOM'), fs: 12 * u, icon: 'back', sfx: 'back', action: () => this.leave() });
       } else {
         const y0 = L.bottom + 30 * u, w2 = (W - s.l - s.r - 30 * u) / 2, h = 42 * u;
-        b.push({ x: s.l + 10 * u, y: y0, w: w2, h, fs: 12 * u, label: () => (N.mode === 'cup' ? 'MESTERSKAP · 4' : 'ENKELT RENN'), action: setMode });
+        b.push({ x: s.l + 10 * u, y: y0, w: w2, h, fs: 12 * u, label: () => RW().mode(N.mode === 'cup', true), action: setMode });
         b.push({ x: s.l + 20 * u + w2, y: y0, w: w2, h, fs: 12 * u, label: level, action: setLevel });
-        b.push({ x: s.l + 10 * u, y: y0 + h + 10 * u, w: W - s.l - s.r - 20 * u, h: 52 * u, big: true, primary: true, icon: 'play', label: 'KJØR!', action: go });
+        b.push({ x: s.l + 10 * u, y: y0 + h + 10 * u, w: W - s.l - s.r - 20 * u, h: 52 * u, big: true, primary: true, icon: 'play', label: RW().go, action: go });
       }
     },
 
@@ -297,18 +299,18 @@
       };
       const line = (txt, y, o) => UI().text(ctx, txt, (o && o.x) || W / 2, y, Object.assign({ size: UI().fitSize(ctx, txt, 14 * u, ((o && o.w) || W) - 40 * u, 700), weight: 700, align: 'center', color: '#c8d4ff' }, o || {}));
       if (this.view === 'menu') {
-        title('NISSERENNET PÅ NETT', s.t + 34 * u);
+        title(say('NISSERENNET PÅ NETT', 'ELF RACE ONLINE'), s.t + 34 * u);
         const y = this.buttons[1].y - 132 * u;
-        line('Hver på sin mobil eller sitt nettbrett – helst på samme wifi.', y);
-        line('Over internett går det også, når alle har egen IP-adresse.', y + 26 * u);
-        line('Én lager rom – de andre blir med med koden.', y + 52 * u);
-        line('Plassene ingen har, kjøres av CPU.', y + 78 * u, { color: '#a8b4e0', size: 12 * u });
+        line(say('Hver på sin mobil eller sitt nettbrett – helst på samme wifi.', 'Each on your own phone or tablet – best on the same wifi.'), y);
+        line(say('Over internett går det også, når alle har egen IP-adresse.', 'It works over the internet too, when everyone has their own IP address.'), y + 26 * u);
+        line(say('Én lager rom – de andre blir med med koden.', 'One makes a room – the others join with the code.'), y + 52 * u);
+        line(say('Plassene ingen har, kjøres av CPU.', 'Seats nobody takes are raced by the CPU.'), y + 78 * u, { color: '#a8b4e0', size: 12 * u });
         // (a message from the last room: a line above the others, clear of the heading on a low screen)
         if (this.msg) line(this.msg, y - 28 * u, { color: '#ffb0a0', weight: 800 });
       } else if (this.view === 'code') {
         const K = this.keypad();
-        title('BLI MED', s.t + 34 * u);
-        line('Skriv romkoden fra verten', K.by - 64 * u, { x: K.bx, w: G.portrait ? W : K.x * 2 });
+        title(say('BLI MED', 'JOIN'), s.t + 34 * u);
+        line(say('Skriv romkoden fra verten', 'Type the room code from the host'), K.by - 64 * u, { x: K.bx, w: G.portrait ? W : K.x * 2 });
         const bw = 54 * u, bh = 66 * u, gap = 12 * u, x0 = K.bx - (4 * bw + 3 * gap) / 2;
         for (let i = 0; i < 4; i++) {
           const x = x0 + i * (bw + gap), on = i === this.code.length;
@@ -317,9 +319,9 @@
         }
         if (this.msg) line(this.msg, K.by + bh / 2 + 30 * u, { x: K.bx, w: G.portrait ? W : K.x * 2, color: '#ffb0a0', weight: 800 });
       } else if (this.view === 'connecting') {
-        title('ROM ' + this.code, H * 0.36);
+        title(say('ROM ', 'ROOM ') + this.code, H * 0.36);
         const dots = '.'.repeat(1 + (Math.floor(t * 3) % 3));
-        line('Kobler til verten ' + dots, H * 0.36 + 44 * u);
+        line(say('Kobler til verten ', 'Connecting to the host ') + dots, H * 0.36 + 44 * u);
       } else if (N && N.seats) this.renderLobby(ctx, N);
       for (let k = 0; k < this.buttons.length; k++) {
         const b = this.buttons[k];
@@ -332,22 +334,22 @@
       const u = G.u, W = G.W, H = G.H, s = G.safe, t = G.sceneTime, L = this.L, host = N.host;
       // the room code, big
       if (G.portrait) {
-        UI().text(ctx, 'ROM ' + N.code, W / 2 + 40 * u, s.t + 34 * u, { size: 28 * u, weight: 900, align: 'center', spacing: 4, color: '#ffe08a' });
+        UI().text(ctx, say('ROM ', 'ROOM ') + N.code, W / 2 + 40 * u, s.t + 34 * u, { size: 28 * u, weight: 900, align: 'center', spacing: 4, color: '#ffe08a' });
       } else {
         const cx = W / 2;
-        UI().text(ctx, 'PÅ NETT', cx, s.t + 30 * u, { size: 14 * u, weight: 900, align: 'center', spacing: 3, color: '#c8d4ff' });
-        UI().text(ctx, 'ROM', cx, s.t + 58 * u, { size: 12 * u, weight: 900, align: 'center', spacing: 3, color: '#a8b4e0', shadow: false });
+        UI().text(ctx, say('PÅ NETT', 'ONLINE'), cx, s.t + 30 * u, { size: 14 * u, weight: 900, align: 'center', spacing: 3, color: '#c8d4ff' });
+        UI().text(ctx, say('ROM', 'ROOM'), cx, s.t + 58 * u, { size: 12 * u, weight: 900, align: 'center', spacing: 3, color: '#a8b4e0', shadow: false });
         UI().text(ctx, N.code, cx, s.t + 92 * u, { size: UI().fitSize(ctx, N.code, 48 * u, L.colW - 10 * u, 900), weight: 900, align: 'center', spacing: 8, color: '#ffe08a' });
       }
       // who is here, and what happens now
       const guests = N.seats.filter((q) => (q.kind || q.k) === 'guest').length;
       let info, sub;
       if (host) {
-        info = !N.open() ? 'Åpner rommet …' : guests ? guests + (guests === 1 ? ' gjest er med' : ' gjester er med') : 'Venter på gjester …';
-        sub = 'De andre: PÅ NETT → BLI MED → ' + N.code;
+        info = !N.open() ? say('Åpner rommet …', 'Opening the room …') : guests ? guests + (guests === 1 ? say(' gjest er med', ' guest has joined') : say(' gjester er med', ' guests have joined')) : say('Venter på gjester …', 'Waiting for guests …');
+        sub = say('De andre: PÅ NETT → BLI MED → ', 'The others: ONLINE → JOIN → ') + N.code;
       } else {
-        info = 'Venter på at verten starter …';
-        sub = N.me >= 0 ? 'Du er ' + G.SEATS[N.me].name : '';
+        info = say('Venter på at verten starter …', 'Waiting for the host to start …');
+        sub = N.me >= 0 ? say('Du er ', 'You are ') + G.SEATS[N.me].name : '';
       }
       const a = 0.65 + 0.35 * Math.sin(t * 3);
       if (G.portrait) {
@@ -365,13 +367,13 @@
         const i = st.id, q = N.seats[i], kind = q.kind || q.k;
         const you = host ? kind === 'local' : i === N.me;
         let hint = null;
-        if (host) hint = kind === 'local' ? (N.mySeats().length > 1 ? 'PÅ DENNE · HJØRNE ' + { bl: '↙', br: '↘', tl: '↖', tr: '↗' }[st.corner] : 'DEG') : kind === 'guest' ? 'PÅ ENHET ' + (q.n + 1) : null;
-        else hint = you ? 'DEG · TRYKK HVOR SOM HELST' : kind === 'host' ? 'VERTEN' : kind === 'guest' ? 'PÅ EN ANNEN ENHET' : null;
+        if (host) hint = kind === 'local' ? (N.mySeats().length > 1 ? say('PÅ DENNE · HJØRNE ', 'HERE · CORNER ') + { bl: '↙', br: '↘', tl: '↖', tr: '↗' }[st.corner] : say('DEG', 'YOU')) : kind === 'guest' ? say('PÅ ENHET ', 'ON DEVICE ') + (q.n + 1) : null;
+        else hint = you ? say('DEG · TRYKK HVOR SOM HELST', 'TAP ANYWHERE') : kind === 'host' ? say('VERTEN', 'THE HOST') : kind === 'guest' ? say('PÅ EN ANNEN ENHET', 'ON ANOTHER DEVICE') : null;
         G.raceSeatCard(ctx, L, st, q.sled, t, hint);
         // an owner tag where the host has no button
         if (!(host && kind !== 'guest')) {
           const [cx, cy] = L.pos[st.corner], bh = Math.min(46 * u, L.ch * 0.2);
-          const lab = you ? 'DEG' : OWNER[kind], w = L.cw * 0.46 - 8 * u;
+          const lab = you ? say('DEG', 'YOU') : OWNER[kind], w = L.cw * 0.46 - 8 * u;
           UI().fillRR(ctx, cx + L.cw * 0.54, cy + 8 * u, w, bh, bh / 2.4, you ? 'rgba(255,211,74,0.22)' : 'rgba(255,255,255,0.08)', you ? '#ffd34a' : 'rgba(170,200,255,0.35)', 1.5);
           UI().text(ctx, lab, cx + L.cw * 0.54 + w / 2, cy + 8 * u + bh / 2 + 1, { size: Math.min(14 * u, bh * 0.4), weight: 900, align: 'center', color: you ? '#ffe08a' : '#c8d4ff', shadow: false });
         }

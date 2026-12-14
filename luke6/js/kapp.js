@@ -16,15 +16,15 @@
   // HW m each way from the centre unless a wall is nearer. The base level's ceiling (thin air) can be raised with top.
   K.COURSES = [
     {
-      id: 'byrunden', name: 'BYRUNDEN', place: 'Møllenberg', base: 'provetur', top: 66,
+      id: 'byrunden', name: KAL.t('BYRUNDEN', 'TOWN LOOP'), place: 'Møllenberg', base: 'provetur', top: 66,
       gates: [[34, 24], [66, 44], [100, 56], [128, 33, 'h'], [156, 14], [183, 16], [215, 9], [185, 34], [140, 50], [95, 30], [69, 15], [44, 26], [12, 22]],
     },
     {
-      id: 'kaia', name: 'KAIA', place: 'Solsiden', base: 'solsiden', top: 84,
+      id: 'kaia', name: KAL.t('KAIA', 'THE QUAY'), place: 'Solsiden', base: 'solsiden', top: 84,
       gates: [[190, 46], [150, 8], [118, 4], [100, 30], [60, 12], [24, 26], [-8, 3], [-25, 14, 'h'], [-74, 18]],
     },
     {
-      id: 'spiret', name: 'SPIRET', place: 'Nidarosdomen', base: 'domen', top: 122,
+      id: 'spiret', name: KAL.t('SPIRET', 'THE SPIRE'), place: 'Nidarosdomen', base: 'domen', top: 122,
       gates: [[-14, 24], [15, 12], [41, 40, 'h'], [77, 38], [111, 100], [132, 33], [170, 6], [202, 18], [240, 28]],
     },
   ];
@@ -231,7 +231,7 @@
   // fast that it can still brake or turn in the air it has ahead. The low-level flying (a wanted velocity -> tilt
   // and thrust -> the two on/off engines) is the level bot's, with a racer's limits.
   // v: top speed, A: the braking it plans with, acc: how hard it steers
-  K.SKILL = [{ v: 6, A: 2.2, acc: 3, name: 'ROLIG' }, { v: 8, A: 2.7, acc: 3.7, name: 'MIDDELS' }, { v: 13.5, A: 4.2, acc: 5.4, name: 'RASK' }];
+  K.SKILL = [{ v: 6, A: 2.2, acc: 3, name: KAL.t('ROLIG', 'EASY') }, { v: 8, A: 2.7, acc: 3.7, name: KAL.t('MIDDELS', 'MEDIUM') }, { v: 13.5, A: 4.2, acc: 5.4, name: KAL.t('RASK', 'FAST') }];
   class GateBot extends S.Bot {
     constructor(R, o) {
       super({ F: R.F, W: R.W, done: false }, o);

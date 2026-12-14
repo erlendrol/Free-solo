@@ -405,13 +405,13 @@
   C.weightName = function (w) {
     if (w < C.W_DRAW) {
       const y = C.wStopY(w);
-      if (y - C.R <= C.HOG) return 'FOR LETT';
-      if (y < -C.HOUSE - 0.6) return 'GARD';
-      if (y < -C.HOUSE + 0.1) return 'FORAN HUSET';
-      if (y <= C.BACK) return 'I HUSET';
-      return 'BAK HUSET';
+      if (y - C.R <= C.HOG) return KAL.t('FOR LETT', 'TOO LIGHT');
+      if (y < -C.HOUSE - 0.6) return KAL.t('GARD', 'GUARD');
+      if (y < -C.HOUSE + 0.1) return KAL.t('FORAN HUSET', 'FRONT OF THE HOUSE');
+      if (y <= C.BACK) return KAL.t('I HUSET', 'IN THE HOUSE');
+      return KAL.t('BAK HUSET', 'BEHIND THE HOUSE');
     }
     const k = (w - C.W_DRAW) / (1 - C.W_DRAW);
-    return k < 0.18 ? 'DYTT' : k < 0.45 ? 'KONTROLL' : k < 0.75 ? 'UTSLAG' : 'PEEL';
+    return k < 0.18 ? KAL.t('DYTT', 'TAP-BACK') : k < 0.45 ? KAL.t('KONTROLL', 'CONTROL') : k < 0.75 ? KAL.t('UTSLAG', 'TAKE-OUT') : 'PEEL';
   };
 })();

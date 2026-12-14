@@ -15,21 +15,21 @@
   // the bots so that compensation is roughly fair (see tools/jump_test.js).
   G.HILL_DEFS = [
     {
-      id: 'normal', name: 'NORMALBAKKEN', place: 'FROSTHEIM', K: 95, HS: 106, kPts: 60, meter: 2.0,
+      id: 'normal', name: 'NORMALBAKKEN', en: 'NORMAL HILL', place: 'FROSTHEIM', K: 95, HS: 106, kPts: 60, meter: 2.0,
       inrun: { gamma: 34, alpha: 10.5, table: 6.2, r1: 90, gate0: 70, gateStep: 0.7, gates: 28, ref: 14 },
       land: { s: 2.6, target: 100, cm: 3.6, u1: 0.38, u2: 0.55, fall: 1.4, bL: 33, r2: 95, flat: 80, rise: 9, riseLen: 36 },
       width: [[0, 12], [0.5, 18], [1, 23], [1.15, 26], [1.9, 60]],
       gatePts: 4.5, windHead: 7.0, windTail: 8.5, record: 108.5,
     },
     {
-      id: 'stor', name: 'STORBAKKEN', place: 'FROSTHEIM', K: 125, HS: 140, kPts: 60, meter: 1.8,
+      id: 'stor', name: 'STORBAKKEN', en: 'LARGE HILL', place: 'FROSTHEIM', K: 125, HS: 140, kPts: 60, meter: 1.8,
       inrun: { gamma: 35, alpha: 11, table: 6.8, r1: 105, gate0: 84, gateStep: 0.8, gates: 30, ref: 15 },
       land: { s: 3.0, target: 131, cm: 4.0, u1: 0.36, u2: 0.55, fall: 1.4, bL: 33.5, r2: 115, flat: 90, rise: 9, riseLen: 40 },
       width: [[0, 13], [0.5, 20], [1, 26], [1.12, 29], [1.85, 68]],
       gatePts: 6.0, windHead: 9.0, windTail: 10.9, record: 143.5,
     },
     {
-      id: 'fly', name: 'FLYVEBAKKEN', place: 'FROSTHEIM', K: 200, HS: 240, kPts: 120, meter: 1.2,
+      id: 'fly', name: 'FLYVEBAKKEN', en: 'FLYING HILL', place: 'FROSTHEIM', K: 200, HS: 240, kPts: 120, meter: 1.2,
       inrun: { gamma: 38, alpha: 11.5, table: 8.0, r1: 125, gate0: 100, gateStep: 0.9, gates: 28, ref: 14 },
       land: { s: 4.0, target: 214, cm: 5.0, u1: 0.3, u2: 0.57, fall: 1.4, bL: 33, r2: 150, flat: 110, rise: 9, riseLen: 46 },
       width: [[0, 15], [0.5, 26], [1, 36], [1.2, 42], [1.75, 90]],
@@ -150,7 +150,8 @@
   class Hill {
     constructor(def) {
       this.def = def;
-      Object.assign(this, { id: def.id, name: def.name, K: def.K, HS: def.HS, kPts: def.kPts, meter: def.meter });
+      // (the name in the interface; the sign in the arena keeps the Norwegian def.name, see tex.js)
+      Object.assign(this, { id: def.id, name: KAL.t(def.name, def.en), K: def.K, HS: def.HS, kPts: def.kPts, meter: def.meter });
       this.I = buildInrun(def.inrun);
       this.gates = def.inrun.gates; this.refGate = def.inrun.ref;
       this.gateStep = def.inrun.gateStep;

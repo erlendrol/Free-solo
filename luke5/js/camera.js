@@ -151,12 +151,12 @@
     const crash = !!J.fallWhy;
     const segs = [];
     // 1. the take-off from the side of the table, slow
-    segs.push({ name: 'SATSEN', t0: tEdge - 0.55, t1: tEdge + 0.75, speed: 0.33, cam: (f) => ({ eye: [2.4, 0.9, 7.5], at: [f[2] + 0.6, f[3] + 0.4, 0], fov: 32 }) });
+    segs.push({ id: 'takeoff', name: KAL.t('SATSEN', 'TAKE-OFF'), t0: tEdge - 0.55, t1: tEdge + 0.75, speed: 0.33, cam: (f) => ({ eye: [2.4, 0.9, 7.5], at: [f[2] + 0.6, f[3] + 0.4, 0], fov: 32 }) });
     // 2. from behind and above, the whole flight at full speed
-    segs.push({ name: 'SVEVET', t0: tEdge + 0.3, t1: Math.max(tEdge + 1.5, tLand - 0.9), speed: 1, cam: (f) => ({ eye: [f[2] - 9, f[3] + 4.5, -2.5], at: [f[2] + 8, f[3] - 2.5, 0.5], fov: 55 }) });
+    segs.push({ name: KAL.t('SVEVET', 'FLIGHT'), t0: tEdge + 0.3, t1: Math.max(tEdge + 1.5, tLand - 0.9), speed: 1, cam: (f) => ({ eye: [f[2] - 9, f[3] + 4.5, -2.5], at: [f[2] + 8, f[3] - 2.5, 0.5], fov: 55 }) });
     // 3. the landing seen from the knoll side, low and slow
     const lx = land ? land.data.x : rec[rec.length - 1][2];
-    segs.push({ name: crash ? 'FALLET' : 'NEDSLAGET', t0: tLand - 1.1, t1: tLand + (crash ? 2.6 : 1.2), speed: crash ? 0.5 : 0.4, cam: (f) => ({ eye: [lx + 16, H.groundY(lx + 16) + 1.1, -7.5], at: [f[2], f[3] + 0.6, 0], fov: 34 }) });
+    segs.push({ name: crash ? KAL.t('FALLET', 'THE FALL') : KAL.t('NEDSLAGET', 'LANDING'), t0: tLand - 1.1, t1: tLand + (crash ? 2.6 : 1.2), speed: crash ? 0.5 : 0.4, cam: (f) => ({ eye: [lx + 16, H.groundY(lx + 16) + 1.1, -7.5], at: [f[2], f[3] + 0.6, 0], fov: 34 }) });
     return segs;
   };
   G.Director = Director;

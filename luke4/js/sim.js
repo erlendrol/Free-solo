@@ -274,6 +274,7 @@
       this.checkLegs(z0);
       // slipstream behind big vehicles
       this.stepTraffic(h);
+      if (this.others) this.stepOthers(h);
       if (this.state === 'finish' && p.v < 0.3) { p.v = 0; this.state = 'done'; this.emit('home'); }
     }
 
@@ -528,6 +529,31 @@
       }
       if (slip && !p.slip) this.emit('slip', { on: true });
       p.slip = slip;
+    }
+
+    // The other players' cars in a race on several devices (this.others: where this device believes they are now).
+    // No crashes between players, only nudges: each device moves its own car out of the way, and the others do the
+    // same on theirs. Into someone's tail: their speed less a little; hit from behind: their speed and a little more.
+    stepOthers(h) {
+      const p = this.p, T = this.track;
+      p.otherCool = Math.max(0, (p.otherCool || 0) - h);
+      if (!(this.state === 'run' || this.state === 'finish') || p.spinT > 0) return;
+      const inFork = T.forkS >= 0 && p.z > T.forkS && p.z < T.forkEnd;
+      for (const c of this.others) {
+        if (c.gone || (inFork && c.side !== this.side)) continue;
+        const dz = c.z - p.z, dx = c.x - p.x, lz = 4.4, lx = 1.85;
+        if (Math.abs(dz) >= lz || Math.abs(dx) >= lx) continue;
+        const overlapX = lx - Math.abs(dx);
+        if (Math.abs(dx) < 1.1) {
+          if (dz > 0) { p.v = Math.min(p.v, Math.max(0, c.v - 1)); p.z = Math.min(p.z, c.z - lz); }
+          else { p.v = Math.max(p.v, c.v + 0.8); p.z = Math.max(p.z, c.z + lz); }
+        } else {
+          p.vx = -Math.sign(dx || 1) * Math.max(3, Math.abs(p.vx));
+          p.x -= Math.sign(dx || 1) * Math.min(0.5, overlapX + 0.05);
+          p.v *= 0.985;
+        }
+        if (p.otherCool <= 0) { p.otherCool = 0.35; this.emit('hit', { kind: 'player', hard: false, x: dx, bump: dz > 0 }); }
+      }
     }
 
     // ---------------- save / restore ----------------

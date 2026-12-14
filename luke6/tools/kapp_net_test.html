@@ -23,7 +23,10 @@ let fails = 0;
 const check = (ok, what) => { log((ok ? 'OK   ' : 'FEIL ') + what); if (!ok) fails++; return ok; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(f, ms) { const t = performance.now(); while (performance.now() - t < (ms || 10000)) { try { if (f()) return true; } catch (e) { /* not yet */ } await wait(100); } return false; }
-function frame(name) { const f = document.createElement('iframe'); f.src = '../index.html?nosw&who=' + name; document.getElementById('fr').appendChild(f); return f; }
+// (?lang=no|en is passed on to the copies; the buttons are found by their label in either language)
+const LANG = P.get('lang');
+function frame(name) { const f = document.createElement('iframe'); f.src = '../index.html?nosw&who=' + name + (LANG ? '&lang=' + LANG : ''); document.getElementById('fr').appendChild(f); return f; }
+const btn = (sc, ...labels) => sc.buttons.find((b) => labels.indexOf(b.label) >= 0);
 // a slow network: every message waits before it goes (in order on the reliable channel)
 function slowNet(W) {
   const proto = W.RTCDataChannel.prototype, send = proto.send;
@@ -69,7 +72,7 @@ function autoplay(W) {
   for (let i = 1; i < 4; i++) if (N.seats[i].kind === 'off') N.toggle(i);
   check(await until(() => Gs.every((g) => g.kappNet.course === COURSE && g.kappNet.seats.every((s, i) => s.kind === N.kinds()[i])), 3000), 'gjestene ser banen (' + COURSE + ') og plassene');
   for (const f of all) autoplay(f.contentWindow);
-  H.scene.buttons.find((b) => b.label === 'FLY!').action();
+  btn(H.scene, 'FLY!').action();
   check(await until(() => Gs.every((g) => g.sceneName === 'kapp' && g.scenes.kapp.R), 5000), 'alle gikk til løpet');
   const hs = H.scenes.kapp, gs = Gs.map((g) => g.scenes.kapp);
   check(gs.every((s) => s.W.course.id === COURSE && s.W.gates.length === hs.W.gates.length), 'samme bane overalt');
@@ -124,11 +127,11 @@ function autoplay(W) {
   log('     tegnet så langt bak: verten ' + hs.behind.toFixed(0) + ' ms, gjestene ' + gs.map((s) => s.behind.toFixed(0)).join(' / ') + ' ms');
   // a rematch
   const first = hs.result;
-  hs.buttons.find((b) => b.label === 'OMKAMP').action();
+  btn(hs, 'OMKAMP', 'REMATCH').action();
   check(await until(() => hs.result !== first && hs.phase === 'count' && keep.every((s) => s.phase === 'count' && s.result == null), 6000), 'omkamp: neste løp startet hos alle');
   await wait(5000);
   // the host closes the room
-  hs.openMenu(); hs.buttons.find((b) => b.label === 'STENG ROMMET').action();
+  hs.openMenu(); btn(hs, 'STENG ROMMET', 'CLOSE THE ROOM').action();
   check(await until(() => keep.every((s) => s.lost), 8000), 'verten stengte rommet: gjestene fikk beskjed');
   log(fails ? fails + ' FEIL' : 'ALT OK');
   window.result = { ok: !fails, lines };

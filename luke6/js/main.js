@@ -19,7 +19,12 @@
   // without it unless HIGH is chosen by hand. (?aa=0|1 forces it off or on: the performance test compares the two.)
   let aa = G.q().id === 'HIGH' || (G.q().id === 'MEDIUM' && G.autoStart() === 0);
   try { const a = Q.get('aa'); if (a != null) aa = a !== '0'; } catch (e) { /* ignore */ }
-  if (!G.gl3d.init(G.glCanvas, { antialias: aa }) || !G.R.init()) { document.getElementById('nogl').style.display = 'block'; return; }
+  if (!G.gl3d.init(G.glCanvas, { antialias: aa }) || !G.R.init()) {
+    const ng = document.getElementById('nogl');
+    if (KAL.en) ng.innerHTML = 'This game needs WebGL, which this browser did not give us.<br><br><a href="../">Back to the calendar</a>';
+    ng.style.display = 'block';
+    return;
+  }
   G.input.init();
   G.input.onGesture = () => { if (G.audio && G.audio.unlock) G.audio.unlock(); };
   G.onResize = () => { if (G.scene && G.scene.onResize) G.scene.onResize(); };

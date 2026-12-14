@@ -168,10 +168,14 @@
   const CW = 816, CH = 448, SC = 320;            // cell size, pixels per metre
   A.CAR_CELL = { w: CW, h: CH, sc: SC, gy: CH - 10 };
 
-  A.paintCar = function (carId, color) {
+  // k < 1: a smaller copy (the other cars in a race on several devices); the frames are fractions of the sheet, so
+  // they are the same at any k
+  A.paintCar = function (carId, color, k) {
     const M = MODELS[carId];
     const { rr, lg, rg, poly } = A.h;
-    const [cv, c] = G.makeCanvas(4096, 1024);
+    k = k || 1;
+    const [cv, c] = G.makeCanvas(4096 * k, 1024 * k);
+    if (k !== 1) c.scale(k, k);
     const base = G.hex(color);
     const shade = (f, a) => `rgba(${Math.round(G.clamp(base[0] * f, 0, 1) * 255)},${Math.round(G.clamp(base[1] * f, 0, 1) * 255)},${Math.round(G.clamp(base[2] * f, 0, 1) * 255)},${a == null ? 1 : a})`;
     const frames = [], lightsF = [], meta = [];

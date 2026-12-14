@@ -45,7 +45,7 @@ async def options_item(page, label):
 
 async def run(p, name):
     b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--autoplay-policy=no-user-gesture-required'])
-    ctx = await b.new_context(**DEVICES[name])
+    ctx = await b.new_context(locale='nb-NO', **DEVICES[name])  # lang.js: Norwegian, as before
     await ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=ORIGIN)
     page = await ctx.new_page()
     errs = []
@@ -139,7 +139,7 @@ async def run(p, name):
     await ctx.close()
 
     # ---- in-memory store fallback (localStorage throws) ----
-    ctx = await b.new_context(**DEVICES[name])
+    ctx = await b.new_context(locale='nb-NO', **DEVICES[name])  # lang.js: Norwegian, as before
     await ctx.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('denied')}})")
     page = await ctx.new_page()
     errs2 = []

@@ -163,6 +163,11 @@
         case 'car':
           ctx.beginPath(); ctx.moveTo(-0.85 * s, 0.25 * s); ctx.lineTo(-0.7 * s, -0.12 * s); ctx.lineTo(-0.38 * s, -0.5 * s); ctx.lineTo(0.38 * s, -0.5 * s); ctx.lineTo(0.7 * s, -0.12 * s); ctx.lineTo(0.85 * s, 0.25 * s); ctx.closePath(); ctx.fill();
           ctx.fillRect(-0.85 * s, 0.2 * s, 0.32 * s, 0.4 * s); ctx.fillRect(0.53 * s, 0.2 * s, 0.32 * s, 0.4 * s); break;
+        case 'net':
+          // three arcs over a dot: devices talking over the air
+          ctx.beginPath(); ctx.arc(0, 0.55 * s, 0.14 * s, 0, TAU); ctx.fill();
+          for (const r of [0.45, 0.8, 1.15]) { ctx.beginPath(); ctx.arc(0, 0.55 * s, r * s, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke(); }
+          break;
         case 'radio':
           ctx.strokeRect(-0.8 * s, -0.4 * s, 1.6 * s, 1.0 * s); L([[-0.5, -0.4], [0.4, -0.85]]);
           ctx.beginPath(); ctx.arc(0.38 * s, 0.1 * s, 0.22 * s, 0, TAU); ctx.fill(); ctx.fillRect(-0.6 * s, -0.12 * s, 0.6 * s, 0.1 * s); ctx.fillRect(-0.6 * s, 0.1 * s, 0.6 * s, 0.1 * s); ctx.fillRect(-0.6 * s, 0.32 * s, 0.6 * s, 0.1 * s); break;

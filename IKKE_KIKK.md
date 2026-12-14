@@ -360,6 +360,61 @@ messingknott og snø på karmen. Norsk tekst, «N dager til julaften», lyd av s
 - `manifest.webmanifest` — «Free Solo – adventskalender» / «Kalender», `start_url`/`scope` `./`, fullskjerm, `id`
   `./index.html` (= den gamle fotball-appens identitet, så en installert gammel app oppdateres til kalenderen).
 
+## Navn og språk (fra økt 25)
+Erlend ba om at hele kalenderen går fra «en gave fra Claude til Erlend» til «til <spiller>», med navn og språk valgt
+ved første oppstart, og engelsk tekst overalt.
+- **`kalender/lang.js`** — `window.KAL`, lik fil i kalenderen og i hver luke (`<luke>/js/lang.js`, lastes før alt
+  annet; i luke 3, 4 og 6 også i `tools/load.js` for node, der den er norsk). Leser `localStorage` `kalender_lang`
+  (`"no"`/`"en"`) og `kalender_name` (≤ 16 tegn, renset for kontrolltegn og `<>`). Uten valgt språk gjettes det fra
+  nettleseren (nb/nn/no → norsk, ellers engelsk); `?lang=no|en` overstyrer (for testing). API: `KAL.lang`, `KAL.en`,
+  `KAL.t(no, en)`, `KAL.name`, `KAL.NAME` (store bokstaver), `KAL.who/WHO(no, en)` (navnet eller reserveordet),
+  `KAL.set(lang, name)`, `KAL.clean(s)`. Språket gjelder for hele sidelastingen.
+- **Kalenderen:** dialogen `#who` (selburose, «Hvem er kalenderen til?», «Navnet ditt», Norsk/English-valg som
+  forhåndsviser språket med en gang, «Åpne kalenderen» / «Open the calendar» først aktiv når det står et navn; senere
+  «Lagre») vises ved første oppstart (eller når navn mangler)
+  og kan ikke lukkes før den er fylt ut; senere åpnes den med person-knappen øverst til venstre (da lukker Escape og
+  klikk utenfor). All kalendertekst ligger i `TXT.no`/`TXT.en` i `kalender.js`; lukenes undertitler har
+  `en: { subtitle }` i `doors.js`. Bunnteksten: «En gave fra Claude til <navn> · jula 2026» / «A gift from Claude to
+  <name> · Christmas 2026». `?fresh=1` nullstiller også navn og språk. `manifest.webmanifest` er fortsatt norsk (statisk).
+- **Lukene** (hjelpeagenter per luke, med samme brief; jeg gikk over diff og stikkprøver):
+  - Luke 1 (fotball): spillet var nesten bare engelsk fra før; scrollere, julehilsener og hyttescrolleren oversatt.
+    «A CHRISTMAS PRESENT FOR <NAVN>» i scrolleren og rulleteksten (reserve YOU), hyttehilsenen får navnet hvis det
+    finnes. `G.font.fold()` gjør navnet tegnbart i pikselfonten (ÆØÅ beholdes, Ä/Ö → Æ/Ø, aksenter strippes, resten
+    droppes, ≤ 16). ROLSETH (nr. 9) og reklameskiltene er beholdt som figurer i spillet.
+  - Luke 2 (nordlys): rulleteksten bruker navnet (reserve YOU), GOD JUL → MERRY CHRISTMAS på prikkskjermen og i
+    rulleteksten, femteplassen i standard-rekordlista er de tre første bokstavene i navnet (reserve REN). Malte
+    bannere (GOD JUL på bakglasset, MØRKETID, stedsnavn) er beholdt. Egen `G.font.fold()`.
+  - Luke 6 (nattfrakt): alt oversatt (brett TEST FLIGHT … MIDNIGHT, baner TOWN LOOP/THE QUAY/THE SPIRE, DUEL, AIR
+    RACE, RED/BLUE/GREEN/PURPLE, CPU EASY/MEDIUM/FAST, tider og plasser etter språket); logo, stedsnavn og skilt beholdt.
+  - Luke 3 (kjelkenatt): NISSERENNET → ELF RACE, KJELKETUR → SLED RIDE, PÅ NETT → ONLINE, kjelkene WHEEL SLED /
+    WOOD SLED / TOBOGGAN / BUM BOARD, farger, CPU EASY/MEDIUM/HARD, sprett-ordene (SHOVE!, BOING!, BONK!, PASSED!),
+    gradene BARN ELF … SANTA CLAUS, utstyret. `race.js` og `progress.js` kjører også i node uten KAL og bruker en
+    vaktet `say(no, en)` (norsk som reserve); felles løpsord i `G.raceWords`. Logo, stedsnavn (også i gradene, f.eks.
+    GRÅKALLEN ELF), MÅL-skiltet på portalen og PULK er beholdt. Luka nevner aldri spilleren, så ingen navn. Mye av
+    turtekstene var engelske fra før; norsk modus beholder den blandingen nøyaktig. Overskriften i løpsoppsettet er
+    sentrert mellom TILBAKE og PÅ NETT i stående; tikker, mistet-vert-linjer, mesterlinja, slagordet og undertittelen
+    krymper bare når de ellers ville gått over kanten. `browser_test.py` kjører med nb-NO (sjekker norske knapper).
+  - Luke 4 (heimover): DRIVE HOME FOR CHRISTMAS, FREE DRIVE, ONLINE, HOW TO DRIVE; garasjen (PICK A CAR, REV IT UP,
+    POWER/WEIGHT/TOP SPEED/SNOW GRIP, biltyper og omtaler), radioen (TUNE IN, RADIO OFF/ENGINE ONLY), HUD (TIME, LEG
+    TIME, XMAS EVE, GO!), bannerne (CRASH!, OUCH!, SLIPSTREAM, CHECKPOINT, PICK A ROAD, HOME!, FINISH!) og
+    resultatkortene. `G.colorName(c)` i `data.js` gir lakknavnet på språket (VAKTRØD → GUARD RED …; brukes av garasjen
+    og lobbyen). Logo, steds-/etappe-/rutenavn, bilnavn, radiokanaler, sanger og skilt er beholdt. Luka nevner ikke
+    spilleren (navnet brukes bare i PÅ NETT-lobbyen). Radioskjermens RADIO AV-linje tilpasses nå teksten som faktisk
+    tegnes (gikk over knappen i liggende, også på norsk). Fargeknappen i lobbyen tegner navnet selv, ved siden av
+    prikken (TITANIUM SILVER havnet under den).
+  - Nettleser-testene som sjekker norsk tekst (`luke3/4/browser_test.py`, `nordlys/tools/browser_test.py`,
+    `fotball/tools/testtools.py`, `kalender/tools/test_kalender.py`) kjører med `locale='nb-NO'` (Playwright er
+    engelsk som standard, og KAL gjetter språket fra nettleseren). Kalendertesten legger inn et navn før hver side og
+    svarer på dialogen etter `?fresh=1` (`who()`), og sjekker at første oppstart spør og at bunnteksten får navnet.
+    Ikke kjørt (Playwright finnes ikke på denne PC-en).
+  - Luke 5 (frostlekene): SKI JUMPING / BIATHLON / CURLING, NORMAL / LARGE / FLYING HILL, PRACTICE, COMPETITION,
+    SHOOTING RANGE, styringene BALANCE / GLIDE / PULSE, ekte curling-ord (DRAW, GUARD, TAKE-OUT, FREEZE, HAMMER,
+    BLANK END), PRONE / STANDING / PENALTY LOOP, DU → YOU. Desimaltegn (`G.DEC`) og ordenstall (`G.ord`: 3rd / 3.) i
+    `core.js`. Alt i selve verden er norsk (skilt, bannere, BAKKEREKORD-tavla, curling-tavla RØD/GUL, storskjermen i
+    skiskytingen), og FROSTLEKENE, FROSTHEIM, stedsnavn og rivalnavn. Spilleren er DU/YOU, ingen navn. Nettleser-
+    testene åpner `&lang=no`. Hjelpeskjermen: bunnlinja brytes over flere linjer på smale skjermer (gikk utenfor i
+    390×844, også på norsk), og takt-forklaringene får en tredje linje når det er høyde (takt 3 ble kuttet i stående).
+
 ## Åpne en luke
 I `kalender/doors.js`, f.eks. luke 3:
 `{ n: 3, status: 'open', href: 'luke3/', title: '…', subtitle: '…', color: '#1f6e4b', thumb: 'kalender/img/luke3.webp' }`,
@@ -424,6 +479,14 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   `kalender/img/luke6.webp` laget fra en ekte frame: sleden med en pakke i tauet over Møllenberg, logoen øverst).
   Rot-SW `kalender-v6` (+ bildet i `ASSETS`), `?v=6`. `test_kalender.py` ikke kjørt (Playwright finnes ikke på
   denne PC-en); kalenderen sjekket for hånd i nettleseren: luke 6 vises, svinger opp og lenker til `luke6/`.
+- 2026-12-14 (økt 25, branch `flerspill`, navn og språk): Erlend: «endre hele spillet fra en gave av Claude til Erlend
+  til En gave av Claude til <spiller> … og lager engelsk tekst og mulighet for å velge språk sammen med navn ved første
+  oppstart». `kalender/lang.js` (KAL), dialogen `#who` med person-knapp, all kalendertekst i `TXT.no/en`, engelske
+  undertitler i `doors.js`, se «Navn og språk» over. `?v=8`, rot-SW `kalender-v8` (`lang.js` i `ASSETS`). Lukene fikk
+  hver sin kopi av `lang.js` og engelsk tekst (hjelpeagenter for luke 1, 2, 3, 5, 6 og Heimovers menyer). Sjekket i
+  nettleseren: dialogen ved `?fresh=1`, forhåndsvisning av språket, engelsk etter lagring («A gift from Claude to
+  Testnavn · Christmas 2026», «10 days until Christmas Eve», «TAP TO OPEN»), kompakt i 844×390 (kortet 58–333 px, ingen
+  sidelengs rulling), 390×844 og 1280×800. `test_kalender.py` ikke kjørt (Playwright finnes ikke på denne PC-en).
 
 ---
 
@@ -798,7 +861,7 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   kommer og kjører det fram til vertens «nå» (med egne trykk verten ikke hadde fått ennå), og glir bort til den nye
   plassen. Poeng og resultat kommer bare fra verten. Under pause går rennet videre (ingen kan stoppe det for de
   andre). Etter rennet velger verten neste/omkamp; gjesten kan bare forlate.
-  - **`net.js`** (lik i luke 3 og luke 6): håndtrykket (hvem er der, hvordan nå hverandre) går gjennom to offentlige
+  - **`net.js`** (lik i luke 3, 4 og 6): håndtrykket (hvem er der, hvordan nå hverandre) går gjennom to offentlige
     MQTT-meldingssentraler samtidig (emqx og hivemq, den som svarer først), kryptert med romkoden; etterpå går all
     spilltrafikk direkte mellom enhetene over WebRTC-datakanaler (STUN fra Google), så på hjemmenettet holder den seg
     der. Verten er navet. Egen klokke (`room.now()` = vertens tid), ping, «bye» når noen lukker. Versjonssjekk: ulik
@@ -808,7 +871,7 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     kan ikke være relé selv, men en Netlify Function kan dele ut kortlivede TURN-nøkler fra en TURN-tjeneste (krever
     konto; hemmeligheten i en Netlify-miljøvariabel, aldri i repoet). Med 60–100 ms per strekning og 3 % tap (testen
     under) blir resultatet likt overalt, men en gjests hopp når verten 1 strekning sent, så rettelsene vokser (p99
-    ~0,45 m mot 0,06 m på wifi, ~40 over 0,5 m per renn). Lobbyene (luke 3 og 6) anbefaler samme wifi, og sier at det
+    ~0,45 m mot 0,06 m på wifi, ~40 over 0,5 m per renn). Lobbyene (luke 3, 4 og 6) anbefaler samme wifi, og sier at det
     går over internett når alle har egen IP-adresse; «fikk ikke kontakt» ber dem prøve samme wifi. Erlend tester først
     (tips: last siden på wifi, slå av wifi på mobilen = mobilnett, spillet trenger ingen filer etter lasting).
 - **Kontroller:** touch = fire skjermkvadranter (fargede hjørneknapper med nissens farge og kjelke; CPU-hjørner er
@@ -1105,9 +1168,10 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
     brems, lavt hopp langs bakken, samme kjelke igjen innen 0,4 s gir ikke nytt kick) og `BUMP` (den foran får hele
     støtet + inntil 1,5 m/s dytt, «DYTT!»). Se NISSERENNET. Nye enhetstester i `race_test.js`: truffet bakfra (8 → 12,2
     m/s), landing fremre/bakre halvdel i nedoverbakke (18 + 16 landinger, alle på riktig side når de er nede igjen).
-  - `race_test.js 600` (LETT / MIDDELS / VANSKELIG, før → etter): rennet 70,6 → 63,3 / 71,4 → 63,2 / 71,9 → 63,5 s (færre stopp), noen sparker i
-    gangfart i en bakke 26,8 → 5,0 / 29,8 → 3,5 / 31,4 → 3,8 %, lederskifte i bakkene 29 → 19 / 27,5 → 18 / 27 → 17 % (de høye sprettene
-    over lederen er borte; dyttet bakfra alene gir +2,6 poeng, målt med det skrudd av), alle kjelker vinner 21–29 %.
+  - `race_test.js 600` (LETT / MIDDELS / VANSKELIG, før → etter): rennet 70,6 → 63,3 / 71,4 → 63,2 / 71,9 → 63,5 s
+    (færre stopp), noen sparker i gangfart i en bakke 26,8 → 5,0 / 29,8 → 3,5 / 31,4 → 3,8 %, lederskifte i bakkene
+    29 → 19 / 27,5 → 18 / 27 → 17 % (de høye sprettene over lederen er borte; dyttet bakfra alene gir +2,6 poeng, målt
+    med det skrudd av), alle kjelker vinner 20–32 % (VANSKELIG: AKEBRETT 32 %, før 23 % — innenfor 17–33, følg med).
     `race_net_test` med 60 + 0–40 ms og 3 % tap: ALT OK, rettelser snitt 0,053 m, p99 0,45–0,47 m.
 
 ---
@@ -1247,6 +1311,33 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
   215, LOW 1,2 / 1,5 / 185 (færre fnugg/partikler, nordlys sjeldnere, ingen vignett), LOWEST 1 / 1 / 160. AUTO
   starter på MEDIUM med touch. FPS-måleren viser fps, p95, JS-tid, trinn, lerret, veilengde og antall firkanter.
 
+## PÅ NETT (fra økt 25, `js/net.js` + `js/racenet.js`)
+- Kappkjøring på én etappe, hver på sin enhet, opptil fire (samme oppsett som NISSERENNET PÅ NETT og KAPPFLYGING).
+  Tittel → PÅ NETT → LAG ROM gir en firesifret kode; de andre trykker BLI MED og taster den. Hver tar med seg
+  **navnet fra kalenderen**, bilen og fargen fra garasjen (kan byttes i lobbyen med BIL/FARGE-knappene; garasjevalget
+  følger med). Verten velger etappe (alle åtte, ikke låst), TRAFIKK PÅ/AV, CPU ROLIG/RASK og om hver ledig plass er
+  CPU eller AV, og trykker KJØR!. CPU-sjåførene heter NISSEN/REVEN/ELGEN (SANTA/THE FOX/THE MOOSE på engelsk) og
+  kjører `G.Bot` «lazy» (ROLIG) eller «good» (RASK) hos verten. En gjest som faller ut blir CPU i lobbyen.
+- **Hver enhet kjører sin egen `G.Drive`** (fri kjøring, mål ved første sjekkpunkt) med samme seed og etappe, men sin
+  egen trafikk rundt seg; styringen kjennes som alene. Nedtellingen følger vertens klokke (`room.now()`), alle starter
+  i samme bildeutsnitt. Startoppstillingen trekkes hvert løp (2×2: to side om side, andre rad 10 m bak; på tofeltsvei
+  står den venstre på midtlinja, klar av møtende trailere).
+- 20 ganger i sekundet sender hver bil `[z, x, v, yaw, flagg (brems/spinn/i mål), side i veivalget, T]` til verten,
+  som sender alles til alle (sine egne CPU-biler med). **De andre tegnes «nå»**: siste melding ført fram med farten
+  og glidd inn (5/s langs veien, 10/s sideveis), ikke bak i tid som i KAPPFLYGING — i et billøp betyr 140 ms bak
+  5–6 m feil plass. `render.js` tegner dem som halvstore malinger av bilen deres i riktig farge (`A.paintCar(id,
+  farge, 0,5)`, én tekstur per bil+farge, `G.render.setOthers`), sortert inn i trafikken per segment, med lys,
+  bremselys og navnelapp i spillerens farge (gull/blå/grønn/rosa). I veivalget ved Kolomoen kjører hver sin gren;
+  en bil på den andre grenen tegnes på den grenen.
+- **Dytting, ikke krasj** (`G.Drive.stepOthers`, `d.others`): hver enhet flytter bare sin egen bil. Inn i noens
+  hekk = legg deg bak i deres fart −1 m/s; truffet bakfra = deres fart +0,8; sideveis = sprett ut og −1,5 % fart.
+  Biler som er i mål eller på den andre grenen dyttes ikke, og en bil i mål forsvinner 2,5 s etter streken.
+- Plasslista øverst til venstre (navn, ▲/▼ meter til deg, eller tiden i mål), «KLAR …» før 3-2-1, «I MÅL!» med
+  plass, «Løpet stenges om N s» (45 s etter den første), resultatkort (plass, navn, bil, tid, + etter vinneren,
+  «IKKE I MÅL (n m)»). Verten: STENG / NY ETAPPE / OMKAMP; gjesten: FORLAT. Pauseknappen åpner en meny der løpet
+  går videre (unntatt når verten kjører alene mot CPU: da er det pause). Rekorder lagres ikke fra nettløp.
+- All tekst på norsk og engelsk (`KAL.t`).
+
 ## Arkitektur (`luke4/js/`)
 - `core.js` — `G`, utils, lagring, innstillinger, skjerm (WebGL- og 2D-lerret), kvalitet/AUTO, scener, løkke.
 - `data.js` — biler, biomer (veitype, underlag, felt, lykter, kurver, bakker, trær og ting), etapper, ruter, radio.
@@ -1262,8 +1353,15 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
 - `ui.js` (fra KJELKENATT: tekst, paneler i ni biter, knapper, ikoner, ny krom-logo, FPS-måler), `hud.js` (dashbord),
   `drive.js` (kjørescenen), `scenes.js` (tittel med bot-kjøring bak, garasje, radio, fri kjøring, rekorder,
   innstillinger, slik kjører du, `view` for verktøyene), `main.js`.
+- `net.js` (lik fil i luke 3, 4 og 6) og `racenet.js` — PÅ NETT: økta (`G.RaceSession`), lobbyen (`netLobby`) og
+  løpet (`netDrive`, låner styring/radio/bannere fra `drive`). `lang.js` — navn og språk fra kalenderen.
 
 ## Verktøy (`luke4/tools/`)
+- `http://localhost:8000/luke4/tools/race_net_test.html?n=1..3[&leg=mjosa][&leave][&lag=60&jitter=40&loss=0.03]
+  [&lang=en][&traffic=0]` — PÅ NETT ende til ende i én side: vert og gjester i hver sin ramme, navn (også
+  «Åsmund-Ødegård» og «Ola <b>»), bilbytte i lobbyen, etappe, startoppstilling uten overlapp, start i takt, «good»-
+  boten kjører alle (gjennom scenens styring), hvor nær de tegnede bilene er sannheten, likt resultat overalt, gjest
+  som går, omkamp, verten stenger. `window.result = { ok, lines }`.
 - `node luke4/tools/track_test.js` — alle etapper og begge ruter: ingen NaN, krumning innenfor biomets grense,
   stigning ≤ 8,5 %, bredder, lyktesoner, kjente sprites, deterministisk, skjøter, sjekkpunkter, veivalg, hjem.
 - `node luke4/tools/sim_test.js [seeds=6]` — akselerasjon/toppfart/turtall/gir per bil, bremselengde, brøytekant,
@@ -1347,6 +1445,22 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
     569/569 sjekker i 10 oppsett uten konsollfeil, results_shots ALL OK i 9 størrelser + ekstreme (915×300,
     640×320, 1280×520, 360×560: to kolonner der det trengs). Skjermbilder sett på (resultatkort 2/5 etapper og
     tiden ute i alle størrelser, menyer, pause, garasje i Firefox-høyder).
+- 2026-12-14 (økt 25, branch `flerspill`): Erlend: «legge til rette for samme flerspiller i heimover» → **PÅ NETT**
+  (se eget avsnitt over): `net.js` kopiert inn (lik fil i luke 3, 4 og 6, kommentaren nevner nå alle tre),
+  `racenet.js` (økt, lobby, løp), `G.Drive.stepOthers` (dytting mellom spillere), `render.js` tegner de andre som
+  halvstore malinger av bilen deres (`A.paintCar(id, farge, k)` maler nå i skala k; `setOthers`, `ghostCar`, en bil
+  nærmere kameraet enn vår tegnes etter vår), PÅ NETT-knapp på tittelskjermen, `net`-ikon, veivalgsbanneret i fri
+  kjøring følger grenen man tok (viste alltid E6 før). `?v=4`, SW-cache `luke4-v4` (`net.js`, `racenet.js` og
+  `lang.js` i `ASSETS`). Botenes etappetider målt for CPU-nivåene: «lazy» 68–100 s, «good» 71–89 s per etappe.
+  - **Tester:** track_test ALL OK, sim_test ALL OK (tallene som før). `race_net_test.html?n=2` (Mjøsa, trafikk):
+    ALT OK unntatt én for streng grense i testen selv (rettet) — 51 369 målinger av de tegnede bilene mot sannheten:
+    langs veien snitt 0,10 m, p90 0,16 m, p99 0,57 m (maks 12,5 m i et krasj-øyeblikk), sideveis p90 0,22 m; likt
+    resultat hos alle (CPU-en RASK vant på 79,02 foran verten-boten 79,17). `?n=3&leave&lag=60&jitter=40&loss=0.03&
+    leg=oslo` (veivalget med): **ALT OK** — gjest som går, omkamp, vert som stenger; p90 0,92 m, p99 2,6 m langs veien
+    med 60–100 ms per strekning. Sett på i 844×390 og 390×844, norsk og engelsk: lobby, KLAR/3-2-1 (KLAR flyttet ned og
+    etappebanneret borte før 3-2-1, de kolliderte i liggende), løpet med navnelapper og plassliste, pause (alene mot
+    CPU), resultatkort. Varselet nederst om bilen bak ble fjernet (overlappet fartsmåleren på smale skjermer, og
+    plasslista viser det samme).
 
 ---
 

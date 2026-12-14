@@ -11,6 +11,8 @@
   const STEP = 1 / 240;
   const TAU = Math.PI * 2;
   const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+  // names shown on screen: English when the calendar says so (js/lang.js); Norwegian without it (node)
+  const say = (no, en) => (window.KAL ? window.KAL.t(no, en) : no);
 
   // ---------- sleds: size against hop ----------
   // len/hgt: the box another sled bumps into (m); mass: who pushes whom; jump: take-off speed (m/s); drag: air drag
@@ -22,10 +24,10 @@
   const SPENST = Math.sqrt(1.5);
   G.RACE_SPENST = SPENST;
   G.SLEDS = {
-    ratt: { id: 'ratt', name: 'RATTKJELKE', mass: 2.3, len: 2.5, hgt: 1.6, jump: 5.0 * SPENST, drag: 0.94, scale: 1.7, body: 1.15, oy: -0.16 },
-    kjelke: { id: 'kjelke', name: 'TREKJELKE', mass: 1.45, len: 1.75, hgt: 1.28, jump: 6.6 * SPENST, drag: 0.965, scale: 1.15, body: 1, oy: -0.04 },
-    akebrett: { id: 'akebrett', name: 'AKEBRETT', mass: 0.95, len: 1.35, hgt: 1.05, jump: 7.6 * SPENST, drag: 1, scale: 0.95, body: 0.92, oy: 0.15 },
-    rumpe: { id: 'rumpe', name: 'RUMPEBRETT', mass: 0.55, len: 0.72, hgt: 0.82, jump: 8.8 * SPENST, drag: 1.035, scale: 0.6, body: 0.82, oy: 0.24 },
+    ratt: { id: 'ratt', name: say('RATTKJELKE', 'WHEEL SLED'), mass: 2.3, len: 2.5, hgt: 1.6, jump: 5.0 * SPENST, drag: 0.94, scale: 1.7, body: 1.15, oy: -0.16 },
+    kjelke: { id: 'kjelke', name: say('TREKJELKE', 'WOOD SLED'), mass: 1.45, len: 1.75, hgt: 1.28, jump: 6.6 * SPENST, drag: 0.965, scale: 1.15, body: 1, oy: -0.04 },
+    akebrett: { id: 'akebrett', name: say('AKEBRETT', 'TOBOGGAN'), mass: 0.95, len: 1.35, hgt: 1.05, jump: 7.6 * SPENST, drag: 1, scale: 0.95, body: 0.92, oy: 0.15 },
+    rumpe: { id: 'rumpe', name: say('RUMPEBRETT', 'BUM BOARD'), mass: 0.55, len: 0.72, hgt: 0.82, jump: 8.8 * SPENST, drag: 1.035, scale: 0.6, body: 0.82, oy: 0.24 },
   };
   {
     const all = Object.values(G.SLEDS);
@@ -36,10 +38,10 @@
 
   // ---------- seats: one per screen corner ----------
   G.SEATS = [
-    { id: 0, name: 'RØD', col: '#e8303e', light: '#ff8a90', hat: 'lue', scarf: 'rod', corner: 'bl', key: 'KeyA', keyName: 'A' },
-    { id: 1, name: 'BLÅ', col: '#2f74e8', light: '#8ab8ff', hat: 'lue_b', scarf: 'bla', corner: 'br', key: 'ArrowUp', keyName: '↑' },
-    { id: 2, name: 'GRØNN', col: '#2eae5c', light: '#8ae8aa', hat: 'lue_g', scarf: 'gronn', corner: 'tl', key: 'Space', keyName: 'SPACE' },
-    { id: 3, name: 'GULL', col: '#e8b42a', light: '#ffe08a', hat: 'lue_y', scarf: 'gull', corner: 'tr', key: 'Enter', keyName: 'ENTER' },
+    { id: 0, name: say('RØD', 'RED'), col: '#e8303e', light: '#ff8a90', hat: 'lue', scarf: 'rod', corner: 'bl', key: 'KeyA', keyName: 'A' },
+    { id: 1, name: say('BLÅ', 'BLUE'), col: '#2f74e8', light: '#8ab8ff', hat: 'lue_b', scarf: 'bla', corner: 'br', key: 'ArrowUp', keyName: '↑' },
+    { id: 2, name: say('GRØNN', 'GREEN'), col: '#2eae5c', light: '#8ae8aa', hat: 'lue_g', scarf: 'gronn', corner: 'tl', key: 'Space', keyName: 'SPACE' },
+    { id: 3, name: say('GULL', 'GOLD'), col: '#e8b42a', light: '#ffe08a', hat: 'lue_y', scarf: 'gull', corner: 'tr', key: 'Enter', keyName: 'ENTER' },
   ];
 
   // ---------- courses: four places along the way down ----------
@@ -55,9 +57,9 @@
   // reaction (s), timing noise at an edge (s), chance to let an edge go by without a jump, willingness to hop over
   // a rider ahead
   G.RACE_LEVELS = [
-    { id: 0, name: 'LETT', react: 0.3, sd: 0.09, skip: 0.45, hop: 0.6 },
-    { id: 1, name: 'MIDDELS', react: 0.18, sd: 0.055, skip: 0.2, hop: 0.8 },
-    { id: 2, name: 'VANSKELIG', react: 0.1, sd: 0.03, skip: 0.06, hop: 0.95 },
+    { id: 0, name: say('LETT', 'EASY'), react: 0.3, sd: 0.09, skip: 0.45, hop: 0.6 },
+    { id: 1, name: say('MIDDELS', 'MEDIUM'), react: 0.18, sd: 0.055, skip: 0.2, hop: 0.8 },
+    { id: 2, name: say('VANSKELIG', 'HARD'), react: 0.1, sd: 0.03, skip: 0.06, hop: 0.95 },
   ];
 
   // catch-up: the leader is held back a little, the ones behind get a push (more of both on a climb, where the

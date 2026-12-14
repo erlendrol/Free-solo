@@ -20,7 +20,7 @@
       const [ac] = G.makeCanvas(A.auroraSize[0], A.auroraSize[1]);
       this.auroraTex = G.gl.texture(ac, { mips: false, repeat: false });
       G.log('atlas ' + Math.round(performance.now() - t0) + ' ms');
-      G.gl.onRestore = () => { this.atlas = G.gl.texture(A.canvas, { mips: true }); const [c2] = G.makeCanvas(A.auroraSize[0], A.auroraSize[1]); this.auroraTex = G.gl.texture(c2, { mips: false }); const id = this.look && this.look.id; this.look = null; this.next = null; if (id) this.setLeg(id); if (this.car) this.setCar(this.car.id, this.car.color, true); };
+      G.gl.onRestore = () => { this.atlas = G.gl.texture(A.canvas, { mips: true }); const [c2] = G.makeCanvas(A.auroraSize[0], A.auroraSize[1]); this.auroraTex = G.gl.texture(c2, { mips: false }); const id = this.look && this.look.id; this.look = null; this.next = null; if (id) this.setLeg(id); if (this.car) this.setCar(this.car.id, this.car.color, true); const ks = [...this.others.keys()]; this.others.clear(); this.setOthers(ks.map((k) => k.split('|'))); };
       this.ok = true;
       return true;
     },
@@ -31,6 +31,20 @@
       this.carTex = G.gl.texture(P.canvas, { mips: true });
       this.car = Object.assign(P, { id, color });
       P.canvas.width = 1; P.canvas.height = 1;      // the pixels live on the GPU now
+    },
+    // the other cars in a race on several devices: a half-size painting per car and colour ([[id, color], ...])
+    others: new Map(), ghostScr: new Map(), late: [],
+    setOthers(list) {
+      const want = new Set(list.map(([id, color]) => id + '|' + color));
+      for (const [k, P] of this.others) if (!want.has(k)) { G.gl.free(P.tex); this.others.delete(k); }
+      for (const [id, color] of list) {
+        const k = id + '|' + color;
+        if (this.others.has(k) || !A.MODELS[id]) continue;
+        const P = A.paintCar(id, color, 0.5);
+        P.tex = G.gl.texture(P.canvas, { mips: true });
+        P.canvas.width = 1; P.canvas.height = 1;
+        this.others.set(k, P);
+      }
     },
     // the look of a leg: sky, fog, ambient, two mountain layers
     buildLook(legId, step) {
@@ -160,6 +174,8 @@
       this.drawRoad(d, res, opts);
       // ---- the car ----
       if (!opts.noCar) this.drawCar(d, res, opts);
+      // another player's car nearer the camera than ours (just behind, beside) goes over ours
+      if (this.late.length) { for (const [c, a, b] of this.late) this.ghostCar(d, res, c, a, b, true); this.late.length = 0; }
       gl.use(this.atlas);
       this.drawParts(d, res);
       this.drawSnow(d, res, opts);
@@ -226,15 +242,18 @@
         e.sx = cx + (xc + off - camX) * s; e.sy = hy + (camY - y) * s;
         e.ghost = T.fork[ii] ? d.segOffset(ii, camZ) === 0 ? 0 : -2 * off : 0;
       }
-      // traffic by segment
+      // traffic (and the other players' cars) by segment
       const buckets = this.buckets || (this.buckets = new Map());
       buckets.clear();
-      for (const c of d.traffic) {
+      this.ghostScr.clear();
+      const put = (c) => {
         const j = Math.floor(c.z / SEG) - i0;
-        if (j < 0 || j >= n) continue;
+        if (j < 0 || j >= n) return;
         if (!buckets.has(j)) buckets.set(j, []);
         buckets.get(j).push(c);
-      }
+      };
+      for (const c of d.traffic) put(c);
+      if (d.ghosts) for (const c of d.ghosts) put(c);
       const wf = FR.white;
       const amb = this.U.amb;
       for (let j = n - 1; j >= 0; j--) {
@@ -390,7 +409,7 @@
       const cars = buckets.get(j);
       if (cars) {
         cars.sort((p, q) => (q.z - p.z));
-        for (const c of cars) this.trafficCar(d, res, c, a, b);
+        for (const c of cars) if (c.ghost) this.ghostCar(d, res, c, a, b); else this.trafficCar(d, res, c, a, b);
       }
     },
 
@@ -620,6 +639,36 @@
           if (Math.random() < 0.6 && this.parts.length < 300) this.parts.push({ k: 'drift', z: c.z - c.len / 2, x: c.x + (Math.random() - 0.3) * 3, y: 0.8, vx: 1.5 + Math.random() * 3, vy: 1.5 + Math.random(), vz: c.v * 0.6, life: 1.6, t: 0, s: 3 + Math.random() * 2, a: 0.5, world: true });
         }
       }
+    },
+
+    // another player's car (a race on several devices): the half-size painting of its car, in its pose and lights.
+    // In the fork it is on its own branch (side), drawn on our branch or on the one that bends away.
+    ghostCar(d, res, c, a, b, late) {
+      const gl = G.gl, FR = A.frames, P = this.others.get(c.key);
+      if (!P) return;
+      const t = G.clamp((c.z - a.i * SEG) / SEG, 0, 1);
+      const z = a.z + (b.z - a.z) * t;
+      if (z < 1.2) return;
+      if (!late && z < CAMD - 0.2) { this.late.push([c, a, b]); return; }
+      const s = res.f / z;
+      const off = a.off || 0, xcR = a.xc + (b.xc - a.xc) * t + off * (c.side * d.side - 1);
+      const y = a.y + (b.y - a.y) * t;
+      const xc = xcR + c.x - res.camX;
+      const sx = res.cx + xc * s, sy = res.hy + (res.camY - y) * s;
+      const cell = P.cell, w = (cell.w / cell.sc) * s, h = (cell.h / cell.sc) * s;
+      if (sx + w < 0 || sx - w > res.W) return;
+      const pose = G.clamp(Math.round(c.yaw / 0.11), -2, 2) + 2;
+      const left = sx - w / 2, top = sy - (cell.gy / cell.h) * h;
+      gl.sprite(sx - w * 0.42, sy - w * 0.05, w * 0.84, w * 0.13, FR.shadow, z, G.rgba(0, 0, 0, 0.85), 0);
+      gl.use(P.tex);
+      gl.sprite(left, top, w, h, P.frames[pose], z, this.light(xc, c.x, z, null, 1.25), 0);
+      const li = c.brake ? 1 : 0.7;
+      gl.sprite(left, top, w, h, P.lights[pose], z, G.rgba(li, li, li, 1), 3);
+      gl.use(this.atlas);
+      const M = P.meta[pose];
+      for (const tp of M.tails) { const g = w * (c.brake ? 0.16 : 0.09); gl.sprite(left + tp[0] * w - g, top + tp[1] * h - g * 0.6, g * 2, g * 1.2, FR.glow, z, G.rgba(c.brake ? 0.9 : 0.5, 0.06, 0.03, 0), 3); }
+      if (c.brake && M.brake3) { const b3 = M.brake3, bw = b3[2] * cell.sc / cell.w * w; gl.sprite(left + b3[0] * w - bw, top + b3[1] * h - bw * 0.3, bw * 2, bw * 0.6, FR.glow, z, G.rgba(0.6, 0.05, 0.02, 0), 3); }
+      this.ghostScr.set(c.i, { x: sx, y: top, w, z });
     },
 
     // ---------------- the player's car ----------------

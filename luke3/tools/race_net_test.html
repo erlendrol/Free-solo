@@ -94,7 +94,7 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
   // go
   for (const f of all) autoplay(f.contentWindow);
   const stats = gfs.map((f) => measure(f.contentWindow));
-  H.scene.buttons.find((b) => b.label === 'KJØR!').action();
+  H.scene.buttons.find((b) => b.label === 'KJØR!' || b.label === 'GO!').action();
   check(await until(() => Gs.every((g) => g.sceneName === 'race' && g.scenes.race.race), 5000), 'alle gikk til rennet');
   const hs = H.scenes.race, seed = hs.race.seed;
   check(Gs.every((g) => g.scenes.race.race.seed === seed && g.scenes.race.race.t.pieces.length === hs.race.t.pieces.length), 'samme løype overalt (seed ' + seed + ')');

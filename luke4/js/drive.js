@@ -104,7 +104,7 @@
       G.audio.setStation(this.station);
       G.settings.station = this.station; G.saveSettings();
       const st = G.STATIONS[this.station];
-      this.banner(st.name + (st.freq !== '—' ? ' ' + st.freq : ''), st.id === 'off' ? 'bare motor' : '♪ ' + st.song, { life: 1.8, y: 0.8, key: 'radio' });
+      this.banner(st.name + (st.freq !== '—' ? ' ' + st.freq : ''), st.id === 'off' ? KAL.t('bare motor', 'engine only') : '♪ ' + st.song, { life: 1.8, y: 0.8, key: 'radio' });
     },
     onBack() { if (this.results) { this.toMenu(); return; } if (this.paused) this.resume(); else this.pause(); },
     onHide() { if (!this.paused && !this.results) this.pause(); else this.saveRun(); },
@@ -130,10 +130,10 @@
       let y = G.safe.t + Math.max(0, (room - total) / 2, Math.min(66 * u, room - total)) + titleH;
       this.pauseTitleY = y - titleH * 0.55;
       this.buttons = [
-        { x, y, w: bw, h: bh, label: 'FORTSETT', icon: 'play', primary: true, action: () => this.resume() },
+        { x, y, w: bw, h: bh, label: KAL.t('FORTSETT', 'CONTINUE'), icon: 'play', primary: true, action: () => this.resume() },
         { x, y: (y += bh + gap), w: bw, h: bh, label: () => 'RADIO: ' + G.STATIONS[this.station].name, icon: 'radio', action: () => this.nextStation() },
-        { x, y: (y += bh + gap), w: bw, h: bh, label: this.d.mode === 'trip' ? 'START TUREN PÅ NYTT' : 'KJØR ETAPPEN PÅ NYTT', icon: 'restart', action: () => { G.store.del('run'); G.setScene('drive', Object.assign({}, this.o, { snap: null })); } },
-        { x, y: (y += bh + gap), w: bw, h: bh, label: 'MENY', icon: 'list', sfx: 'back', action: () => this.toMenu() },
+        { x, y: (y += bh + gap), w: bw, h: bh, label: this.d.mode === 'trip' ? KAL.t('START TUREN PÅ NYTT', 'RESTART THE TRIP') : KAL.t('KJØR ETAPPEN PÅ NYTT', 'RESTART THE LEG'), icon: 'restart', action: () => { G.store.del('run'); G.setScene('drive', Object.assign({}, this.o, { snap: null })); } },
+        { x, y: (y += bh + gap), w: bw, h: bh, label: KAL.t('MENY', 'MENU'), icon: 'list', sfx: 'back', action: () => this.toMenu() },
       ];
       this.focus = 0;
     },
@@ -177,7 +177,7 @@
         if (this.fadeT >= 1) { this.fadeT = -1; G.render.fade = 0; G.render.setLeg(this.legId()); }
       }
       // the fork ahead
-      if (T.forkS >= 0 && !d.chosen && d.p.z > T.forkS - 1000 && !this.forkWarn) { this.forkWarn = true; this.banner('VELG VEI', '←  E6 · HAMAR · LILLEHAMMER     RV3 · ELVERUM · TYNSET  →', { life: 5, y: 0.2, color: '#ffcf5a', key: 'fork' }); }
+      if (T.forkS >= 0 && !d.chosen && d.p.z > T.forkS - 1000 && !this.forkWarn) { this.forkWarn = true; this.banner(KAL.t('VELG VEI', 'PICK A ROAD'), '←  E6 · HAMAR · LILLEHAMMER     RV3 · ELVERUM · TYNSET  →', { life: 5, y: 0.2, color: '#ffcf5a', key: 'fork' }); }
       // sound
       const tunnel = !!(T.flags[T.seg(d.p.z)] & G.SF.TUNNEL);
       G.audio.drive({ rpm: d.p.rpm, load: d.state === 'count' ? d.p.load : d.p.load, v: d.p.v, surf: T.surf[T.seg(d.p.z)], slide: d.p.slide, spin: d.p.spinT > 0 ? 1 : 0, offroad: d.p.offroad, slip: d.p.slip, tunnel });
@@ -192,17 +192,17 @@
         case 'go': A.sfx('beepHi'); this.goT = 1; break;
         case 'shift': A.sfx('shift'); if (!e.up && !d.spec.ev && d.p.rpm > 3500) R.backfire(); break;
         case 'deny': A.sfx('deny'); break;
-        case 'crash': A.sfx('crash'); R.addShake(1); G.vibrate([60, 40, 90]); this.banner(e.why === 'oncoming' ? 'AU!' : 'KRÆSJ!', null, { life: 1.2, y: 0.3, color: '#ff8a6a', key: 'hit' }); break;
+        case 'crash': A.sfx('crash'); R.addShake(1); G.vibrate([60, 40, 90]); this.banner(e.why === 'oncoming' ? KAL.t('AU!', 'OUCH!') : KAL.t('KRÆSJ!', 'CRASH!'), null, { life: 1.2, y: 0.3, color: '#ff8a6a', key: 'hit' }); break;
         case 'hit': if (!e.hard) { A.sfx('bump'); R.addShake(0.35); G.vibrate(25); } break;
         case 'rail': A.sfx('rail'); R.addShake(0.3); G.vibrate(20); break;
         case 'bank': A.sfx('bank'); R.addShake(0.4); break;
         case 'offroad': R.addShake(0.15); break;
-        case 'slip': this.banner('SLIPSTRØM', null, { life: 1.2, y: 0.3, color: '#9fe0ff', key: 'slip' }); break;
+        case 'slip': this.banner(KAL.t('SLIPSTRØM', 'SLIPSTREAM'), null, { life: 1.2, y: 0.3, color: '#9fe0ff', key: 'slip' }); break;
         case 'place': A.sfx('place'); this.banner(e.name, null, { life: 2.2, y: 0.2, key: 'place' }); break;
         case 'fork': {
           A.sfx('fork');
           this.banners = this.banners.filter((b) => b.key !== 'fork');
-          const r = G.ROUTES.find((q) => q.id === d.route);
+          const r = G.ROUTES.find((q) => q.id === (d.mode === 'free' ? (e.side > 0 ? 'rv3' : 'e6') : d.route));
           this.banner(r.name, r.via, { big: true, life: 2.8, y: 0.24, color: '#ffcf5a' });
           break;
         }
@@ -212,7 +212,7 @@
           const next = d.track.legs[e.next];
           G.progress.unlock(next.id);
           G.progress.legTime(d.track.legIds[e.leg], e.time, d.spec.id);
-          this.banner('SJEKKPUNKT', 'EKSTRA TID +' + e.bonus + ' s  ·  ' + next.def.name, { big: true, life: 2.6, y: 0.24, color: '#7dffa8' });
+          this.banner(KAL.t('SJEKKPUNKT', 'CHECKPOINT'), KAL.t('EKSTRA TID +', 'EXTRA TIME +') + e.bonus + ' s  ·  ' + next.def.name, { big: true, life: 2.6, y: 0.24, color: '#7dffa8' });
           this.fadeT = 0;
           this.addKm();
           break;
@@ -229,7 +229,7 @@
             this.newTrip = G.progress.tripTime(d.route, d.elapsed, d.spec.id, d.clock());
             G.store.del('run');
           }
-          this.banner(d.mode === 'trip' ? 'HJEMME!' : 'MÅL!', null, { big: true, life: 3, y: 0.26, color: '#ffcf5a' });
+          this.banner(d.mode === 'trip' ? KAL.t('HJEMME!', 'HOME!') : KAL.t('MÅL!', 'FINISH!'), null, { big: true, life: 3, y: 0.26, color: '#ffcf5a' });
           break;
         }
         case 'home': A.sfx('home'); if (this.newBest || this.newTrip) setTimeout(() => A.sfx('record'), 1600); break;
@@ -255,13 +255,13 @@
       const r = this.results, d = this.d;
       if (r.kind === 'timeup') {
         this.buttons = [
-          { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: 'FORTSETT ETAPPEN', icon: 'continue', primary: true, action: () => { G.maybeFullscreen(); this.continueLeg(); } },
-          { x: G.W / 2 + gap / 2, y, w: bw, h: bh, label: 'MENY', icon: 'list', sfx: 'back', action: () => G.setScene('title') },
+          { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: KAL.t('FORTSETT ETAPPEN', 'CONTINUE THE LEG'), icon: 'continue', primary: true, action: () => { G.maybeFullscreen(); this.continueLeg(); } },
+          { x: G.W / 2 + gap / 2, y, w: bw, h: bh, label: KAL.t('MENY', 'MENU'), icon: 'list', sfx: 'back', action: () => G.setScene('title') },
         ];
       } else {
         this.buttons = [
-          { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: d.mode === 'trip' ? 'NY TUR' : 'KJØR IGJEN', icon: 'restart', primary: true, action: () => { G.maybeFullscreen(); G.setScene('drive', Object.assign({}, this.o, { snap: null })); } },
-          { x: G.W / 2 + gap / 2, y, w: bw, h: bh, label: 'MENY', icon: 'list', sfx: 'back', action: () => G.setScene('title') },
+          { x: G.W / 2 - bw - gap / 2, y, w: bw, h: bh, label: d.mode === 'trip' ? KAL.t('NY TUR', 'NEW TRIP') : KAL.t('KJØR IGJEN', 'DRIVE AGAIN'), icon: 'restart', primary: true, action: () => { G.maybeFullscreen(); G.setScene('drive', Object.assign({}, this.o, { snap: null })); } },
+          { x: G.W / 2 + gap / 2, y, w: bw, h: bh, label: KAL.t('MENY', 'MENU'), icon: 'list', sfx: 'back', action: () => G.setScene('title') },
         ];
       }
       this.focus = 0;
@@ -302,14 +302,16 @@
       const T = (text, size, o) => it.push(Object.assign({ kind: 'text', text, size: size * u }, o || {}));
       if (r.kind === 'timeup') {
         const L = d.track.legs[Math.min(d.legIdx, d.track.legs.length - 1)].def;
-        T('KLOKKA BLE MIDNATT', 30, { weight: 900, color: '#ffb040', spacing: 2, gap: 8 });
-        T('Tiden rant ut mellom ' + cap(L.from) + ' og ' + cap(L.to) + '.', 16, { weight: 700, color: '#e8eeff' });
-        T('Men det er jul: kjør etappen igjen med ny tid.', 14, { weight: 600, color: '#c9d6f5', gap: 12 });
+        T(KAL.t('KLOKKA BLE MIDNATT', 'IT STRUCK MIDNIGHT'), 30, { weight: 900, color: '#ffb040', spacing: 2, gap: 8 });
+        T(KAL.t('Tiden rant ut mellom ' + cap(L.from) + ' og ' + cap(L.to) + '.', 'Time ran out between ' + cap(L.from) + ' and ' + cap(L.to) + '.'), 16, { weight: 700, color: '#e8eeff' });
+        T(KAL.t('Men det er jul: kjør etappen igjen med ny tid.', 'But it\'s Christmas: drive the leg again with fresh time.'), 14, { weight: 600, color: '#c9d6f5', gap: 12 });
         T('TRONDHEIM ' + Math.round(d.kmLeft()) + ' km', 18, { weight: 900, color: '#ffffff' });
       } else if (r.kind === 'home') {
         const clk = d.clock(), left = Math.floor(24 * 60 - clk);
-        T('HJEMME TIL JUL!', 34, { weight: 900, color: '#ffcf5a', spacing: 2, gap: 6 });
-        T(left > 0 ? 'Framme kl. ' + G.fmtClock(clk) + ' — ' + left + (left === 1 ? ' minutt' : ' minutter') + ' før midnatt' : 'Framme kl. ' + G.fmtClock(clk) + ' — litt over midnatt, men hjemme', 16, { weight: 700, color: '#e8eeff' });
+        T(KAL.t('HJEMME TIL JUL!', 'HOME FOR CHRISTMAS!'), 34, { weight: 900, color: '#ffcf5a', spacing: 2, gap: 6 });
+        T(KAL.en
+          ? (left > 0 ? 'Home at ' + G.fmtClock(clk) + ' — ' + left + (left === 1 ? ' minute' : ' minutes') + ' before midnight' : 'Home at ' + G.fmtClock(clk) + ' — just past midnight, but home')
+          : (left > 0 ? 'Framme kl. ' + G.fmtClock(clk) + ' — ' + left + (left === 1 ? ' minutt' : ' minutter') + ' før midnatt' : 'Framme kl. ' + G.fmtClock(clk) + ' — litt over midnatt, men hjemme'), 16, { weight: 700, color: '#e8eeff' });
         const route = G.ROUTES.find((q) => q.id === d.route);
         T(route.name + '  ·  ' + d.spec.name, 13, { weight: 800, color: '#c9d6f5', spacing: 1, gap: 10 });
         it.push({ kind: 'rule', size: 6 * u });
@@ -317,15 +319,15 @@
         d.legTimes.forEach((t, k) => { if (t != null && d.track.legs[k]) rows.push([d.track.legs[k].def.name, G.fmtTime(t, 1)]); });
         it.push({ kind: 'rows', rows, size: 13 * u });
         it.push({ kind: 'rule', size: 6 * u });
-        it.push({ kind: 'row', left: 'TOTALT', right: G.fmtTime(d.elapsed, 1) + (this.newTrip ? '  REKORD!' : ''), size: 15 * u, weight: 900, color: '#ffcf5a' });
-        if (this.continues) T(this.continues + (this.continues === 1 ? ' fortsettelse' : ' fortsettelser'), 11, { weight: 700, color: '#c9d6f5', top: 6 });
+        it.push({ kind: 'row', left: KAL.t('TOTALT', 'TOTAL'), right: G.fmtTime(d.elapsed, 1) + (this.newTrip ? KAL.t('  REKORD!', '  RECORD!') : ''), size: 15 * u, weight: 900, color: '#ffcf5a' });
+        if (this.continues) T(this.continues + (this.continues === 1 ? KAL.t(' fortsettelse', ' continue') : KAL.t(' fortsettelser', ' continues')), 11, { weight: 700, color: '#c9d6f5', top: 6 });
       } else {
         const L = d.track.legs[0];
         T(L.def.name, 30, { weight: 900, color: '#ffcf5a', spacing: 2, gap: 6 });
         T(G.fmtTime(d.legTimes[0] || d.elapsed, 2), 40, { weight: 900, color: '#ffffff', gap: 4 });
         const b = G.progress.d.best[L.id];
-        T(this.newBest ? 'NY REKORD!' : b ? 'Rekord: ' + G.fmtTime(b.t, 2) : ' ', 16, { weight: 800, color: this.newBest ? '#7dffa8' : '#c9d6f5' });
-        T(d.spec.name + '  ·  ' + d.hits + ' smell', 13, { weight: 700, color: '#c9d6f5' });
+        T(this.newBest ? KAL.t('NY REKORD!', 'NEW RECORD!') : b ? KAL.t('Rekord: ', 'Record: ') + G.fmtTime(b.t, 2) : ' ', 16, { weight: 800, color: this.newBest ? '#7dffa8' : '#c9d6f5' });
+        T(d.spec.name + '  ·  ' + d.hits + KAL.t(' smell', d.hits === 1 ? ' bump' : ' bumps'), 13, { weight: 700, color: '#c9d6f5' });
       }
       return it;
     },

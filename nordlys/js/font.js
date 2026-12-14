@@ -167,6 +167,19 @@
       const adv = small ? 4 : 6;
       return text.length ? text.length * adv * scale - scale : 0;
     },
+    // a name (or other free text) reduced to what the 5x7 font can draw: upper case, Ä/Ö as Æ/Ø, other accents
+    // folded (É -> E), anything else dropped, spaces collapsed, at most `max` characters
+    fold(text, max) {
+      const MAP = { 'Ä': 'Æ', 'Ö': 'Ø', 'Ð': 'D', 'Đ': 'D', 'Þ': 'TH', 'Ł': 'L', 'Œ': 'OE', 'ẞ': 'SS', 'Ŋ': 'N', 'Ħ': 'H', 'İ': 'I', '\u2019': "'" };
+      let out = '';
+      for (const ch of String(text || '').toUpperCase()) {
+        if (ch === '~') continue; // an icon, not a letter
+        if (ch === ' ' || GLYPHS[ch]) { out += ch; continue; }
+        if (/\s/.test(ch)) { out += ' '; continue; }
+        for (const c of (MAP[ch] || ch.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) if (GLYPHS[c]) out += c;
+      }
+      return out.replace(/\s+/g, ' ').trim().slice(0, max || 16).trim();
+    },
     big: { adv: 6, glyph: (ch) => GLYPHS[ch] || null },
     small: { adv: 4, glyph: (ch) => SMALL[ch] || null },
     /**

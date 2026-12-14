@@ -1,8 +1,8 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'nordlys-v6';
+const CACHE = 'nordlys-v7';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
-  './js/core.js', './js/font.js', './js/pix.js', './js/table.js', './js/physics.js', './js/rules.js', './js/art.js',
+  './js/lang.js', './js/core.js', './js/font.js', './js/pix.js', './js/table.js', './js/physics.js', './js/rules.js', './js/art.js',
   './js/render.js', './js/dmd.js', './js/shows.js', './js/audio.js', './js/music.js', './js/input.js', './js/scenes.js', './js/main.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];

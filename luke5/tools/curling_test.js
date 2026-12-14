@@ -8,6 +8,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 function load() {
   const ctx = { console, Math, Date, JSON }; ctx.window = ctx; vm.createContext(ctx);
   const tools = __dirname, js = path.join(__dirname, '..', 'js');
+  vm.runInContext(fs.readFileSync(path.join(js, 'lang.js'), 'utf8'), ctx, { filename: 'lang.js' });
   vm.runInContext(fs.readFileSync(path.join(tools, 'core-node.js'), 'utf8'), ctx, { filename: 'core-node.js' });
   for (const f of ['curling_sim.js', 'curling_ai.js']) vm.runInContext(fs.readFileSync(path.join(js, f), 'utf8'), ctx, { filename: f });
   return ctx.window.G;

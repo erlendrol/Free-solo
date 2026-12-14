@@ -9,6 +9,8 @@ module.exports = function load(extra) {
   const ctx = { console, Math, Date, JSON, performance: { now: () => Date.now() } };
   ctx.window = ctx;
   vm.createContext(ctx);
+  // KAL (language and name from the calendar; Norwegian in node), as index.html loads it before everything else
+  vm.runInContext(fs.readFileSync(path.join(root, 'lang.js'), 'utf8'), ctx, { filename: 'lang.js' });
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'core-node.js'), 'utf8'), ctx, { filename: 'core-node.js' });
   for (const f of ['hill.js', 'jump.js', 'controls.js', 'bots.js', 'tour.js'].concat(extra || [])) {
     const p = path.join(root, f);

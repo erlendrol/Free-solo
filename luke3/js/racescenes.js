@@ -12,6 +12,14 @@
   // how far the pack camera may zoom out / in: at least ~15 px per metre (phones), at most ~26 or 0.95
   const zmin = (bp) => Math.max(0.5, 15 / bp), zmax = (bp) => Math.max(0.95, 26 / bp);
   const AHEAD = 7, BEHIND = 1.6;       // metres kept in view in front of the leader / behind the last one
+  // the words shared by the setup, the race and the lobby (racenet.js), in the calendar's language
+  const ord = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
+  G.raceWords = {
+    go: KAL.t('KJØR!', 'GO!'),
+    mode: (cup, short) => (cup ? KAL.t(short ? 'MESTERSKAP · 4' : 'MESTERSKAP · 4 RENN', 'CUP · 4 RACES') : KAL.t('ENKELT RENN', 'SINGLE RACE')),
+    raceNo: (k) => KAL.t('RENN ' + k + ' AV 4', 'RACE ' + k + ' OF 4'),
+  };
+  const RW = G.raceWords;
 
   // ---------- the setup, remembered ----------
   const DEF = { humans: [true, false, false, false], sleds: ['kjelke', 'ratt', 'akebrett', 'rumpe'], mode: 'single', level: 1 };
@@ -155,8 +163,8 @@
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x0, y - 4 * u, w, 8 * u);
       ctx.fillStyle = st.col; ctx.fillRect(x0, y - 4 * u, w * v, 8 * u);
     };
-    bar('BLOKK', S.block, by + 28 * u);
-    bar('HOPP', S.hop, by + 44 * u);
+    bar(KAL.t('BLOKK', 'BLOCK'), S.block, by + 28 * u);
+    bar(KAL.t('HOPP', 'JUMP'), S.hop, by + 44 * u);
     if (hint) UI().text(ctx, hint, cx + 16 * u, cy + 8 * u + bh / 2 + Math.min(18 * u, bh * 0.5) * 0.85, { size: UI().fitSize(ctx, hint, 9.5 * u, nmax, 800), weight: 800, color: '#ffe08a', shadow: false });
   }
   G.raceSeatCard = seatCard;
@@ -198,7 +206,7 @@
       const L = (this.L = this.cards());
       const b = [];
       b.push({ x: s.l + 12 * u, y: s.t + 12 * u, w: 110 * u, h: 44 * u, label: 'BACK', icon: 'back', sfx: 'back', action: () => G.setScene(this.backTo), hide: !G.portrait });
-      if (G.portrait) b.push({ x: W - s.r - 112 * u, y: s.t + 12 * u, w: 100 * u, h: 44 * u, label: 'NETT', icon: 'net', fs: 14 * u, action: () => G.setScene('raceNet', { back: 'raceSetup' }) });
+      if (G.portrait) b.push({ x: W - s.r - 112 * u, y: s.t + 12 * u, w: 100 * u, h: 44 * u, label: KAL.t('NETT', 'ONLINE'), icon: 'net', fs: 14 * u, action: () => G.setScene('raceNet', { back: 'raceSetup' }) });
       const bh = Math.min(46 * u, L.ch * 0.2);
       for (const st of G.SEATS) {
         const [cx, cy] = L.pos[st.corner];
@@ -217,20 +225,20 @@
         const x = L.colX + 8 * u, w = L.colW - 16 * u;
         let y = Math.max(s.t + 76 * u, H * 0.24);
         const h = 46 * u, gap = 9 * u;
-        mk({ x, y, w, h, fs: 14 * u, label: () => (cfg.mode === 'cup' ? 'MESTERSKAP · 4 RENN' : 'ENKELT RENN'), icon: 'trophy', action: () => { cfg.mode = cfg.mode === 'cup' ? 'single' : 'cup'; saveSetup(cfg); } });
+        mk({ x, y, w, h, fs: 14 * u, label: () => RW.mode(cfg.mode === 'cup'), icon: 'trophy', action: () => { cfg.mode = cfg.mode === 'cup' ? 'single' : 'cup'; saveSetup(cfg); } });
         y += h + gap;
         mk({ x, y, w, h, fs: 14 * u, label: () => 'CPU: ' + G.RACE_LEVELS[cfg.level].name, action: () => { cfg.level = (cfg.level + 1) % 3; saveSetup(cfg); } });
         y += h + gap;
-        mk({ x, y, w, h, fs: 14 * u, icon: 'net', label: 'PÅ FLERE ENHETER', action: () => G.setScene('raceNet', { back: 'raceSetup' }) });
+        mk({ x, y, w, h, fs: 14 * u, icon: 'net', label: KAL.t('PÅ FLERE ENHETER', 'ON SEVERAL DEVICES'), action: () => G.setScene('raceNet', { back: 'raceSetup' }) });
         y += h + gap * 2;
-        mk({ x, y, w, h: 60 * u, big: true, primary: true, icon: 'play', label: 'KJØR!', action: () => this.go() });
+        mk({ x, y, w, h: 60 * u, big: true, primary: true, icon: 'play', label: RW.go, action: () => this.go() });
         y += 60 * u + gap * 2;
         mk({ x: x + w * 0.15, y, w: w * 0.7, h: 42 * u, label: 'BACK', icon: 'back', sfx: 'back', action: () => G.setScene(this.backTo) });
       } else {
         const y0 = L.bottom, w2 = (W - s.l - s.r - 30 * u) / 2, h = 44 * u;
-        mk({ x: s.l + 10 * u, y: y0, w: w2, h, fs: 12 * u, label: () => (cfg.mode === 'cup' ? 'MESTERSKAP · 4' : 'ENKELT RENN'), action: () => { cfg.mode = cfg.mode === 'cup' ? 'single' : 'cup'; saveSetup(cfg); } });
+        mk({ x: s.l + 10 * u, y: y0, w: w2, h, fs: 12 * u, label: () => RW.mode(cfg.mode === 'cup', true), action: () => { cfg.mode = cfg.mode === 'cup' ? 'single' : 'cup'; saveSetup(cfg); } });
         mk({ x: s.l + 20 * u + w2, y: y0, w: w2, h, fs: 12 * u, label: () => 'CPU: ' + G.RACE_LEVELS[cfg.level].name, action: () => { cfg.level = (cfg.level + 1) % 3; saveSetup(cfg); } });
-        mk({ x: s.l + 10 * u, y: y0 + h + 10 * u, w: W - s.l - s.r - 20 * u, h: 56 * u, big: true, primary: true, icon: 'play', label: 'KJØR!', action: () => this.go() });
+        mk({ x: s.l + 10 * u, y: y0 + h + 10 * u, w: W - s.l - s.r - 20 * u, h: 56 * u, big: true, primary: true, icon: 'play', label: RW.go, action: () => this.go() });
       }
       this.buttons = b.filter((q) => !q.hide);
       const k = this.buttons.findIndex((q) => q.primary);
@@ -242,9 +250,12 @@
       G.attract.draw(ctx);
       UI().dim(ctx, 0.55);
       // title
-      const tx = G.portrait ? W / 2 + 40 * u : W / 2, ty = G.portrait ? s.t + 34 * u : s.t + 40 * u;
-      const tmax = G.portrait ? W - 2 * (s.l + 130 * u) : L.colW + 10 * u;
-      UI().text(ctx, 'NISSERENNET', tx, ty, { size: UI().fitSize(ctx, 'NISSERENNET', (G.portrait ? 24 : 30) * u, tmax * 0.86, 900), weight: 900, align: 'center', spacing: 2, color: '#ffffff' });
+      // (standing: in the gap between the BACK and the NETT buttons, letter spacing included)
+      const gl = s.l + 122 * u, gr = W - s.r - 112 * u;
+      const tx = G.portrait ? (gl + gr) / 2 : W / 2, ty = G.portrait ? s.t + 34 * u : s.t + 40 * u;
+      const head = KAL.t('NISSERENNET', 'ELF RACE');
+      const tmax = G.portrait ? gr - gl - 12 * u - head.length * 2 : (L.colW + 10 * u) * 0.86;
+      UI().text(ctx, head, tx, ty, { size: UI().fitSize(ctx, head, (G.portrait ? 24 : 30) * u, tmax, 900), weight: 900, align: 'center', spacing: 2, color: '#ffffff' });
       if (!G.portrait) UI().text(ctx, 'up to 4 riders · one button each', W / 2, ty + 30 * u, { size: 12 * u, weight: 700, align: 'center', color: '#c8d4ff', shadow: false });
       const kb = G.input.lastDevice === 'keyboard' || G.input.lastDevice === 'gamepad';
       // the four seats
@@ -547,7 +558,7 @@
       this.state = 'count'; this.countT = 0; this.lastCount = -1;
       this.pops = []; this.ticker = null; this.paused = false; this.overT = 0; this.flash = [0, 0, 0, 0];
       this.result = null; this.fw = [];
-      this.banner = { text: this.race.track.name, sub: cup.cup ? 'RENN ' + (cup.k + 1) + ' AV 4' : 'ENKELT RENN', t: 0 };
+      this.banner = { text: this.race.track.name, sub: cup.cup ? RW.raceNo(cup.k + 1) : RW.mode(false), t: 0 };
       this.keyHeld = {};
       RV.reset(this.race);
       G.audio.ensureSong(G.music.main);
@@ -567,15 +578,15 @@
       const guest = this.net && !this.net.host;
       if (this.lost) {
         const bw = Math.min(300 * u, W - 40), bh = 50 * u;
-        this.buttons = [{ x: (W - bw) / 2, y: H / 2 + 30 * u, w: bw, h: bh, label: 'MENY', primary: true, icon: 'back', sfx: 'back', action: () => this.toMenu() }];
+        this.buttons = [{ x: (W - bw) / 2, y: H / 2 + 30 * u, w: bw, h: bh, label: KAL.t('MENY', 'MENU'), primary: true, icon: 'back', sfx: 'back', action: () => this.toMenu() }];
         this.focus = 0;
       } else if (this.paused) {
         const bw = Math.min(300 * u, W - 40), bh = 50 * u, x = (W - bw) / 2, gap = 10 * u;
         const items = [
-          { label: 'FORTSETT', primary: true, icon: 'play', action: () => this.resume() },
-          this.net ? null : { label: 'START PÅ NYTT', icon: 'restart', action: () => { this.paused = false; this.startRace(); } },
+          { label: KAL.t('FORTSETT', 'RESUME'), primary: true, icon: 'play', action: () => this.resume() },
+          this.net ? null : { label: KAL.t('START PÅ NYTT', 'RESTART'), icon: 'restart', action: () => { this.paused = false; this.startRace(); } },
           { label: () => 'MUSIC: ' + (G.settings.music ? 'ON' : 'OFF'), icon: 'music', action: () => { G.settings.music = !G.settings.music; G.saveSettings(); G.audio.applyVolumes(); } },
-          { label: this.net ? 'FORLAT RENNET' : 'MENY', icon: 'back', sfx: 'back', action: () => this.toMenu() },
+          { label: this.net ? KAL.t('FORLAT RENNET', 'LEAVE RACE') : KAL.t('MENY', 'MENU'), icon: 'back', sfx: 'back', action: () => this.toMenu() },
         ].filter(Boolean);
         const tot = items.length * bh + (items.length - 1) * gap;
         let y = Math.max(s.t + 70 * u, (H - tot) / 2 + 20 * u);
@@ -586,18 +597,18 @@
         const narrow = P.w < 520 * u;
         const bh = (narrow ? 44 : 50) * u, gap = 10 * u, bw = narrow ? (P.w - 48 * u - gap) / 2 : (P.w - 48 * u - 2 * gap) / 3, y = P.y + P.h - bh - 16 * u;
         const cup = this.cup, last = cup.k >= cup.n - 1;
-        const primary = this.state === 'podium' ? { label: 'NYTT MESTERSKAP', action: () => this.rematch() }
-          : !cup.cup ? { label: 'NYTT RENN', action: () => this.rematch() }
-            : last ? { label: 'PALLEN', action: () => this.toPodium() } : { label: 'NESTE RENN', action: () => this.nextRace() };
+        const primary = this.state === 'podium' ? { label: KAL.t('NYTT MESTERSKAP', 'NEW CUP'), action: () => this.rematch() }
+          : !cup.cup ? { label: KAL.t('NYTT RENN', 'NEW RACE'), action: () => this.rematch() }
+            : last ? { label: KAL.t('PALLEN', 'PODIUM'), action: () => this.toPodium() } : { label: KAL.t('NESTE RENN', 'NEXT RACE'), action: () => this.nextRace() };
         if (guest) {
           // the host decides what comes next: a guest can only leave
-          this.buttons = [{ x: P.x + 24 * u, y, w: bw, h: bh, label: 'FORLAT', icon: 'back', sfx: 'back', fs: 13 * u, action: () => this.toMenu() }];
+          this.buttons = [{ x: P.x + 24 * u, y, w: bw, h: bh, label: KAL.t('FORLAT', 'LEAVE'), icon: 'back', sfx: 'back', fs: 13 * u, action: () => this.toMenu() }];
           this.btnTop = y; this.focus = 0;
           return;
         }
         this.buttons = [
-          { x: P.x + 24 * u, y, w: bw, h: bh, label: 'MENY', icon: 'back', sfx: 'back', fs: 13 * u, action: () => this.toMenu() },
-          { x: P.x + 24 * u + bw + gap, y, w: bw, h: bh, label: 'OPPSETT', icon: 'gear', fs: 13 * u, action: () => (this.net ? this.net.toLobby() : G.setScene('raceSetup')) },
+          { x: P.x + 24 * u, y, w: bw, h: bh, label: KAL.t('MENY', 'MENU'), icon: 'back', sfx: 'back', fs: 13 * u, action: () => this.toMenu() },
+          { x: P.x + 24 * u + bw + gap, y, w: bw, h: bh, label: KAL.t('OPPSETT', 'SETUP'), icon: 'gear', fs: 13 * u, action: () => (this.net ? this.net.toLobby() : G.setScene('raceSetup')) },
           Object.assign(narrow ? { x: P.x + 24 * u, y: y - bh - gap, w: P.w - 48 * u, h: bh } : { x: P.x + 24 * u + 2 * (bw + gap), y, w: bw, h: bh }, { primary: true, icon: 'play', fs: 13 * u }, primary),
         ];
         this.btnTop = narrow ? y - bh - gap : y;
@@ -789,7 +800,7 @@
       this.race.riders[seat].human = false;
       if (this.state === 'count' || this.state === 'run') this.bots.push(new G.RaceBot(this.race, seat, this.cfg.level));
       this.net.room.broadcast({ t: 'cpu', s: seat });
-      this.ticker = { text: G.SEATS[seat].name + ' FALT UT · CPU TAR OVER', col: G.SEATS[seat].light, t: 0 };
+      this.ticker = { text: G.SEATS[seat].name + KAL.t(' FALT UT · CPU TAR OVER', ' LEFT · CPU TAKES OVER'), col: G.SEATS[seat].light, t: 0 };
     },
     // a guest: the host is gone
     onNetLost() {
@@ -859,19 +870,19 @@
           A.sfx('touch', u, G.clamp(e.close / 5, 0.2, 0.9)); R.spray(rd.x + rd.S.len * 0.5, rd.y - 0.3, 6, 0, -2, 3, 0.1, 0.5, 'snow'); rd.pomKick = 4;
           // the one hit from behind shoots off: snow from under its tail, and a word over it
           const hb = race.riders[e.other];
-          if (hb && e.boost > 0.6) { R.spray(hb.x - hb.S.len * 0.5, hb.y - 0.1, 8, -3, -1.5, 3, 0.1, 0.6, 'snow'); hb.pomKick = 6; this.pop('DYTT!', G.SEATS[hb.seat].light, hb.seat, 0.7, 0.8); }
+          if (hb && e.boost > 0.6) { R.spray(hb.x - hb.S.len * 0.5, hb.y - 0.1, 8, -3, -1.5, 3, 0.1, 0.6, 'snow'); hb.pomKick = 6; this.pop(KAL.t('DYTT!', 'SHOVE!'), G.SEATS[hb.seat].light, hb.seat, 0.7, 0.8); }
           break;
         }
         case 'stomp': {
           if (e.again) break;                                      // (sliding along the same sled: once is enough)
           A.sfx('bounce', u);
           // on the nose: a kick forward; on the tail: braked
-          this.pop(e.front ? 'SPRETT!' : 'DUNK!', st.light, rd.seat, 0.7, 0.9);
+          this.pop(e.front ? KAL.t('SPRETT!', 'BOING!') : KAL.t('DUNK!', 'BONK!'), st.light, rd.seat, 0.7, 0.9);
           if (e.front) R.spray(rd.x - rd.S.len * 0.3, rd.y + 0.2, 7, -2.5, -1, 3, 0.1, 0.5, 'snow');
           break;
         }
         case 'kick': R.spray(rd.x - rd.S.len * 0.3, rd.y - 0.05, 3, -1.5, -1.2, 1.4, 0.09, 0.5, 'snow'); rd.pomKick = 2; break;
-        case 'flyover': A.sfx('hop', u, 0.5); this.pop('FORBI!', st.light, rd.seat, 0.75, 0.9); break;
+        case 'flyover': A.sfx('hop', u, 0.5); this.pop(KAL.t('FORBI!', 'PASSED!'), st.light, rd.seat, 0.75, 0.9); break;
         case 'respawn':
           A.sfx('hop', u); R.spray(rd.x, rd.y - 0.4, 22, 0, -1.5, 4, 0.22, 0.9, 'snow'); R.spray(rd.x, rd.y - 0.4, 6, 0, -0.5, 1.5, 0.6, 1.2, 'smoke');
           break;
@@ -880,16 +891,16 @@
           const gy = race.t.h(e.gx) - 4.75;
           R.burst(e.gx, gy, 'star', 14);
           this.pop('+1', st.light, rd.seat, 1.2, 1.5);
-          this.ticker = { text: 'PORT ' + e.k + ' · ' + st.name, col: st.light, t: 0 };
+          this.ticker = { text: KAL.t('PORT ', 'GATE ') + e.k + ' · ' + st.name, col: st.light, t: 0 };
           if (rd.human) G.vibrate(20);
           break;
         }
         case 'finish':
           if (e.place === 1) {
             A.sfx('record'); R.burst(rd.x, rd.y - 2, 'confetti', 50);
-            this.pop('+3 MÅL!', st.light, rd.seat, 1.35, 2);
-            this.ticker = { text: st.name + ' VANT!', col: st.light, t: 0 };
-          } else { A.sfx('hop', u); this.pop(e.place + '.', st.light, rd.seat, 0.9, 1.4); }
+            this.pop(KAL.t('+3 MÅL!', '+3 WIN!'), st.light, rd.seat, 1.35, 2);
+            this.ticker = { text: st.name + KAL.t(' VANT!', ' WINS!'), col: st.light, t: 0 };
+          } else { A.sfx('hop', u); this.pop(KAL.t(e.place + '.', ord(e.place)), st.light, rd.seat, 0.9, 1.4); }
           break;
         default: break;
       }
@@ -905,27 +916,28 @@
       this.drawHud(ctx);
       if (this.lost) {
         UI().dim(ctx, 0.6);
-        UI().text(ctx, 'MISTET KONTAKTEN MED VERTEN', W / 2, H / 2 - 40 * u, { size: UI().fitSize(ctx, 'MISTET KONTAKTEN MED VERTEN', 24 * u, W - 40, 900), weight: 900, align: 'center', spacing: 2 });
-        UI().text(ctx, 'verten har gått ut av rennet, eller nettet falt bort', W / 2, H / 2 - 8 * u, { size: 13 * u, weight: 700, align: 'center', color: '#c8d4ff' });
+        const lost = KAL.t('MISTET KONTAKTEN MED VERTEN', 'LOST CONTACT WITH THE HOST'), why = KAL.t('verten har gått ut av rennet, eller nettet falt bort', 'the host left the race, or the network dropped');
+        UI().text(ctx, lost, W / 2, H / 2 - 40 * u, { size: UI().fitSize(ctx, lost, 24 * u, W - 40 - lost.length * 2, 900), weight: 900, align: 'center', spacing: 2 });
+        UI().text(ctx, why, W / 2, H / 2 - 8 * u, { size: UI().fitSize(ctx, why, 13 * u, W - 24, 700), weight: 700, align: 'center', color: '#c8d4ff' });
         this.drawButtons(ctx);
         return;
       }
       if (this.state === 'count' && this.countT < 0) {
-        UI().text(ctx, 'KLAR?', W / 2, H * 0.42, { size: 54 * u, weight: 900, align: 'center', sd: 3 });
+        UI().text(ctx, KAL.t('KLAR?', 'READY?'), W / 2, H * 0.42, { size: 54 * u, weight: 900, align: 'center', sd: 3 });
       } else if (this.state === 'count') {
         const k = 3 - Math.floor(this.countT / 0.8), f = (this.countT % 0.8) / 0.8;
-        const txt = k > 0 ? String(k) : 'KJØR!';
+        const txt = k > 0 ? String(k) : RW.go;
         UI().text(ctx, txt, W / 2, H * 0.42, { size: (k > 0 ? 80 : 60) * u * (1.2 - f * 0.25), weight: 900, align: 'center', alpha: 1 - f * 0.5, sd: 3 });
         if (this.humans().length > 1) UI().text(ctx, 'tap your own corner to jump', W / 2, H * 0.42 + 64 * u, { size: 14 * u, weight: 800, align: 'center', color: '#c8d4ff' });
         else if (this.humans().length === 1) UI().text(ctx, 'tap anywhere to jump · no flips in this race', W / 2, H * 0.42 + 64 * u, { size: 14 * u, weight: 800, align: 'center', color: '#c8d4ff' });
       } else if (this.state === 'run' && this.race.runT < 0.7) {
-        UI().text(ctx, 'KJØR!', W / 2, H * 0.42, { size: 60 * u, weight: 900, align: 'center', alpha: 1 - this.race.runT / 0.7, sd: 3 });
+        UI().text(ctx, RW.go, W / 2, H * 0.42, { size: 60 * u, weight: 900, align: 'center', alpha: 1 - this.race.runT / 0.7, sd: 3 });
       }
       if (this.paused) {
         UI().dim(ctx, 0.55);
         const p = this.panelR;
         UI().panel(ctx, p.x, p.y, p.w, p.h);
-        UI().text(ctx, 'PAUSE', W / 2, p.y + 32 * u, { size: 26 * u, weight: 900, align: 'center', spacing: 3 });
+        UI().text(ctx, KAL.t('PAUSE', 'PAUSED'), W / 2, p.y + 32 * u, { size: 26 * u, weight: 900, align: 'center', spacing: 3 });
         this.drawButtons(ctx);
       }
     },
@@ -974,7 +986,7 @@
         UI().text(ctx, st.name, tx, y + Bs * 0.32, { size: 13 * u, weight: 900, spacing: 1, align: al, color: st.light });
         UI().text(ctx, '★ ' + pts + (cup.cup ? '   Σ ' + (cup.totals[st.id] + pts) : ''), tx, y + Bs * 0.66, { size: 14 * u, weight: 900, align: al, color: '#ffe08a' });
         if (here && G.input.lastDevice === 'keyboard' && mine.length > 1) UI().text(ctx, 'KEY ' + st.keyName, tx, y + Bs * 0.94, { size: 11 * u, weight: 800, align: al, color: '#c8d4ff', shadow: false });
-        else if (this.net && human && !here) UI().text(ctx, 'NETT', tx, y + Bs * 0.94, { size: 10 * u, weight: 800, align: al, color: '#c8d4ff', shadow: false });
+        else if (this.net && human && !here) UI().text(ctx, KAL.t('NETT', 'ONLINE'), tx, y + Bs * 0.94, { size: 10 * u, weight: 800, align: al, color: '#c8d4ff', shadow: false });
       }
       // start banner and the latest news
       if (this.banner) {
@@ -984,7 +996,7 @@
       }
       if (this.ticker) {
         const t = this.ticker, a = t.t < 0.2 ? t.t / 0.2 : 1 - G.smooth((t.t - 1.8) / 0.6);
-        UI().text(ctx, t.text, W / 2, s.t + 92 * u, { size: 20 * u, weight: 900, align: 'center', spacing: 2, color: t.col, alpha: a, sd: 2 });
+        UI().text(ctx, t.text, W / 2, s.t + 92 * u, { size: UI().fitSize(ctx, t.text, 20 * u, W - 24 * u - t.text.length * 2, 900), weight: 900, align: 'center', spacing: 2, color: t.col, alpha: a, sd: 2 });
       }
     },
     drawResults(ctx) {
@@ -995,15 +1007,15 @@
       ctx.globalAlpha = k;
       UI().panel(ctx, P.x, P.y, P.w, P.h, 18 * u, 0.86);
       const w0 = res.rows[0];
-      UI().text(ctx, G.SEATS[w0.seat].name + ' VANT!', W / 2, P.y + 34 * u, { size: 28 * u, weight: 900, align: 'center', spacing: 2, color: G.SEATS[w0.seat].light });
-      UI().text(ctx, this.race.track.name + (cup.cup ? '  ·  RENN ' + (cup.k + 1) + ' AV 4' : ''), W / 2, P.y + 62 * u, { size: 12 * u, weight: 900, align: 'center', spacing: 2, color: '#a8b4e0', shadow: false });
+      UI().text(ctx, G.SEATS[w0.seat].name + KAL.t(' VANT!', ' WINS!'), W / 2, P.y + 34 * u, { size: 28 * u, weight: 900, align: 'center', spacing: 2, color: G.SEATS[w0.seat].light });
+      UI().text(ctx, this.race.track.name + (cup.cup ? '  ·  ' + RW.raceNo(cup.k + 1) : ''), W / 2, P.y + 62 * u, { size: 12 * u, weight: 900, align: 'center', spacing: 2, color: '#a8b4e0', shadow: false });
       const top = P.y + 84 * u, bottom = this.btnTop - 8 * u;
       const rowH = Math.min(52 * u, (bottom - top) / 4);
       const xs = { place: P.x + 30 * u, nisse: P.x + 60 * u, name: P.x + 110 * u, pts: P.x + P.w - 30 * u };
       const cPort = Math.max(P.x + P.w * 0.62, xs.pts - 150 * u), cMal = Math.max(P.x + P.w * 0.76, xs.pts - 100 * u);
       // header
-      UI().text(ctx, 'PORT', cPort, top - 4 * u, { size: 10 * u, weight: 900, align: 'center', spacing: 1.5, color: '#a8b4e0', shadow: false });
-      UI().text(ctx, 'MÅL', cMal, top - 4 * u, { size: 10 * u, weight: 900, align: 'center', spacing: 1.5, color: '#a8b4e0', shadow: false });
+      UI().text(ctx, KAL.t('PORT', 'GATES'), cPort, top - 4 * u, { size: 10 * u, weight: 900, align: 'center', spacing: 1.5, color: '#a8b4e0', shadow: false });
+      UI().text(ctx, KAL.t('MÅL', 'FINISH'), cMal, top - 4 * u, { size: 10 * u, weight: 900, align: 'center', spacing: 1.5, color: '#a8b4e0', shadow: false });
       UI().text(ctx, cup.cup ? 'Σ' : '★', xs.pts - 10 * u, top - 4 * u, { size: 11 * u, weight: 900, align: 'right', color: '#a8b4e0', shadow: false });
       const rows = cup.cup ? this.standings().map((seat) => res.rows.find((r) => r.seat === seat)) : res.rows;
       rows.forEach((r, i) => {
@@ -1015,8 +1027,8 @@
         ctx.drawImage(ic, xs.nisse - 22 * u, cy - 11 * u, 44 * u, 22 * u);
         ctx.fillStyle = st.col; ctx.beginPath(); ctx.arc(xs.nisse + 26 * u, cy, 6 * u, 0, TAU); ctx.fill();
         UI().text(ctx, st.name, xs.name, cy - 7 * u, { size: 16 * u, weight: 900, color: st.light });
-        const who = !this.cfg.humans[r.seat] ? ' · CPU' : this.net && this.mine.indexOf(r.seat) >= 0 ? ' · DEG' : '';
-        const sub = G.SLEDS[r.sled].name + who + (cup.cup ? '   ' + r.place + '. i mål' : '');
+        const who = !this.cfg.humans[r.seat] ? ' · CPU' : this.net && this.mine.indexOf(r.seat) >= 0 ? KAL.t(' · DEG', ' · YOU') : '';
+        const sub = G.SLEDS[r.sled].name + who + (cup.cup ? '   ' + KAL.t(r.place + '. i mål', 'finished ' + ord(r.place)) : '');
         UI().text(ctx, sub, xs.name, cy + 10 * u, { size: UI().fitSize(ctx, sub, 11 * u, cPort - xs.name - 22 * u, 800), weight: 800, color: '#a8b4e0', shadow: false });
         UI().text(ctx, r.gates ? '+' + r.gates : '–', cPort, cy, { size: 16 * u, weight: 900, align: 'center', color: '#ffe08a' });
         UI().text(ctx, r.fin ? '+' + r.fin : '–', cMal, cy, { size: 16 * u, weight: 900, align: 'center', color: '#ffe08a' });
@@ -1036,7 +1048,8 @@
       const P = this.panel;
       UI().panel(ctx, P.x, P.y, P.w, P.h, 18 * u, 0.8);
       const order = this.standings();
-      UI().text(ctx, 'MESTER: ' + G.SEATS[order[0]].name + '!', W / 2, P.y + 36 * u, { size: 30 * u, weight: 900, align: 'center', spacing: 2, color: G.SEATS[order[0]].light });
+      const champ = KAL.t('MESTER: ', 'CHAMPION: ') + G.SEATS[order[0]].name + '!';
+      UI().text(ctx, champ, W / 2, P.y + 36 * u, { size: UI().fitSize(ctx, champ, 30 * u, P.w - 40 * u, 900), weight: 900, align: 'center', spacing: 2, color: G.SEATS[order[0]].light });
       // the podium: 2 - 1 - 3
       const base = this.btnTop - 26 * u, sw = Math.min(150 * u, (P.w - 60 * u) / 3);
       const steps = [[1, -sw, 70], [0, 0, 110], [2, sw, 45]];
@@ -1063,7 +1076,8 @@
     drawWait(ctx, P) {
       const u = G.u, b = this.buttons[0], a = 0.6 + 0.4 * Math.sin(this.overT * 3);
       const x = b.x + b.w + (P.x + P.w - 24 * u - b.x - b.w) / 2;
-      UI().text(ctx, 'VERTEN VELGER HVA NÅ …', x, b.y + b.h / 2, { size: UI().fitSize(ctx, 'VERTEN VELGER HVA NÅ …', 14 * u, P.x + P.w - b.x - b.w - 40 * u, 900), weight: 900, align: 'center', color: '#c8d4ff', alpha: a, shadow: false });
+      const wait = KAL.t('VERTEN VELGER HVA NÅ …', 'THE HOST PICKS WHAT’S NEXT …');
+      UI().text(ctx, wait, x, b.y + b.h / 2, { size: UI().fitSize(ctx, wait, 14 * u, P.x + P.w - b.x - b.w - 40 * u, 900), weight: 900, align: 'center', color: '#c8d4ff', alpha: a, shadow: false });
     },
     updateFireworks(dt) {
       const W = G.W, H = G.H;

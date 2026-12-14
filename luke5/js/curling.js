@@ -19,7 +19,9 @@
   const C = G.CURL, V3 = G.v3, UI = G.ui;
   const TEAMS = [{ name: 'RØD', col: '#ff4a3a', dim: '#a8281e', rgb: [0.85, 0.08, 0.06] }, { name: 'GUL', col: '#ffcc22', dim: '#a8841a', rgb: [0.98, 0.78, 0.05] }];
   const W2 = (x, y, h) => [x, h || 0, -y];
-  const SHOTNAME = { draw: 'PLASSERING', guard: 'GARD', hit: 'UTSLAG', roll: 'UTSLAG OG RULL', peel: 'PEEL', freeze: 'FRYS', tap: 'DYTT', raise: 'DYTT OPP', double: 'DOBBELT UTSLAG', around: 'RUNDT GARDEN', away: 'KAST BORT' };
+  // (the team names above also go on the scoreboard in the hall, so they stay Norwegian; the HUD has its own)
+  const KT = (no, en) => KAL.t(no, en), PLAYER = KT('SPILLER ', 'PLAYER ');
+  const SHOTNAME = { draw: KT('PLASSERING', 'DRAW'), guard: KT('GARD', 'GUARD'), hit: KT('UTSLAG', 'TAKE-OUT'), roll: KT('UTSLAG OG RULL', 'HIT AND ROLL'), peel: 'PEEL', freeze: KT('FRYS', 'FREEZE'), tap: KT('DYTT', 'TAP-BACK'), raise: KT('DYTT OPP', 'RAISE'), double: KT('DOBBELT UTSLAG', 'DOUBLE TAKE-OUT'), around: KT('RUNDT GARDEN', 'COME-AROUND'), away: KT('KAST BORT', 'THROW-AWAY') };
   const LEVELS = ['lett', 'middels', 'vanskelig'];
   const STORE_SETUP = 'curl_setup', STORE_REC = 'curl_records';
 
@@ -79,7 +81,7 @@
     // ---------- setup ----------
     seatsFromCfg() {
       const c = this.cfg, seats = [];
-      for (let i = 0; i < c.n; i++) seats.push({ name: 'SPILLER ' + (i + 1), team: c.teams[i] || 0, human: true });
+      for (let i = 0; i < c.n; i++) seats.push({ name: PLAYER + (i + 1), team: c.teams[i] || 0, human: true });
       const humanTeams = new Set(seats.map((s) => s.team));
       if (humanTeams.size === 1) seats.push({ name: 'CPU', team: 1 - seats[0].team, human: false });
       return seats;
@@ -94,7 +96,7 @@
       this.cpu = [0, 1].map((t) => this.seats.some((s) => s.team === t && s.human) ? null : new C.Skip(this.level, this.m.ice, seed + t * 101));
       this.reader = new C.Reader(this.m.ice.nominal(), 0.5);
       this.lastHuman = -1; this.buttonsHit = 0; this.log = [];
-      this.names = [0, 1].map((t) => { const h = this.seats.filter((s) => s.team === t); return h.length === 1 && h[0].human && this.seats.filter((s) => s.human).length > 1 ? h[0].name.replace('SPILLER ', 'S') : TEAMS[t].name; });
+      this.names = [0, 1].map((t) => { const h = this.seats.filter((s) => s.team === t); return h.length === 1 && h[0].human && this.seats.filter((s) => s.human).length > 1 ? h[0].name.replace(PLAYER, 'S') : TEAMS[t].name; });
       G.CR.updateBoard(this.m, [TEAMS[0].name, TEAMS[1].name]);
       this.setState('intro');
       if (G.curlAudio) G.curlAudio.init();
@@ -233,9 +235,9 @@
       const great = this.special || removedOpp >= 2 || (this.bigHit > 1.8 && res.removed.length >= 1 && s.state[id] === 1 && Math.hypot(fx, fy) < C.HOUSE) || (rating === 4 && this.hits >= 3);
       this.great = great && !this.demo;
       this.settleInfo = { res, rating, removedOpp, fgz: res.fgz, hog: res.hog };
-      if (res.fgz) this.say('FRISONE! STEINEN TAS UT', '#ffd36a', 2.4);
-      else if (res.hog) this.say('KOM IKKE OVER HOGLINJA', '#ffb0a0', 2);
-      else if (removedOpp >= 2) this.say(removedOpp >= 3 ? 'TRIPPEL!' : 'DOBBEL!', TEAMS[res.team].col, 2.2, true);
+      if (res.fgz) this.say(KT('FRISONE! STEINEN TAS UT', 'FREE GUARD ZONE! STONE REMOVED'), '#ffd36a', 2.4);
+      else if (res.hog) this.say(KT('KOM IKKE OVER HOGLINJA', 'DID NOT CROSS THE HOG LINE'), '#ffb0a0', 2);
+      else if (removedOpp >= 2) this.say(removedOpp >= 3 ? KT('TRIPPEL!', 'TRIPLE!') : KT('DOBBEL!', 'DOUBLE!'), TEAMS[res.team].col, 2.2, true);
       if (this.special === 'sing') this.sing();
       this.cheer = Math.max(this.cheer, great ? 1 : rating >= 3 ? 0.5 : 0.15);
       G.CR.updateBoard(m, [TEAMS[0].name, TEAMS[1].name]);
@@ -297,7 +299,7 @@
     // ---------- scripted scenes for the capture tools (deterministic) ----------
     scenario(name, p) {
       const seed = +p.seed || 11;
-      const seats = [{ name: 'SPILLER 1', team: 0, human: true }, { name: 'SPILLER 2', team: 1, human: true }];
+      const seats = [{ name: PLAYER + 1, team: 0, human: true }, { name: PLAYER + 2, team: 1, human: true }];
       this.start({ seats, ends: 4, stones: 8, level: 'vanskelig', assist: p.assist || 'full', seed });
       const m = this.m;
       m.ice = new C.Ice({ T: 24, curl: 1.15, asym: 0.04, fall: 0.05, map: 1, noise: 1, seed });
@@ -335,14 +337,14 @@
     resetSweep() { this.swPos = [null, null]; this.sweepers = new C.Sweepers(); this.rub = 0; this.sweepFx = 0; this.strokes = [0, 0]; this.brushPh = [0, 0]; },
     say(text, col, dur, big) { this.msgs.push({ text, col: col || '#fff', t: 0, dur: dur || 1.6, big: !!big }); if (this.msgs.length > 3) this.msgs.shift(); },
     call(word) {
-      const txt = { HARD: 'HARD!', WHOA: 'WHOA!', JA: 'JA!' }[word];
+      const txt = { HARD: 'HARD!', WHOA: 'WHOA!', JA: KT('JA!', 'YES!') }[word];
       this.calls.push({ text: txt, t: 0, team: this.m.team() });
       if (this.calls.length > 2) this.calls.shift();
       if (G.curlAudio) G.curlAudio.call(word, 0.15, word === 'WHOA' ? 165 : 180);
     },
     sing() {
-      this.say('ISEN SYNGER', '#a8ffd8', 4.5, true);
-      this.say('RETT PÅ KNAPPEN', '#ffffff', 4.5);
+      this.say(KT('ISEN SYNGER', 'THE ICE SINGS'), '#a8ffd8', 4.5, true);
+      this.say(KT('RETT PÅ KNAPPEN', 'RIGHT ON THE BUTTON'), '#ffffff', 4.5);
       this.storm = 1.6; this.waveT = 0;
       if (G.curlAudio) G.curlAudio.sing();
       this.cheer = 1;
@@ -411,7 +413,7 @@
         const t0 = performance.now();
         let r;
         do { r = this.think.next(); } while (!r.done && performance.now() - t0 < 7);
-        if (r.done) { this.plan = this.cpu[this.m.team()].plan; this.think = null; this.say(SHOTNAME[this.plan.type] || 'PLASSERING', TEAMS[this.m.team()].col, 2.2); }
+        if (r.done) { this.plan = this.cpu[this.m.team()].plan; this.think = null; this.say(SHOTNAME[this.plan.type] || SHOTNAME.draw, TEAMS[this.m.team()].col, 2.2); }
       }
       // the skip's broom moves to the plan
       if (this.plan) { this.aim.broom = G.damp(this.aim.broom, this.plan.shot.broom, 4, dt); this.aim.turn = this.plan.shot.turn; }
@@ -792,7 +794,7 @@
         let pick = a.hist[a.hist.length - 1];
         for (let i = a.hist.length - 1; i >= 0; i--) { if (tUp - a.hist[i][0] >= 60) { pick = a.hist[i]; break; } pick = a.hist[i]; }
         if (pick) this.applyPull(pick[1], pick[2]);
-        if (a.w < 0.03) { a.w = a.w0; a.broom = a.b0; a.dirty = true; this.say('AVBRUTT', '#c8d0e8', 0.9); return; }
+        if (a.w < 0.03) { a.w = a.w0; a.broom = a.b0; a.dirty = true; this.say(KT('AVBRUTT', 'CANCELLED'), '#c8d0e8', 0.9); return; }
         this.predict();
         this.throwShot(this.shotFromAim(), true);
         return;

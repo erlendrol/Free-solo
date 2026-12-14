@@ -194,7 +194,7 @@
   // in visit[] are landed on in order, then the finish pad (the home pad unless finish is given).
   const LEVELS = [
     {
-      id: 'provetur', name: 'PRØVETUREN', place: 'Møllenberg', fuel: 70, par: [48, 70, 110],
+      id: 'provetur', name: KAL.t('PRØVETUREN', 'TEST FLIGHT'), place: 'Møllenberg', fuel: 70, par: [48, 70, 110],
       wind: { base: 0, gust: 0.4, hk: 0.01 }, sky: { aur: 0.9, snow: 0.5, fog: 1 }, bg: { cathedral: [220, -260], tower: [-120, -420] },
       bounds: [-40, 225, 62], visit: ['A', 'B'], teach: true,
       build(B) {
@@ -216,7 +216,7 @@
       },
     },
     {
-      id: 'pipa', name: 'FØRSTE PAKKE', place: 'Møllenberg', fuel: 70, par: [45, 65, 100],
+      id: 'pipa', name: KAL.t('FØRSTE PAKKE', 'FIRST PARCEL'), place: 'Møllenberg', fuel: 70, par: [45, 65, 100],
       wind: { base: 0.3, gust: 0.6, hk: 0.01 }, sky: { aur: 1, snow: 0.6, fog: 1 }, bg: { cathedral: [180, -260], tower: [-100, -420] },
       bounds: [-40, 150, 60], teach: true,
       build(B) {
@@ -236,7 +236,7 @@
       },
     },
     {
-      id: 'bakklandet', name: 'BRYGGENE', place: 'Bakklandet', fuel: 140, par: [95, 135, 200],
+      id: 'bakklandet', name: KAL.t('BRYGGENE', 'THE WHARVES'), place: 'Bakklandet', fuel: 140, par: [95, 135, 200],
       wind: { base: -0.5, gust: 1.2, hk: 0.012 }, sky: { aur: 1.2, snow: 0.5, fog: 1 }, bg: { bridge: [10, -75], cathedral: [-60, -300] },
       bounds: [-55, 215, 70],
       build(B) {
@@ -267,7 +267,7 @@
       },
     },
     {
-      id: 'juletreet', name: 'JULETREET', place: 'Torvet', fuel: 150, par: [80, 115, 170],
+      id: 'juletreet', name: KAL.t('JULETREET', 'CHRISTMAS TREE'), place: 'Torvet', fuel: 150, par: [80, 115, 170],
       wind: { base: 0.6, gust: 1, hk: 0.012 }, sky: { aur: 0.8, snow: 0.7, fog: 1 }, bg: { cathedral: [120, -230], tower: [320, -500] },
       bounds: [-100, 260, 80],
       build(B) {
@@ -291,7 +291,7 @@
       },
     },
     {
-      id: 'stjerna', name: 'STJERNA', place: 'Torvet', fuel: 160, par: [95, 135, 200],
+      id: 'stjerna', name: KAL.t('STJERNA', 'THE STAR'), place: 'Torvet', fuel: 160, par: [95, 135, 200],
       wind: { base: -1, gust: 1.6, hk: 0.015 }, sky: { aur: 1.1, snow: 0.8, fog: 1 }, bg: { cathedral: [120, -230], tower: [320, -500] },
       bounds: [-100, 260, 80],
       build(B) {
@@ -315,7 +315,7 @@
       },
     },
     {
-      id: 'domen', name: 'DOMEN', place: 'Nidarosdomen', fuel: 170, par: [100, 145, 215],
+      id: 'domen', name: KAL.t('DOMEN', 'THE CATHEDRAL'), place: 'Nidarosdomen', fuel: 170, par: [100, 145, 215],
       wind: { base: -1, gust: 2, hk: 0.013 }, sky: { aur: 1.4, snow: 0.6, fog: 1 }, bg: { tower: [300, -520] },
       bounds: [-80, 290, 118],
       build(B) {
@@ -336,7 +336,7 @@
       },
     },
     {
-      id: 'solsiden', name: 'KAIA', place: 'Solsiden', fuel: 170, par: [120, 170, 250],
+      id: 'solsiden', name: KAL.t('KAIA', 'THE QUAY'), place: 'Solsiden', fuel: 170, par: [120, 170, 250],
       wind: { base: 1.2, gust: 1.6, hk: 0.015 }, sky: { aur: 1, snow: 0.5, fog: 1 }, bg: { cathedral: [-140, -330], tower: [160, -480] },
       bounds: [-100, 250, 80],
       build(B) {
@@ -361,7 +361,7 @@
       },
     },
     {
-      id: 'tyholt', name: 'TÅRNET', place: 'Tyholt', fuel: 260, par: [120, 170, 250],
+      id: 'tyholt', name: KAL.t('TÅRNET', 'THE TOWER'), place: 'Tyholt', fuel: 260, par: [120, 170, 250],
       wind: { base: -0.6, gust: 1.6, hk: 0.012 }, sky: { aur: 1.5, snow: 0.6, fog: 0.9 }, bg: { cathedral: [-150, -300] },
       bounds: [-70, 320, 200],
       build(B) {
@@ -387,7 +387,7 @@
       },
     },
     {
-      id: 'graakallen', name: 'FJELLET', place: 'Gråkallen', fuel: 260, par: [130, 185, 270],
+      id: 'graakallen', name: KAL.t('FJELLET', 'THE MOUNTAIN'), place: 'Gråkallen', fuel: 260, par: [130, 185, 270],
       wind: { base: -1.8, gust: 2.6, hk: 0.008 }, sky: { aur: 0.5, snow: 2.2, fog: 2.2, storm: 1 }, bg: { city: true },
       bounds: [-50, 370, 175], finish: 'S',
       build(B) {
@@ -407,7 +407,7 @@
       },
     },
     {
-      id: 'midnatt', name: 'MIDNATT', place: 'Hele byen', fuel: 200, par: [190, 260, 380],
+      id: 'midnatt', name: KAL.t('MIDNATT', 'MIDNIGHT'), place: KAL.t('Hele byen', 'The whole town'), fuel: 200, par: [190, 260, 380],
       wind: { base: -0.8, gust: 1.8, hk: 0.015 }, sky: { aur: 1.7, snow: 0.8, fog: 1 }, bg: { cathedral: [330, -210], tower: [560, -520], bridge: [175, -70] },
       bounds: [-40, 640, 90], finish: 'F', final: true,
       build(B) {

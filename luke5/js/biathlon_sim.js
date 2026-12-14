@@ -33,15 +33,15 @@
     if (!isFinite(s)) return '--';
     s = Math.max(0, s);
     const m = Math.floor(s / 60), r = s - m * 60;
-    const rs = tenths === false ? String(Math.floor(r)).padStart(2, '0') : (Math.floor(r * 10) / 10).toFixed(1).padStart(4, '0').replace('.', ',');
+    const rs = tenths === false ? String(Math.floor(r)).padStart(2, '0') : (Math.floor(r * 10) / 10).toFixed(1).padStart(4, '0').replace('.', KAL.t(',', '.'));
     return m + ':' + rs;
   };
   BI.fmtBehind = function (d) {
     if (!isFinite(d)) return '';
-    if (Math.abs(d) < 0.05) return '±0,0';
+    if (Math.abs(d) < 0.05) return KAL.t('±0,0', '±0.0');
     const sg = d < 0 ? '−' : '+';
     d = Math.abs(d);
-    if (d < 60) return sg + (Math.floor(d * 10) / 10).toFixed(1).replace('.', ',');
+    if (d < 60) return sg + (Math.floor(d * 10) / 10).toFixed(1).replace('.', KAL.t(',', '.'));
     return sg + BI.fmtTime(d);
   };
 
@@ -454,7 +454,7 @@
     { id: 'tolliver', name: 'MASON TOLLIVER', nat: 'USA', ski: 0.89, we: 1.0, sp: 0.72, ss: 0.6, spd: 0.65, pace: 'fast', tag: '' },
     { id: 'garneau', name: 'LOUIS GARNEAU-PRÉ', nat: 'CAN', ski: 0.88, we: 0.95, sp: 0.78, ss: 0.62, spd: 0.55, pace: 'even', tag: '' },
   ];
-  BI.PLAYER = { id: 'you', name: 'DU', nat: 'NOR', ski: 1.0, we: 1.0, player: true };
+  BI.PLAYER = { id: 'you', name: KAL.t('DU', 'YOU'), nat: 'NOR', ski: 1.0, we: 1.0, player: true };
   BI.LEVELS = { lett: { ski: -0.045, shoot: -0.16, wind: 0.6 }, middels: { ski: 0, shoot: 0, wind: 1 }, vanskelig: { ski: 0.03, shoot: 0.08, wind: 1.2 } };
   BI.BASE_CP = 350; BI.BASE_W = 21000;
   BI.UP = [4.0, 3.0];     // getting up / rifle on the back after the last shot (prone, standing)

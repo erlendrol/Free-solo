@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="no">
+<head><meta charset="utf-8"><title>heimover på nett – test</title>
+<style>body{background:#111;color:#cfe;font:13px monospace;margin:0} #fr{display:flex;flex-wrap:wrap;gap:4px} iframe{width:480px;height:300px;border:0} pre{margin:6px}</style>
+</head>
+<body>
+<div id="fr"></div>
+<pre id="out">kjører …</pre>
+<script>
+// PÅ NETT in Heimover, end to end in one page: a host and guests (each its own copy of the game in a frame) make and
+// join a room through the brokers, everyone picks a car, the host picks the leg, and every car drives the whole leg
+// with the 'good' bot (through the same path as fingers on the screen: the scene's steering step). Measured: how far
+// the cars drawn on each copy are from where they really were at that moment (they are drawn "now": the last message
+// carried forward), that the start is in step, that everyone gets the same result, names and cars. Then a rematch, a
+// guest leaving in the middle (?leave), and the host closing the room.
+// Open /luke4/tools/race_net_test.html (?n=1..3 guests, ?leg=mjosa, ?lang=en, ?traffic=0).
+// As over the internet: ?lag=60&jitter=40&loss=0.03 (every message waits lag + 0..jitter ms on its way, each hop; the
+// position messages are lost now and then). window.result = { ok, lines }.
+const P = new URLSearchParams(location.search), NG = +(P.get('n') || 2), LEAVE = P.has('leave'), LEG = P.get('leg') || 'mjosa';
+const LAG = +(P.get('lag') || 0), JIT = +(P.get('jitter') || 0), LOSS = +(P.get('loss') || 0), TRAFFIC = P.get('traffic') !== '0';
+const out = document.getElementById('out'), lines = [], t0 = performance.now();
+const log = (s) => { lines.push(((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  ' + s); out.textContent = lines.join('\n'); };
+let fails = 0;
+const check = (ok, what) => { log((ok ? 'OK   ' : 'FEIL ') + what); if (!ok) fails++; return ok; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(f, ms) { const t = performance.now(); while (performance.now() - t < (ms || 10000)) { try { if (f()) return true; } catch (e) { /* not yet */ } await wait(100); } return false; }
+const LANG = P.get('lang');
+const NAMES = ['VERTEN', 'Åsmund-Ødegård', 'kari', 'Ola <b>'];
+function frame(k) {
+  const f = document.createElement('iframe');
+  f.src = '../index.html?who=' + k + (LANG ? '&lang=' + LANG : '');
+  document.getElementById('fr').appendChild(f);
+  return f;
+}
+const btn = (sc, ...labels) => sc.buttons.find((b) => labels.indexOf(typeof b.label === 'function' ? b.label() : b.label) >= 0);
+function slowNet(W) {
+  const proto = W.RTCDataChannel.prototype, send = proto.send;
+  proto.send = function (d) {
+    if (this.readyState !== 'open') return send.call(this, d);
+    if (!this.ordered && Math.random() < LOSS) return;
+    const now = performance.now();
+    let at = now + LAG + Math.random() * JIT;
+    if (this.ordered) at = this._due = Math.max(at, this._due || 0);
+    setTimeout(() => { if (this.readyState === 'open') try { send.call(this, d); } catch (e) { /* closed */ } }, at - now);
+  };
+}
+const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
+
+// every device's own car is driven by the bot (instead of fingers: the scene's own steering step)
+function autoplay(W) {
+  const G = W.G, sc = G.scenes.netDrive, up = sc.update;
+  sc.update = function (dt) { this._dt = dt; return up.call(this, dt); };
+  sc.steerInput = function () {
+    if (!this._bot || this._bot.d !== this.d) this._bot = new G.Bot(this.d, { skill: 'good', seed: 7 });
+    this._bot.update(this._dt || 1 / 60);
+  };
+}
+
+(async () => {
+  const hf = frame(0), gfs = [...Array(NG)].map((_, i) => frame(i + 1));
+  const all = [hf, ...gfs];
+  // a name per copy (the calendar's), set before the game reads it
+  check(await until(() => all.every((f) => f.contentWindow.G && f.contentWindow.G.scene && f.contentWindow.G.scenes.netLobby), 30000), 'alle kopiene av spillet lastet');
+  all.forEach((f, k) => { const K = f.contentWindow.KAL; K.name = NAMES[k]; K.NAME = NAMES[k].toLocaleUpperCase(); f.contentWindow.G.settings.car = k % 4; });
+  const H = hf.contentWindow.G, Gs = gfs.map((f) => f.contentWindow.G);
+  if (LAG || JIT || LOSS) { for (const f of all) slowNet(f.contentWindow); log('     treg linje: ' + LAG + ' ms + 0–' + JIT + ' ms per strekning, ' + (LOSS * 100).toFixed(0) + ' % av posisjonsmeldingene forsvinner'); }
+  H.setScene('netLobby', {});
+  H.scene.makeRoom();
+  check(await until(() => H.raceNet && H.raceNet.open(), 15000), 'verten åpnet rom ' + (H.raceNet && H.raceNet.code));
+  const code = H.raceNet.code;
+  for (const g of Gs) { g.setScene('netLobby', {}); g.scene.go('code'); for (const d of code) g.scene.digit(d); }
+  check(await until(() => Gs.every((g) => g.raceNet && g.raceNet.status === 'lobby' && g.scene.view === 'guest'), 25000), 'alle gjestene er i lobbyen (' + ((performance.now() - t0) / 1000).toFixed(1) + ' s)');
+  const N = H.raceNet;
+  check(N.seats.filter((s) => s.kind === 'guest').length === NG, 'verten har ' + NG + ' gjest(er): ' + N.seats.map((s) => s.kind).join(' '));
+  // names and cars reach the host and everyone else
+  check(await until(() => Gs.every((g, k) => N.seats[g.raceNet.me].name === NAMES[k + 1].replace(/[<>]/g, '').trim().toLocaleUpperCase() && N.seats[g.raceNet.me].car === g.CARS[(k + 1) % 4].id), 5000), 'verten har gjestenes navn og biler: ' + N.seats.map((s) => s.name + '/' + s.car).join(', '));
+  // the host picks the leg and traffic, and makes every free seat a CPU driver
+  while (N.leg !== LEG) N.setLeg(1);
+  if (N.traffic !== TRAFFIC) N.setTraffic();
+  for (let i = 1; i < 4; i++) if (N.seats[i].kind === 'off') N.toggle(i);
+  check(await until(() => Gs.every((g) => g.raceNet.leg === LEG && g.raceNet.seats.every((s, i) => s.kind === N.kind(N.seats[i]) && s.name === N.seats[i].name)), 3000), 'gjestene ser etappen (' + LEG + '), plassene og navnene');
+  // a guest changes car in the lobby: the others see it
+  const g0 = Gs[0], before = N.seats[g0.raceNet.me].car;
+  g0.scene.nextCar();
+  check(await until(() => N.seats[g0.raceNet.me].car !== before && Gs.every((g) => g.raceNet.seats[g0.raceNet.me].car === N.seats[g0.raceNet.me].car), 3000), 'en gjest byttet bil i lobbyen: alle ser det (' + before + ' → ' + N.seats[g0.raceNet.me].car + ')');
+  for (const f of all) autoplay(f.contentWindow);
+  btn(H.scene, 'KJØR!', 'DRIVE!').action();
+  check(await until(() => Gs.every((g) => g.sceneName === 'netDrive' && g.scenes.netDrive.d), 5000), 'alle gikk til løpet');
+  const hs = H.scenes.netDrive, gs = Gs.map((g) => g.scenes.netDrive);
+  check(gs.every((s) => s.d.track.legIds[0] === LEG && s.finZ === hs.finZ), 'samme etappe overalt (mål ved ' + hs.finZ + ' m)');
+  // the grid: nobody on top of anyone
+  const grid = [[hs.me, hs.d.p.z, hs.d.p.x]].concat(hs.seats.filter((s) => s.d).map((s) => [s.i, s.d.p.z, s.d.p.x]), gs.map((s) => [s.me, s.d.p.z, s.d.p.x]));
+  let clash = 0;
+  for (const a of grid) for (const b of grid) if (a[0] < b[0] && Math.abs(a[1] - b[1]) < 4.4 && Math.abs(a[2] - b[2]) < 1.85) clash++;
+  check(clash === 0, 'startoppstilling uten overlapp: ' + grid.map((g) => g[0] + '@' + g[1] + '/' + g[2].toFixed(1)).join(' '));
+  // the start: within a frame or two of each other
+  const goAt = [];
+  check(await until(() => { all.forEach((f, k) => { const s = f.contentWindow.G.scenes.netDrive; if (s.d.state !== 'count' && goAt[k] == null) goAt[k] = H.raceNet.room.now(); }); return goAt.filter((x) => x != null).length === all.length; }, 9000), 'nedtellingen gikk ut overalt');
+  const spread = Math.max(...goAt) - Math.min(...goAt);
+  check(spread < 250, 'startet i takt (forskjell ' + spread.toFixed(0) + ' ms)');
+  // where everyone really was (host clock), and where the copies draw them
+  const truth = [[], [], [], []], errs = [], errX = [];
+  const tRun = performance.now();
+  let tagsSeen = 0;
+  const watch = setInterval(() => {
+    const T = H.raceNet.room.now();
+    const put = (i, p) => { truth[i].push([T, p.z, p.x]); if (truth[i].length > 600) truth[i].shift(); };
+    put(0, hs.d.p);
+    for (const s of hs.seats) if (s.d) put(s.i, s.d.p);
+    for (const s of gs) if (s.d) put(s.me, s.d.p);
+    const look = (sc, Tn) => {
+      for (const s of sc.seats) {
+        if (s.i === sc.me || !s.vis || s.d || s.finAt || s.left) continue;
+        const tr = truth[s.i];
+        let k = tr.length - 1;
+        while (k > 0 && tr[k][0] > Tn) k--;
+        const a = tr[k], b = tr[k + 1];
+        if (!a) continue;
+        const f = b ? (Tn - a[0]) / Math.max(1, b[0] - a[0]) : 0;
+        const z = b ? a[1] + (b[1] - a[1]) * f : a[1], x = b ? a[2] + (b[2] - a[2]) * f : a[2];
+        errs.push(Math.abs(s.vis.z - z)); errX.push(Math.abs(s.vis.x - x));
+      }
+    };
+    if (hs.phase === 'race') look(hs, T);
+    gs.forEach((s, k) => { if (s.phase === 'race' && Gs[k].raceNet) look(s, Gs[k].raceNet.room.now()); });
+    if (H.render.ghostScr.size) tagsSeen++;
+  }, 16);
+  if (LEAVE) {
+    await wait(30000);
+    const gl = Gs[NG - 1], seat = gl.raceNet.me;
+    gl.scenes.netDrive.N.close(); gl.setScene('netLobby', {});
+    check(await until(() => hs.seats[seat].left && gs.slice(0, NG - 1).every((s) => s.seats[seat].left), 8000), 'en gjest forlot løpet: verten og de andre fikk vite det');
+  }
+  const keep = gs.filter((s, i) => !(LEAVE && i === NG - 1));
+  check(await until(() => hs.phase === 'over' && keep.every((s) => s.phase === 'over'), 260000), 'løpet ble ferdig overalt (' + ((performance.now() - tRun) / 1000).toFixed(0) + ' s)');
+  clearInterval(watch);
+  const rows = (sc) => sc.result.map((r) => r.i + ':' + r.place + ':' + (r.time == null ? (r.left ? 'ute' : '-') : r.time.toFixed(2))).join(' ');
+  log('     resultat hos verten: ' + rows(hs) + '   (' + hs.result.map((r) => hs.seats[r.i].name + '/' + hs.seats[r.i].car).join(', ') + ')');
+  keep.forEach((s, k) => check(rows(s) === rows(hs), 'gjest ' + (k + 1) + ' har samme resultat som verten'));
+  check(hs.result.filter((r) => r.time != null).length === hs.result.filter((r) => !r.left).length, 'alle som ble med til slutt kom i mål');
+  log('     de andre slik kopiene viser dem, mot der de var: ' + errs.length + ' målinger; langs veien snitt ' + (errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length)).toFixed(2) + ' m, p90 ' + q(errs, 0.9).toFixed(2) + ' m, p99 ' + q(errs, 0.99).toFixed(2) + ' m, maks ' + Math.max(0, ...errs).toFixed(2) + ' m; sideveis p90 ' + q(errX, 0.9).toFixed(2) + ' m');
+  check(errs.length > 500 && q(errs, 0.9) < (LAG ? 3 : 1.5), 'de andre vises nær der de faktisk er (p90 langs veien under ' + (LAG ? 3 : 1.5) + ' m)');
+  check(tagsSeen > 50, 'de andres biler ble tegnet på skjermen hos verten (' + tagsSeen + ' ganger)');
+  // a rematch
+  const first = hs.result;
+  btn(hs, 'OMKAMP', 'REMATCH').action();
+  check(await until(() => hs.result !== first && hs.phase === 'count' && keep.every((s) => s.phase === 'count' && s.result == null), 6000), 'omkamp: neste løp startet hos alle');
+  const z0 = [hs, ...keep].map((s) => s.d.p.z);
+  await wait(8000);
+  const moved = [hs, ...keep].map((s, k) => s.d.p.z - z0[k]);
+  check(moved.every((m) => m > 10), 'omkampen er i gang (kjørt ' + moved.map((m) => m.toFixed(0)).join(' / ') + ' m)');
+  // the host closes the room
+  hs.openMenu(); btn(hs, 'STENG ROMMET', 'CLOSE THE ROOM').action();
+  check(await until(() => keep.every((s) => s.lost), 8000), 'verten stengte rommet: gjestene fikk beskjed');
+  log(fails ? fails + ' FEIL' : 'ALT OK');
+  window.result = { ok: !fails, lines };
+})();
+</script>
+</body>
+</html>

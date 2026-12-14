@@ -95,6 +95,17 @@
   G.font = {
     ADV: 6,
     has: (ch) => !!GLYPHS[ch],
+    // a typed name (the player's, from the calendar) in letters this font can draw: ÆØÅ stay, Ä/Ö -> Æ/Ø,
+    // other accents are dropped (É -> E), anything else without a glyph is left out; at most `max` characters
+    fold(text, max = 16) {
+      const MAP = { 'Ä': 'Æ', 'Ö': 'Ø', 'Ł': 'L', 'Đ': 'D', 'Ð': 'D', 'Þ': 'TH', 'Œ': 'OE', 'ẞ': 'SS' };
+      let out = '';
+      for (const ch of String(text || '').toUpperCase()) {
+        const s = ch === ' ' || (GLYPHS[ch] && ch !== '~') ? ch : MAP[ch] || ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        for (const b of s) if (b === ' ' || (GLYPHS[b] && b !== '~')) out += b;
+      }
+      return out.replace(/\s+/g, ' ').trim().slice(0, max).trim();
+    },
     width(text, scale = 1) {
       text = String(text);
       return text.length ? text.length * 6 * scale - scale : 0;

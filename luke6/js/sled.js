@@ -307,10 +307,10 @@
   };
   // the players' colours (duel and race): 1 red (the usual sleigh), 2 blue, 3 green, 4 purple
   G.PLAYERS = [
-    { name: 'RØD', css: '#ff6a5a', col: [1, 0.36, 0.3] },
-    { name: 'BLÅ', css: '#6aa8ff', col: [0.38, 0.62, 1] },
-    { name: 'GRØNN', css: '#6ee08a', col: [0.4, 0.9, 0.5] },
-    { name: 'LILLA', css: '#c98aff', col: [0.78, 0.52, 1] },
+    { name: KAL.t('RØD', 'RED'), css: '#ff6a5a', col: [1, 0.36, 0.3] },
+    { name: KAL.t('BLÅ', 'BLUE'), css: '#6aa8ff', col: [0.38, 0.62, 1] },
+    { name: KAL.t('GRØNN', 'GREEN'), css: '#6ee08a', col: [0.4, 0.9, 0.5] },
+    { name: KAL.t('LILLA', 'PURPLE'), css: '#c98aff', col: [0.78, 0.52, 1] },
   ];
   const PAL = [null, { body: [0.1, 0.24, 0.62], side: [0.05, 0.12, 0.36] }, { body: [0.08, 0.42, 0.16], side: [0.04, 0.24, 0.09] }, { body: [0.4, 0.12, 0.58], side: [0.23, 0.06, 0.34] }];
   // the rope: a unit segment along y (scaled each frame)

@@ -875,13 +875,14 @@
   });
 
   // ================= CREDITS =================
+  // the credits are English in both languages; the player's name from the calendar, in letters the font can draw
   const CREDITS = [
     ['NORDLYS', '#ffd36a', 2], ['A CHRISTMAS PINBALL', '#9cc4ff'], ['', ''],
     ['TABLE, CODE, PIXELS AND SOUND', '#8a92b8'], ['CLAUDE', '#ffffff'], ['', ''],
-    ['MADE IN DECEMBER 2026', '#8a92b8'], ['AS A CHRISTMAS PRESENT FOR', '#8a92b8'], ['ERLEND', '#ffd36a', 2], ['', ''],
+    ['MADE IN DECEMBER 2026', '#8a92b8'], ['AS A CHRISTMAS PRESENT FOR', '#8a92b8'], [G.font.fold(KAL.NAME) || 'YOU', '#ffd36a', 2], ['', ''],
     ['MUSIC', '#8a92b8'], ['MORKETID THEME - ORIGINAL', '#ffffff'], ['DECK THE HALLS - TRADITIONAL', '#ffffff'], ['GOOD KING WENCESLAS - TRADITIONAL', '#ffffff'], ['', ''],
     ['WITH A NOD TO', '#8a92b8'], ['THE AMIGA PINBALL TABLES OF 1992', '#ffffff'], ['A SKI JUMP, A BRIDGE AND A CATHEDRAL', '#ffffff'], ['IN A CERTAIN CITY BY THE NIDELVA', '#ffffff'], ['A CABIN, A STOUT AND A FOOTBALLER', '#ffffff'], ['', ''],
-    ['THANKS FOR PLAYING', '#7fe08a'], ['GOD JUL!', '#ff6070', 2],
+    ['THANKS FOR PLAYING', '#7fe08a'], [KAL.t('GOD JUL!', 'MERRY CHRISTMAS!'), '#ff6070', 2],
   ];
   G.scenes.credits = menuScene({
     enter() { this.y = 0; this.buttons = []; },

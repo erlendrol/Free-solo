@@ -19,7 +19,9 @@
     saveGhost(id, g) { G.store.set('ghost_' + id, g); },
   });
 
-  const cap = (C) => { const n = (C && G.DEFN[C.kind]) || 'lasten'; return n[0].toUpperCase() + n.slice(1); };
+  const cap = (C) => { const n = (C && G.DEFN[C.kind]) || G.LOADN; return n[0].toUpperCase() + n.slice(1); };
+  // "tid 1:02,3  ·  2 krasj +10 s" under a result
+  G.runDetail = (R) => KAL.t('tid ', 'time ') + G.fmtT(R.time) + (R.pen ? '  ·  ' + R.crashes + KAL.t(' krasj +', R.crashes === 1 ? ' crash +' : ' crashes +') + R.pen + ' s' : KAL.t('  ·  ingen krasj', '  ·  no crashes'));
   // o: { bot, camShift, col (a player's colour: duel and race), ghost (a ghost to fly against instead of the record),
   //      ghostCol, W + M (a world and a mission-like object made elsewhere: the race) }
   class Run {
@@ -44,7 +46,7 @@
       this.camO = { eye: [0, 0, 0], at: [0, 0, 0], fov: 42, near: 0.5, far: 4000 };
       // the ghost of the best run (sampled every 0.1 s)
       this.ghost = o.ghost !== undefined ? (G.settings.ghost ? o.ghost : null) : !o.bot && G.settings.ghost ? REC.ghost(this.W.id) : null;
-      this.crashSub = 'Tilbake til siste plattform  ·  +5 s';
+      this.crashSub = KAL.t('Tilbake til siste plattform  ·  +5 s', 'Back to the last platform  ·  +5 s');
       this.rec = []; this.recT = 0;
       this.beaconK = {};
       this.camShift = o.camShift || 0;
@@ -87,14 +89,14 @@
         case 'hook': {
           A.sfx('hook', { pan }); if (me) G.vibrate(20);
           const C = F.cargo.find((c) => c.id === e.id);
-          if (me && C) this.msg(cap(C) + ' er hektet på', { life: 1.6, key: 'hook', col: G.css(G.TAG[C.tag] || [1, 1, 1]) });
+          if (me && C) this.msg(cap(C) + KAL.t(' er hektet på', ' is hooked on'), { life: 1.6, key: 'hook', col: G.css(G.TAG[C.tag] || [1, 1, 1]) });
           break;
         }
         case 'cargoHit': A.sfx('cargo', { k: e.v / 4, pan }); break;
         case 'lost': {
           const C = F.cargo.find((c) => c.id === e.id);
-          if (e.why === 'broke') { A.sfx('broke', { pan }); this.fx.sparks(e.x, e.y, 30, 0, 2); if (me) this.msg(cap(C) + ' knuste!', { col: '#ff9a7a', sub: 'Du får en ny der den lå', life: 2.2 }); }
-          else if (e.why === 'water') { A.sfx('splash', { pan }); this.fx.splash(e.x, this.W.waterY(e.x) || e.y); if (me) this.msg('Plask! ' + ((C && G.DEFN[C.kind]) || 'lasten') + ' havnet i elva', { col: '#9ec8ff', life: 2 }); }
+          if (e.why === 'broke') { A.sfx('broke', { pan }); this.fx.sparks(e.x, e.y, 30, 0, 2); if (me) this.msg(cap(C) + KAL.t(' knuste!', ' broke!'), { col: '#ff9a7a', sub: KAL.t('Du får en ny der den lå', 'You get a new one where it was'), life: 2.2 }); }
+          else if (e.why === 'water') { A.sfx('splash', { pan }); this.fx.splash(e.x, this.W.waterY(e.x) || e.y); if (me) this.msg(KAL.t('Plask! ' + ((C && G.DEFN[C.kind]) || 'lasten') + ' havnet i elva', 'Splash! ' + cap(C) + ' fell in the river'), { col: '#9ec8ff', life: 2 }); }
           break;
         }
         case 'back': { const C = F.cargo.find((c) => c.id === e.id); if (C) this.fx.deliver(C.x, C.y, [1, 1, 1]); A.sfx('back'); break; }
@@ -103,13 +105,13 @@
           this.fx.deliver(e.x, e.y + (e.kind === 'chimney' ? 0.3 : 0.6), col);
           A.sfx('deliver', { chimney: e.kind === 'chimney', pan });
           this.flash = 1; this.flashP = [e.x, e.y + 1, 1.5]; this.flashC = col;
-          if (me) { G.vibrate([20, 40, 30]); this.msg(e.kind === 'chimney' ? 'RETT I PIPA!' : e.kind === 'top' ? 'STJERNA PÅ PLASS!' : 'LEVERT!', { big: true, col: G.css(col), sub: e.left > 0 ? e.left + ' igjen' : 'Alt er levert – ' + (this.W.visit.length ? 'videre!' : 'fly hjem!'), life: 2.2 }); }
+          if (me) { G.vibrate([20, 40, 30]); this.msg(e.kind === 'chimney' ? KAL.t('RETT I PIPA!', 'DOWN THE CHIMNEY!') : e.kind === 'top' ? KAL.t('STJERNA PÅ PLASS!', 'STAR IN PLACE!') : KAL.t('LEVERT!', 'DELIVERED!'), { big: true, col: G.css(col), sub: e.left > 0 ? e.left + KAL.t(' igjen', ' to go') : KAL.t('Alt er levert – ' + (this.W.visit.length ? 'videre!' : 'fly hjem!'), 'All delivered – ' + (this.W.visit.length ? 'onwards!' : 'fly home!')), life: 2.2 }); }
           this.doneVis[e.id] = 0;
           break;
         }
         case 'refuel': A.sfx('refuel'); break;
-        case 'star': this.fx.star(e.x, e.y); A.sfx('star'); if (me) { G.vibrate([15, 30, 15, 30, 15]); this.msg('★ GULLSTJERNE ★', { big: true, col: '#ffd36a', sub: 'Du fant den gjemte stjerna!', life: 2.6 }); } break;
-        case 'visit': if (me) this.msg(e.left > 0 ? 'Plattform ' + e.pad + ' – bra!' : 'Fint! Fly hjem igjen', { col: '#ffe6a8', life: 1.8 }); break;
+        case 'star': this.fx.star(e.x, e.y); A.sfx('star'); if (me) { G.vibrate([15, 30, 15, 30, 15]); this.msg(KAL.t('★ GULLSTJERNE ★', '★ GOLDEN STAR ★'), { big: true, col: '#ffd36a', sub: KAL.t('Du fant den gjemte stjerna!', 'You found the hidden star!'), life: 2.6 }); } break;
+        case 'visit': if (me) this.msg(e.left > 0 ? KAL.t('Plattform ' + e.pad + ' – bra!', 'Platform ' + e.pad + ' – nice!') : KAL.t('Fint! Fly hjem igjen', 'Nice! Now fly home'), { col: '#ffe6a8', life: 1.8 }); break;
         case 'crash': {
           const water = e.cause === 'water', fuel = e.cause === 'fuel';
           if (water) { this.fx.splash(e.x, this.W.waterY(e.x) || e.y); A.sfx('splash'); }
@@ -117,7 +119,7 @@
           else A.sfx('empty');
           this.shake = fuel ? 0 : 1;
           this.wreck = fuel || water ? null : { x: F.x, y: F.y, vx: e.vx * 0.5, vy: Math.abs(e.vy) * 0.3 + 3, a: F.a, w: (Math.random() - 0.5) * 8 };
-          if (me) { G.vibrate(fuel ? 60 : [80, 40, 120]); this.msg(fuel ? 'TOMT FOR DRIVSTOFF' : water ? 'PLASK!' : 'KRASJ!', { big: true, col: '#ff8a6a', sub: fuel ? 'Sleden blir slept til nærmeste påfylling  ·  +5 s' : this.crashSub, life: 2.2 }); }
+          if (me) { G.vibrate(fuel ? 60 : [80, 40, 120]); this.msg(fuel ? KAL.t('TOMT FOR DRIVSTOFF', 'OUT OF FUEL') : water ? KAL.t('PLASK!', 'SPLASH!') : KAL.t('KRASJ!', 'CRASH!'), { big: true, col: '#ff8a6a', sub: fuel ? KAL.t('Sleden blir slept til nærmeste påfylling  ·  +5 s', 'The sleigh is towed to the nearest fuel pad  ·  +5 s') : this.crashSub, life: 2.2 }); }
           break;
         }
         case 'respawn': A.sfx('respawn'); this.wreck = null; this.fx.deliver(F.x, F.y, [0.7, 0.85, 1]); this.yaw = 0; this.face = 1; break;
@@ -311,14 +313,14 @@
   // ---------- the play scene ----------
   const HINTS = {
     provetur: [
-      { when: (g) => !g.run.started, text: () => G.input.touchSeen ? 'Hold en finger på HVER side av skjermen: begge motorene løfter sleden' : 'Hold ← og → (eller ↑) for å tenne begge motorene og løfte' },
-      { when: (g) => g.run.started && g.run.t - g.startT < 7 && g.run.F.y > g.run.W.start.y + 2, text: () => G.settings.mirror ? 'Slipp én side for å svinge: sleden heller mot den siden du holder' : 'Bare venstre motor: sleden heller og glir mot HØYRE. Bare høyre: mot venstre' },
-      { when: (g) => g.run.M.task().kind === 'visit' && g.run.M.visitI === 0 && g.run.t - g.startT >= 7, text: () => 'Land rolig på plattform A med begge meiene – gi korte støt for å bremse fallet' },
-      { when: (g) => g.run.M.task().kind === 'finish', text: () => 'Fly hjem og land på verkstedtaket der du startet' },
+      { when: (g) => !g.run.started, text: () => G.input.touchSeen ? KAL.t('Hold en finger på HVER side av skjermen: begge motorene løfter sleden', 'Hold a finger on EACH side of the screen: both engines lift the sleigh') : KAL.t('Hold ← og → (eller ↑) for å tenne begge motorene og løfte', 'Hold ← and → (or ↑) to fire both engines and lift off') },
+      { when: (g) => g.run.started && g.run.t - g.startT < 7 && g.run.F.y > g.run.W.start.y + 2, text: () => G.settings.mirror ? KAL.t('Slipp én side for å svinge: sleden heller mot den siden du holder', 'Let go of one side to turn: the sleigh tilts towards the side you hold') : KAL.t('Bare venstre motor: sleden heller og glir mot HØYRE. Bare høyre: mot venstre', 'Left engine only: the sleigh tilts and slides to the RIGHT. Right only: to the left') },
+      { when: (g) => g.run.M.task().kind === 'visit' && g.run.M.visitI === 0 && g.run.t - g.startT >= 7, text: () => KAL.t('Land rolig på plattform A med begge meiene – gi korte støt for å bremse fallet', 'Land gently on platform A with both runners – give short bursts to slow the fall') },
+      { when: (g) => g.run.M.task().kind === 'finish', text: () => KAL.t('Fly hjem og land på verkstedtaket der du startet', 'Fly home and land on the workshop roof where you started') },
     ],
     pipa: [
-      { when: (g) => g.run.M.task().kind === 'pickup', text: () => 'Fly sakte over pakken – kroken under sleden tar den av seg selv' },
-      { when: (g) => g.run.M.task().kind === 'deliver', text: () => 'Pakken henger i et tau og svinger: fly rolig, og senk den ned i pipa med rødt bånd' },
+      { when: (g) => g.run.M.task().kind === 'pickup', text: () => KAL.t('Fly sakte over pakken – kroken under sleden tar den av seg selv', 'Fly slowly over the parcel – the hook under the sleigh picks it up by itself') },
+      { when: (g) => g.run.M.task().kind === 'deliver', text: () => KAL.t('Pakken henger i et tau og svinger: fly rolig, og senk den ned i pipa med rødt bånd', 'The parcel hangs on a rope and swings: fly calmly, and lower it into the chimney with the red ribbon') },
     ],
   };
   G.scenes.play = G.menuScene({
@@ -332,7 +334,7 @@
       if (D) {
         const pl = D.current(), lead = D.leader();
         opt.col = pl; opt.ghost = lead ? lead.rec : null; opt.ghostCol = lead ? G.PLAYERS[lead.p].col : null;
-        this.tag = { text: 'SPILLER ' + (pl + 1), col: G.PLAYERS[pl].css, sub: lead ? 'Å slå ' + G.fmt2(lead.total) : null };
+        this.tag = { text: KAL.t('SPILLER ', 'PLAYER ') + (pl + 1), col: G.PLAYERS[pl].css, sub: lead ? KAL.t('Å slå ', 'To beat ') + G.fmt2(lead.total) : null };
       }
       this.fireworks = 0;
       this.run = new Run(id, opt);
@@ -348,8 +350,8 @@
     exit() { G.audio.quiet(); G.wakeLock.release(); },
     msgIntro() {
       const r = this.run;
-      if (this.duel) { const p = this.duel.current(); r.msg('SPILLER ' + (p + 1), { big: true, col: G.PLAYERS[p].css, sub: r.W.name + '  ·  ' + r.W.def.place, life: 2.6 }); return; }
-      r.msg(r.W.name, { big: true, sub: r.W.def.place + (r.W.def.wind && Math.abs(r.W.def.wind.base) + r.W.def.wind.gust > 2 ? '  ·  sterk vind' : ''), life: 2.6, col: '#ffe6a8' });
+      if (this.duel) { const p = this.duel.current(); r.msg(KAL.t('SPILLER ', 'PLAYER ') + (p + 1), { big: true, col: G.PLAYERS[p].css, sub: r.W.name + '  ·  ' + r.W.def.place, life: 2.6 }); return; }
+      r.msg(r.W.name, { big: true, sub: r.W.def.place + (r.W.def.wind && Math.abs(r.W.def.wind.base) + r.W.def.wind.gust > 2 ? KAL.t('  ·  sterk vind', '  ·  strong wind') : ''), life: 2.6, col: '#ffe6a8' });
     },
     engines() {
       let L = this.keysL, R = this.keysR;
@@ -390,8 +392,9 @@
       if (this.phase === 'done' && this.fireworks && this.doneT < wait + 0.5) {
         // the last delivery of the night: fireworks over the whole town before the numbers
         const u = G.u, a = G.clamp(Math.min((this.doneT - 0.6) * 2, (wait + 0.5 - this.doneT) * 2), 0, 1);
-        UI.text(ctx, 'GOD JUL!', G.W / 2, G.H * 0.36, { size: Math.min(64 * u, G.W / 7), weight: 900, align: 'center', spacing: 4, color: '#ffe6a8', alpha: a });
-        UI.text(ctx, 'Alle pakkene er levert i hele byen', G.W / 2, G.H * 0.36 + Math.min(50 * u, G.W / 9), { size: 17 * u, weight: 800, align: 'center', color: '#ffffff', alpha: a });
+        const gj = KAL.t('GOD JUL!', 'MERRY CHRISTMAS!'), gs = KAL.t('Alle pakkene er levert i hele byen', 'Every parcel in town has been delivered');
+        UI.text(ctx, gj, G.W / 2, G.H * 0.36, { size: UI.fitSize(ctx, gj, Math.min(64 * u, G.W / 7), G.W - 40 * u - gj.length * 4, 900), weight: 900, align: 'center', spacing: 4, color: '#ffe6a8', alpha: a });
+        UI.text(ctx, gs, G.W / 2, G.H * 0.36 + Math.min(50 * u, G.W / 9), { size: UI.fitSize(ctx, gs, 17 * u, G.W - 30 * u, 800), weight: 800, align: 'center', color: '#ffffff', alpha: a });
       }
       if (this.phase === 'done' && this.doneT > wait) { if (this.duel) this.drawDuelResult(ctx, wait); else this.drawResults(ctx, wait); }
     },
@@ -403,14 +406,14 @@
       let y = G.H / 2 - 95 * u;
       const mk = (label, icon, action, primary) => { const b = { x, y, w: bw, h: bh, label, icon, action, primary }; y += bh + 12 * u; return b; };
       this.buttons = this.duel ? [
-        mk('FORTSETT', 'play', () => this.resume(), true),
-        mk('GI OPP BANEN', 'flag', () => this.finishDuel(true)),
-        mk('AVSLUTT DUELLEN', 'back', () => { G.DUEL = null; G.setScene('title', {}); }),
+        mk(KAL.t('FORTSETT', 'CONTINUE'), 'play', () => this.resume(), true),
+        mk(KAL.t('GI OPP BANEN', 'GIVE UP THE LEVEL'), 'flag', () => this.finishDuel(true)),
+        mk(KAL.t('AVSLUTT DUELLEN', 'END THE DUEL'), 'back', () => { G.DUEL = null; G.setScene('title', {}); }),
       ] : [
-        mk('FORTSETT', 'play', () => this.resume(), true),
-        mk('START PÅ NYTT', 'restart', () => G.setScene('play', { level: this.id })),
-        mk('VELG BANE', 'list', () => G.setScene('levels', {})),
-        mk('HOVEDMENY', 'back', () => G.setScene('title', {})),
+        mk(KAL.t('FORTSETT', 'CONTINUE'), 'play', () => this.resume(), true),
+        mk(KAL.t('START PÅ NYTT', 'RESTART'), 'restart', () => G.setScene('play', { level: this.id })),
+        mk(KAL.t('VELG BANE', 'CHOOSE LEVEL'), 'list', () => G.setScene('levels', {})),
+        mk(KAL.t('HOVEDMENY', 'MAIN MENU'), 'back', () => G.setScene('title', {})),
       ];
       this.buttons.forEach((b) => { b.mates = this.buttons; });
       this.focus = 0;
@@ -419,7 +422,7 @@
     drawPause(ctx) {
       UI.dim(ctx, 0.55);
       const u = G.u;
-      UI.text(ctx, 'PAUSE', G.W / 2, this.buttons[0].y - 40 * u, { size: 30 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
+      UI.text(ctx, KAL.t('PAUSE', 'PAUSED'), G.W / 2, this.buttons[0].y - 40 * u, { size: 30 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
       this.drawButtons(ctx);
     },
     // ---------- the end ----------
@@ -436,7 +439,7 @@
       const u = G.u, bw = Math.min(320 * u, G.W - 40 * u), bh = 56 * u;
       const nx = D.allDone() ? null : D.current();
       this.buttons = [{ x: G.W / 2 - bw / 2, y: G.H - G.safe.b - bh - 18 * u, w: bw, h: bh, big: true, primary: true, icon: 'continue',
-        label: nx == null ? 'RESULTATER' : 'NESTE: SPILLER ' + (nx + 1), action: () => G.setScene(nx == null ? 'duelResults' : 'duelTurn', {}) }];
+        label: nx == null ? KAL.t('RESULTATER', 'RESULTS') : KAL.t('NESTE: SPILLER ', 'NEXT: PLAYER ') + (nx + 1), action: () => G.setScene(nx == null ? 'duelResults' : 'duelTurn', {}) }];
       this.focus = 0;
     },
     drawDuelResult(ctx, wait) {
@@ -447,20 +450,20 @@
       const top = G.safe.t + 16 * u + (avail - ph) * 0.45;
       UI.panel(ctx, px, top, pw, ph, 18 * u, 0.78);
       let y = top + 32 * u;
-      UI.text(ctx, 'SPILLER ' + (R.p + 1), W / 2, y, { size: 22 * u, weight: 900, align: 'center', spacing: 2, color: P.css });
+      UI.text(ctx, KAL.t('SPILLER ', 'PLAYER ') + (R.p + 1), W / 2, y, { size: 22 * u, weight: 900, align: 'center', spacing: 2, color: P.css });
       y += 46 * u;
       if (R.dnf) {
-        UI.text(ctx, 'GA OPP', W / 2, y, { size: 32 * u, weight: 900, align: 'center', color: '#c8d4ff' });
+        UI.text(ctx, KAL.t('GA OPP', 'GAVE UP'), W / 2, y, { size: 32 * u, weight: 900, align: 'center', color: '#c8d4ff' });
         y += 34 * u;
-        UI.text(ctx, 'Ingen poeng på denne banen', W / 2, y, { size: 14 * u, weight: 700, align: 'center', color: '#c8d4ff' });
+        UI.text(ctx, KAL.t('Ingen poeng på denne banen', 'No points on this level'), W / 2, y, { size: 14 * u, weight: 700, align: 'center', color: '#c8d4ff' });
       } else {
         UI.text(ctx, G.fmt2(R.total), W / 2, y, { size: 38 * u, weight: 900, align: 'center' });
         y += 28 * u;
-        UI.text(ctx, 'tid ' + G.fmtT(R.time) + (R.pen ? '  ·  ' + R.crashes + ' krasj +' + R.pen + ' s' : '  ·  ingen krasj'), W / 2, y, { size: 13 * u, weight: 700, align: 'center', color: '#c8d4ff' });
+        UI.text(ctx, G.runDetail(R), W / 2, y, { size: 13 * u, weight: 700, align: 'center', color: '#c8d4ff' });
         y += 36 * u;
-        const txt = R.first ? 'Første tid på tavla!' : R.place === 1 ? 'NY LEDER!' : R.place + '. plass så langt';
+        const txt = R.first ? KAL.t('Første tid på tavla!', 'First time on the board!') : R.place === 1 ? KAL.t('NY LEDER!', 'NEW LEADER!') : KAL.t(R.place + '. plass så langt', G.ord(R.place) + ' place so far');
         UI.text(ctx, txt, W / 2, y, { size: 20 * u, weight: 900, align: 'center', color: R.place === 1 ? '#ffd36a' : '#ffffff' });
-        if (R.beat) { y += 24 * u; UI.text(ctx, 'Slo SPILLER ' + (R.beat.p + 1) + ' med ' + (R.beat.total - R.total).toFixed(2).replace('.', ',') + ' s', W / 2, y, { size: 13 * u, weight: 800, align: 'center', color: G.PLAYERS[R.beat.p].css }); }
+        if (R.beat) { y += 24 * u; UI.text(ctx, KAL.t('Slo SPILLER ' + (R.beat.p + 1) + ' med ', 'Beat PLAYER ' + (R.beat.p + 1) + ' by ') + G.dec((R.beat.total - R.total).toFixed(2)) + ' s', W / 2, y, { size: 13 * u, weight: 800, align: 'center', color: G.PLAYERS[R.beat.p].css }); }
       }
       ctx.globalAlpha = 1;
       this.drawButtons(ctx);
@@ -484,9 +487,9 @@
       const bw = Math.min(200 * u, (G.W - 60 * u) / 3), bh = 50 * u, y = G.H - G.safe.b - bh - 18 * u;
       const xs = G.W / 2 - (bw * 3 + 24 * u) / 2;
       this.buttons = [
-        { x: xs, y, w: bw, h: bh, label: 'BANER', icon: 'list', action: () => G.setScene('levels', {}) },
-        { x: xs + bw + 12 * u, y, w: bw, h: bh, label: 'IGJEN', icon: 'restart', action: () => G.setScene('play', { level: id }) },
-        { x: xs + 2 * (bw + 12 * u), y, w: bw, h: bh, label: next ? 'NESTE' : 'FERDIG', icon: 'continue', primary: true, action: () => next ? G.setScene('play', { level: next.id }) : G.setScene('title', { ending: true }) },
+        { x: xs, y, w: bw, h: bh, label: KAL.t('BANER', 'LEVELS'), icon: 'list', action: () => G.setScene('levels', {}) },
+        { x: xs + bw + 12 * u, y, w: bw, h: bh, label: KAL.t('IGJEN', 'AGAIN'), icon: 'restart', action: () => G.setScene('play', { level: id }) },
+        { x: xs + 2 * (bw + 12 * u), y, w: bw, h: bh, label: next ? KAL.t('NESTE', 'NEXT') : KAL.t('FERDIG', 'DONE'), icon: 'continue', primary: true, action: () => next ? G.setScene('play', { level: next.id }) : G.setScene('title', { ending: true }) },
       ];
       this.buttons.forEach((b) => { b.mates = this.buttons; });
       this.focus = 2;
@@ -501,11 +504,11 @@
       let y = top + 30 * u;
       UI.text(ctx, this.run.W.name, W / 2, y, { size: 13 * u, weight: 800, align: 'center', color: '#ffd36a', spacing: 2 });
       y += 30 * u;
-      const word = Object.keys(this.run.W.cargo).length ? 'LEVERT!' : 'GOD TUR!';
-      UI.text(ctx, R.best && R.oldBest != null ? 'NY REKORD!' : word, W / 2, y, { size: 30 * u, weight: 900, align: 'center', spacing: 2 });
+      const word = Object.keys(this.run.W.cargo).length ? KAL.t('LEVERT!', 'DELIVERED!') : KAL.t('GOD TUR!', 'NICE FLIGHT!');
+      UI.text(ctx, R.best && R.oldBest != null ? KAL.t('NY REKORD!', 'NEW RECORD!') : word, W / 2, y, { size: 30 * u, weight: 900, align: 'center', spacing: 2 });
       y += 42 * u;
       // the medal
-      const mc = [null, '#d88a4a', '#d8e2ee', '#ffd34a'][R.medal], mn = ['INGEN MEDALJE', 'BRONSE', 'SØLV', 'GULL'][R.medal];
+      const mc = [null, '#d88a4a', '#d8e2ee', '#ffd34a'][R.medal], mn = KAL.t(['INGEN MEDALJE', 'BRONSE', 'SØLV', 'GULL'], ['NO MEDAL', 'BRONZE', 'SILVER', 'GOLD'])[R.medal];
       const ms = Math.min(34 * u, ph * 0.09);
       if (mc) { ctx.fillStyle = mc; ctx.beginPath(); ctx.arc(W / 2, y + ms * 0.2, ms, 0, Math.PI * 2); ctx.fill(); UI.icon(ctx, 'star', W / 2, y + ms * 0.2, ms * 0.55, 'rgba(255,255,255,0.85)'); }
       y += ms + 22 * u;
@@ -513,14 +516,15 @@
       y += 34 * u;
       UI.text(ctx, G.fmtT(R.total), W / 2, y, { size: 34 * u, weight: 900, align: 'center' });
       y += 26 * u;
-      const det = 'tid ' + G.fmtT(R.time) + (R.pen ? '  ·  ' + R.crashes + ' krasj +' + R.pen + ' s' : '  ·  ingen krasj');
+      const det = G.runDetail(R);
       UI.text(ctx, det, W / 2, y, { size: 13 * u, weight: 700, align: 'center', color: '#c8d4ff' });
       y += 22 * u;
       const par = this.run.W.par;
-      UI.text(ctx, 'gull ' + G.fmtT(par[0]) + '   sølv ' + G.fmtT(par[1]) + '   bronse ' + G.fmtT(par[2]), W / 2, y, { size: 12 * u, weight: 700, align: 'center', color: '#8f9cc8' });
+      UI.text(ctx, KAL.t('gull ', 'gold ') + G.fmtT(par[0]) + KAL.t('   sølv ', '   silver ') + G.fmtT(par[1]) + KAL.t('   bronse ', '   bronze ') + G.fmtT(par[2]), W / 2, y, { size: 12 * u, weight: 700, align: 'center', color: '#8f9cc8' });
       y += 26 * u;
-      if (R.stars) UI.text(ctx, '★ Du fant gullstjerna på denne banen', W / 2, y, { size: 13 * u, weight: 800, align: 'center', color: '#ffd36a' });
-      if (R.allStars) { y += 22 * u; UI.text(ctx, 'Alle gullstjernene! GULLSLEDEN er din (se innstillinger)', W / 2, y, { size: 13 * u, weight: 900, align: 'center', color: '#fff2b0' }); }
+      const st1 = KAL.t('★ Du fant gullstjerna på denne banen', '★ You found the golden star on this level'), st2 = KAL.t('Alle gullstjernene! GULLSLEDEN er din (se innstillinger)', 'All the golden stars! The GOLDEN SLEIGH is yours (see settings)');
+      if (R.stars) UI.text(ctx, st1, W / 2, y, { size: UI.fitSize(ctx, st1, 13 * u, pw - 20 * u, 800), weight: 800, align: 'center', color: '#ffd36a' });
+      if (R.allStars) { y += 22 * u; UI.text(ctx, st2, W / 2, y, { size: UI.fitSize(ctx, st2, 13 * u, pw - 20 * u, 900), weight: 900, align: 'center', color: '#fff2b0' }); }
       ctx.globalAlpha = 1;
       this.drawButtons(ctx);
     },

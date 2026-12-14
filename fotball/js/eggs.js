@@ -278,7 +278,7 @@
       this.t += dt;
       if (this.out) {
         this.out += dt;
-        if (this.out > 0.6) { G.setScene('menu'); E.banner('ONLY JOKING!', 'NO FLOPPIES WERE HARMED - GOD JUL!'); }
+        if (this.out > 0.6) { G.setScene('menu'); E.banner('ONLY JOKING!', KAL.t('NO FLOPPIES WERE HARMED - GOD JUL!', 'NO FLOPPIES WERE HARMED - MERRY CHRISTMAS!')); }
         return;
       }
       if (this.t > 0.6 && (I().anyPressed || I().menu.back)) { this.out = 0.001; G.audio.select(); }
@@ -332,7 +332,7 @@
     kit: { shirt: '#c8102e', shirt2: '#ffffff', pattern: 'trim', shorts: '#c8102e', socks: '#151515' },
     skin: G.SKINS[1], hair: G.HAIRS[6], keeper: false, santa: true,
   };
-  const LINES = ['HO HO HO!', 'GOD JUL!', 'HO HO HO!', 'PSST! HOLD THE TREE...'];
+  const LINES = ['HO HO HO!', KAL.t('GOD JUL!', 'MERRY CHRISTMAS!'), 'HO HO HO!', 'PSST! HOLD THE TREE...'];
   let lineI = 0;
   function treeRect() {
     const tb = S.menu.treeBox;
@@ -431,10 +431,14 @@
   }
   E.song = song;
 
-  const CABIN_TXT =
+  const NAME = F().fold(KAL.NAME); // the player's name from the calendar, in letters the pixel font has
+  const CABIN_TXT = KAL.t(
     'DU FANT HYTTA!          VEDOVNEN KNITRER, NORDLYSET DANSER OG SNØEN DALER STILLE ...  KAMPEN KAN VENTE LITT.          ' +
     'TRYKK PÅ HYTTA FOR Å LEGGE I OVNEN - ELLER PÅ HIMMELEN FOR ET STJERNESKUDD.          ' +
-    'GOD JUL TIL DEG OG DINE, ERLEND!          HILSEN CLAUDE          *          ';
+    'GOD JUL TIL DEG OG DINE' + (NAME ? ', ' + NAME : '') + '!          HILSEN CLAUDE          *          ',
+    'YOU FOUND THE CABIN!          THE WOOD STOVE CRACKLES, THE NORTHERN LIGHTS DANCE AND THE SNOW FALLS SOFTLY ...  THE MATCH CAN WAIT A LITTLE.          ' +
+    'TAP THE CABIN TO PUT ANOTHER LOG IN THE STOVE - OR TAP THE SKY FOR A SHOOTING STAR.          ' +
+    'MERRY CHRISTMAS TO YOU AND YOURS' + (NAME ? ', ' + NAME : '') + '!          BEST WISHES, CLAUDE          *          ');
 
   let cabinCv = null;
   function cabinArt() {
@@ -734,7 +738,7 @@
     else if (M.eggHat === 1 && M.eggHatKO && M.state === 'play') {
       // after the kick-off, so the line doesn't cover him standing at the centre circle
       M.eggHat = 2;
-      M.say('ROLSETH EARNS HIS NISSELUE!', 3.6, '#ffd23a');
+      M.say(KAL.t('ROLSETH EARNS HIS NISSELUE!', 'ROLSETH EARNS HIS SANTA HAT!'), 3.6, '#ffd23a');
     }
   }
 

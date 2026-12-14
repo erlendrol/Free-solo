@@ -1,8 +1,36 @@
 'use strict';
-/* Adventskalenderen: lukene fra kalender/doors.js, åpne-animasjon som huskes, nedtelling, lyd (av som standard). */
+/* Adventskalenderen: lukene fra kalender/doors.js, åpne-animasjon som huskes, nedtelling, lyd (av som standard),
+ * navn og språk (spørres ved første oppstart, lagres for kalenderen og alle lukene via kalender/lang.js). */
 (function () {
   const $ = (s) => document.querySelector(s);
   const DOORS = (window.KALENDER_DOORS || []).slice().sort((a, b) => a.n - b.n);
+  const KAL = window.KAL || { lang: 'no', en: false, name: '', chosen: true, t: (no) => no, set() {}, load() {} };
+
+  // ---------- text in both languages ----------
+  const TXT = {
+    no: {
+      sub: 'en liten adventskalender', doors: 'Luker', soon: 'Kommer snart', tap: 'Trykk for å åpne', play: 'Spill',
+      door: (n) => `Luke ${n}`, doorSoon: (n) => `Luke ${n}: kommer snart`, doorTap: (n) => `Luke ${n}: trykk for å åpne`,
+      days: (d) => `<b>${d}</b> dager til julaften`, tomorrow: 'I morgen er det <b>julaften</b>!',
+      today: '<b>God jul!</b> Det er julaften i dag', newYear: '<b>Godt nytt år!</b>', xmas: '<b>God jul!</b>', month: 'Desember',
+      gift: (n) => (n ? `En gave fra Claude til ${n} · jula 2026` : 'En gave fra Claude · jula 2026'),
+      install: 'Legg til på startskjermen', soundOn: 'Lyd på', soundOff: 'Lyd av', sound: 'Lyd', who: 'Navn og språk',
+      whoTitle: 'Hvem er kalenderen til?', whoName: 'Navnet ditt', whoGo: 'Åpne kalenderen', whoSave: 'Lagre',
+      title: 'Free Solo – en liten adventskalender',
+    },
+    en: {
+      sub: 'a little advent calendar', doors: 'Doors', soon: 'Coming soon', tap: 'Tap to open', play: 'Play',
+      door: (n) => `Door ${n}`, doorSoon: (n) => `Door ${n}: coming soon`, doorTap: (n) => `Door ${n}: tap to open`,
+      days: (d) => `<b>${d}</b> days until Christmas Eve`, tomorrow: 'Tomorrow is <b>Christmas Eve</b>!',
+      today: '<b>Merry Christmas!</b> It is Christmas Eve', newYear: '<b>Happy New Year!</b>', xmas: '<b>Merry Christmas!</b>', month: 'December',
+      gift: (n) => (n ? `A gift from Claude to ${n} · Christmas 2026` : 'A gift from Claude · Christmas 2026'),
+      install: 'Add to home screen', soundOn: 'Sound on', soundOff: 'Sound off', sound: 'Sound', who: 'Name and language',
+      whoTitle: 'Who is this calendar for?', whoName: 'Your name', whoGo: 'Open the calendar', whoSave: 'Save',
+      title: 'Free Solo – a little advent calendar',
+    },
+  };
+  const tx = (k, ...a) => { const v = (TXT[KAL.lang] || TXT.no)[k]; return typeof v === 'function' ? v(...a) : v; };
+  const sub = (d) => (KAL.en && d.en && d.en.subtitle) || d.subtitle || '';
 
   // ---------- storage (localStorage with an in-memory fallback) ----------
   const mem = {};
@@ -25,6 +53,7 @@
     const q = new URLSearchParams(location.search);
     if (q.has('fresh')) {
       store.clear(); q.delete('fresh');
+      KAL.chosen = false; KAL.load(KAL.lang);
       const qs = q.toString();
       history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
     }
@@ -114,8 +143,8 @@
       '<svg class="rose" aria-hidden="true"><use href="#i-selbu"/></svg>' +
       `<span class="num">${d.n}</span>` +
       (locked
-        ? `<span class="frost">${icon('i-flake')}</span><span class="soon">${icon('i-lock')}<span>Kommer snart</span></span>`
-        : '<span class="hint">Trykk for å åpne</span><span class="seam"></span>') +
+        ? `<span class="frost">${icon('i-flake')}</span><span class="soon">${icon('i-lock')}<span>${esc(tx('soon'))}</span></span>`
+        : `<span class="hint">${esc(tx('tap'))}</span><span class="seam"></span>`) +
       '<span class="knob"></span>';
     if (locked) {
       // a few frost crystals at random-looking but stable spots
@@ -134,14 +163,14 @@
     const box = el('div', 'inside');
     box.innerHTML =
       `<div class="thumb">${d.thumb ? `<img src="${esc(d.thumb)}" alt="" decoding="async" draggable="false">` : ''}<span class="badge">${d.n}</span></div>` +
-      `<div class="info"><h2 class="gtitle">${esc(d.title)}</h2><p class="gsub">${esc(d.subtitle)}</p></div>` +
-      `<span class="play">${icon('i-play')}Spill</span>`;
+      `<div class="info"><h2 class="gtitle">${esc(d.title)}</h2><p class="gsub">${esc(sub(d))}</p></div>` +
+      `<span class="play">${icon('i-play')}${esc(tx('play'))}</span>`;
     return box;
   }
 
   function label(d) {
-    if (d.status !== 'open') return `Luke ${d.n}: kommer snart`;
-    return opened.has(d.n) ? `Luke ${d.n}: ${d.title}. ${d.subtitle || ''}`.trim() : `Luke ${d.n}: trykk for å åpne`;
+    if (d.status !== 'open') return tx('doorSoon', d.n);
+    return opened.has(d.n) ? `${tx('door', d.n)}: ${d.title}. ${sub(d)}`.trim() : tx('doorTap', d.n);
   }
 
   function build() {
@@ -254,22 +283,24 @@
     const today = Date.UTC(y, m, day);
     let html;
     const d = Math.round((Date.UTC(y, 11, 24) - today) / 864e5);
-    if (d > 1) html = `<b>${d}</b> dager til julaften`;
-    else if (d === 1) html = 'I morgen er det <b>julaften</b>!';
-    else if (d === 0) html = '<b>God jul!</b> Det er julaften i dag';
-    else if (day === 31) html = '<b>Godt nytt år!</b>';
-    else html = '<b>God jul!</b>';
+    if (d > 1) html = tx('days', d);
+    else if (d === 1) html = tx('tomorrow');
+    else if (d === 0) html = tx('today');
+    else if (day === 31) html = tx('newYear');
+    else html = tx('xmas');
     $('#count-text').innerHTML = html;
     // next update just after midnight
     const next = new Date(y, m, day + 1, 0, 0, 5) - now;
-    setTimeout(countdown, Math.min(Math.max(next, 60e3), 864e5));
+    clearTimeout(countdown.timer);
+    countdown.timer = setTimeout(countdown, Math.min(Math.max(next, 60e3), 864e5));
   }
 
   // ---------- sound toggle ----------
   const sbtn = $('#sound');
   function paintSound() {
     sbtn.setAttribute('aria-pressed', Snd.on ? 'true' : 'false');
-    sbtn.setAttribute('aria-label', Snd.on ? 'Lyd på' : 'Lyd av');
+    sbtn.setAttribute('aria-label', tx(Snd.on ? 'soundOn' : 'soundOff'));
+    sbtn.title = tx('sound');
     sbtn.innerHTML = icon(Snd.on ? 'i-sound-on' : 'i-sound-off');
   }
   sbtn.addEventListener('click', () => {
@@ -294,10 +325,79 @@
   // coming back with the back button (bfcache): undo the leaving state
   window.addEventListener('pageshow', () => { for (const d of grid.querySelectorAll('.leaving')) d.classList.remove('leaving'); });
 
+  // ---------- name and language (asked the first time, the person button changes them) ----------
+  function paintText() {
+    document.documentElement.lang = KAL.en ? 'en' : 'nb';
+    document.title = tx('title');
+    $('.t-sub').textContent = tx('sub');
+    grid.setAttribute('aria-label', tx('doors'));
+    $('#gift').textContent = tx('gift', KAL.name);
+    ibtn.textContent = tx('install');
+    wbtn.setAttribute('aria-label', tx('who')); wbtn.title = tx('who');
+  }
+  const who = $('#who'), wform = $('#who-form'), wname = $('#who-name'), wgo = $('#who-go'), wbtn = $('#who-btn');
+  let wlang = KAL.lang, firstTime = false, lastFocus = null;
+  function paintWho() {
+    const t = TXT[wlang];
+    $('#who-title').textContent = t.whoTitle;
+    $('#who-name-lbl').textContent = t.whoName;
+    wname.placeholder = t.whoName;
+    wgo.textContent = firstTime ? t.whoGo : t.whoSave;
+    for (const b of wform.querySelectorAll('[data-lang]')) b.setAttribute('aria-checked', b.dataset.lang === wlang ? 'true' : 'false');
+    wgo.disabled = !KAL.clean(wname.value);
+  }
+  function openWho(first) {
+    firstTime = !!first;
+    wlang = KAL.lang;
+    wname.value = KAL.name || '';
+    paintWho();
+    lastFocus = document.activeElement;
+    who.hidden = false;
+    document.body.classList.add('who-open');
+    // the keyboard pops up by itself only where there is a real one
+    if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) setTimeout(() => wname.focus(), 60);
+  }
+  function closeWho() {
+    who.hidden = true;
+    document.body.classList.remove('who-open');
+    if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) { /* ignore */ }
+  }
+  wform.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]');
+    if (!b) return;
+    wlang = b.dataset.lang;
+    paintWho();
+    Snd.ting();
+  });
+  wname.addEventListener('input', paintWho);
+  wform.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = KAL.clean(wname.value);
+    if (!name) { wname.focus(); return; }
+    wname.blur();
+    KAL.set(wlang, name);
+    paintText(); build(); layout(); paintSound(); countdown();
+    closeWho();
+    Snd.go();
+  });
+  who.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !firstTime) { e.preventDefault(); closeWho(); }
+    if (e.key === 'Tab') {
+      // keep the focus inside the card
+      const f = [...wform.querySelectorAll('input, button:not([disabled])')];
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+  who.addEventListener('click', (e) => { if (e.target === who && !firstTime) closeWho(); });
+  wbtn.addEventListener('click', () => openWho(false));
+
+  paintText();
   build();
   paintSound();
   countdown();
   layout();
+  if (!KAL.chosen || !KAL.name) openWho(true);
   let lt = 0;
   window.addEventListener('resize', () => { cancelAnimationFrame(lt); lt = requestAnimationFrame(layout); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout).catch(() => {});
@@ -305,5 +405,5 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
-  window.Kalender = { layout, opened, store };
+  window.Kalender = { layout, opened, store, openWho };
 })();

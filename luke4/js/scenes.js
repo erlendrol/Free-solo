@@ -40,7 +40,7 @@
   });
   function backButton(scene, to) {
     const u = G.u, s = G.safe;
-    return { x: s.l + 12 * u, y: s.t + 12 * u, w: 112 * u, h: 44 * u, label: 'TILBAKE', icon: 'back', sfx: 'back', action: () => G.setScene(to || scene.backTo || 'title', scene.backParams) };
+    return { x: s.l + 12 * u, y: s.t + 12 * u, w: 112 * u, h: 44 * u, label: KAL.t('TILBAKE', 'BACK'), icon: 'back', sfx: 'back', action: () => G.setScene(to || scene.backTo || 'title', scene.backParams) };
   }
   function header(ctx, text, y) {
     const u = G.u, tw = UI().measure(ctx, text, 26 * u, 900) + text.length * 4;
@@ -80,12 +80,13 @@
       const land = W > H * 1.1;
       const bw = Math.min(300 * u, W * 0.8), bh = 50 * u, gap = 10 * u;
       const items = [];
-      if (this.run) items.push({ label: 'FORTSETT TUREN', icon: 'continue', primary: true, action: () => { G.maybeFullscreen(); G.setScene('drive', { snap: this.run, mode: this.run.mode, leg: this.run.legs[0] }); } });
-      items.push({ label: 'KJØR HJEM TIL JUL', icon: 'play', primary: !this.run, action: () => { G.store.del('run'); G.setScene('garage', { next: { mode: 'trip' } }); } });
-      items.push({ label: 'FRI KJØRING', icon: 'road', action: () => G.setScene('legs') });
-      items.push({ label: 'REKORDER', icon: 'trophy', action: () => G.setScene('records') });
-      items.push({ label: 'INNSTILLINGER', icon: 'gear', action: () => G.setScene('settings') });
-      items.push({ label: 'SLIK KJØRER DU', icon: 'help', action: () => G.setScene('howto') });
+      if (this.run) items.push({ label: KAL.t('FORTSETT TUREN', 'CONTINUE THE TRIP'), icon: 'continue', primary: true, action: () => { G.maybeFullscreen(); G.setScene('drive', { snap: this.run, mode: this.run.mode, leg: this.run.legs[0] }); } });
+      items.push({ label: KAL.t('KJØR HJEM TIL JUL', 'DRIVE HOME FOR CHRISTMAS'), icon: 'play', primary: !this.run, action: () => { G.store.del('run'); G.setScene('garage', { next: { mode: 'trip' } }); } });
+      items.push({ label: KAL.t('FRI KJØRING', 'FREE DRIVE'), icon: 'road', action: () => G.setScene('legs') });
+      if (G.scenes.netLobby) items.push({ label: KAL.t('PÅ NETT', 'ONLINE'), icon: 'net', action: () => G.setScene('netLobby') });
+      items.push({ label: KAL.t('REKORDER', 'RECORDS'), icon: 'trophy', action: () => G.setScene('records') });
+      items.push({ label: KAL.t('INNSTILLINGER', 'SETTINGS'), icon: 'gear', action: () => G.setScene('settings') });
+      items.push({ label: KAL.t('SLIK KJØRER DU', 'HOW TO DRIVE'), icon: 'help', action: () => G.setScene('howto') });
       this.buttons = [];
       if (land) {
         // two columns at the sides, the car in the middle
@@ -100,8 +101,8 @@
         const y0 = Math.max(H * 0.44, H - s.b - 20 * u - items.length * (bh + gap) - 10 * u);
         items.forEach((it, k) => this.buttons.push(Object.assign({ x: W / 2 - bw / 2, y: y0 + k * (bh + gap), w: bw, h: bh }, it)));
       }
-      this.buttons.push({ x: s.l + 12 * u, y: s.t + 12 * u, w: 124 * u, h: 44 * u, label: 'KALENDER', icon: 'cal', sfx: 'back', action: () => G.toCalendar() });
-      if (G.installPrompt) this.buttons.push({ x: W - s.r - 136 * u, y: s.t + 12 * u, w: 124 * u, h: 44 * u, label: 'INSTALLER', icon: 'check', action: () => G.promptInstall() });
+      this.buttons.push({ x: s.l + 12 * u, y: s.t + 12 * u, w: 124 * u, h: 44 * u, label: KAL.t('KALENDER', 'CALENDAR'), icon: 'cal', sfx: 'back', action: () => G.toCalendar() });
+      if (G.installPrompt) this.buttons.push({ x: W - s.r - 136 * u, y: s.t + 12 * u, w: 124 * u, h: 44 * u, label: KAL.t('INSTALLER', 'INSTALL'), icon: 'check', action: () => G.promptInstall() });
       this.focus = 0;
     },
     draw(ctx) {
@@ -114,12 +115,13 @@
       g.addColorStop(0, 'rgba(3,6,22,0)'); g.addColorStop(0.5, 'rgba(3,6,22,0.45)'); g.addColorStop(1, 'rgba(3,6,22,0)');
       ctx.fillStyle = g; ctx.fillRect(0, cy - size * 1.3, W, size * 2.7);
       ui.logo(ctx, W / 2, cy, size, G.time);
-      ui.text(ctx, 'OSLO  →  TRONDHEIM  ·  JULAFTEN', W / 2, cy + size * 0.78, { size: Math.max(12 * u, size * 0.16), weight: 800, align: 'center', spacing: 3, color: '#e8eeff' });
-      ui.text(ctx, 'Rekk hjem før midnatt', W / 2, cy + size * 0.78 + 24 * u, { size: Math.max(11 * u, size * 0.13), weight: 600, align: 'center', color: '#ffcf5a' });
+      const sub = KAL.t('OSLO  →  TRONDHEIM  ·  JULAFTEN', 'OSLO  →  TRONDHEIM  ·  CHRISTMAS EVE'), subSize = Math.max(12 * u, size * 0.16);
+      ui.text(ctx, sub, W / 2, cy + size * 0.78, { size: ui.fitSize(ctx, sub, subSize, W * 0.94 - sub.length * 3, 800), weight: 800, align: 'center', spacing: 3, color: '#e8eeff' });
+      ui.text(ctx, KAL.t('Rekk hjem før midnatt', 'Make it home before midnight'), W / 2, cy + size * 0.78 + 24 * u, { size: Math.max(11 * u, size * 0.13), weight: 600, align: 'center', color: '#ffcf5a' });
       if (this.run) {
         const b = this.buttons[0];
         const leg = G.LEGS[this.run.legs[Math.min(this.run.legs.length - 1, G.Drive ? 0 : 0)]];
-        ui.text(ctx, 'lagret tur · ' + Math.ceil(this.run.timeLeft) + ' s igjen', b.x + b.w / 2, b.y - 10 * u, { size: 11 * u, weight: 700, align: 'center', color: '#c9d6f5' });
+        ui.text(ctx, KAL.t('lagret tur · ', 'saved trip · ') + Math.ceil(this.run.timeLeft) + KAL.t(' s igjen', ' s left'), b.x + b.w / 2, b.y - 10 * u, { size: 11 * u, weight: 700, align: 'center', color: '#c9d6f5' });
       }
     },
   });
@@ -153,8 +155,8 @@
         backButton(this),
         { x: s.l + 12 * u, y: H * 0.5 - 30 * u, w: 52 * u, h: 60 * u, label: '‹', fs: 34 * u, action: () => { this.idx = (this.idx + G.CARS.length - 1) % G.CARS.length; this.apply(); this.layout(); } },
         { x: W - s.r - 64 * u, y: H * 0.5 - 30 * u, w: 52 * u, h: 60 * u, label: '›', fs: 34 * u, action: () => { this.idx = (this.idx + 1) % G.CARS.length; this.apply(); this.layout(); } },
-        { x: W / 2 - Math.min(150 * u, W * 0.3) - 6 * u, y: by, w: Math.min(150 * u, W * 0.3), h: bh, label: 'HØR MOTOREN', icon: 'sound', action: () => { G.audio.unlock(); if (!G.audio.engine) G.audio.setCar(spec); this.revT = 2.4; } },
-        { x: W / 2 + 6 * u, y: by, w: Math.min(150 * u, W * 0.3), h: bh, label: 'NESTE', icon: 'play', primary: true, action: () => G.setScene('radio', { next: this.next }) },
+        { x: W / 2 - Math.min(150 * u, W * 0.3) - 6 * u, y: by, w: Math.min(150 * u, W * 0.3), h: bh, label: KAL.t('HØR MOTOREN', 'REV IT UP'), icon: 'sound', action: () => { G.audio.unlock(); if (!G.audio.engine) G.audio.setCar(spec); this.revT = 2.4; } },
+        { x: W / 2 + 6 * u, y: by, w: Math.min(150 * u, W * 0.3), h: bh, label: KAL.t('NESTE', 'NEXT'), icon: 'play', primary: true, action: () => G.setScene('radio', { next: this.next }) },
       ];
       // colour swatches and the gearbox switch (top right in landscape, under the card in portrait)
       const sw = 30 * u, n = spec.colors.length;
@@ -165,7 +167,7 @@
       const py = s.t + 64 * u, gh = 44 * u;
       this.cardK = G.clamp((sy - 26 * u - py - (land ? 0 : gh + 12 * u)) / (190 * u), 0.5, 1);
       const gy = land ? s.t + 12 * u : py + 190 * u * this.cardK + 10 * u;
-      if (!spec.ev) this.buttons.push({ x: land ? W - s.r - 176 * u : W / 2 - 82 * u, y: gy, w: 164 * u, h: gh, label: () => 'GIR: ' + (G.settings.gearbox === 'manual' ? 'MANUELL' : 'AUTO'), action: () => { G.settings.gearbox = G.settings.gearbox === 'manual' ? 'auto' : 'manual'; G.saveSettings(); } });
+      if (!spec.ev) this.buttons.push({ x: land ? W - s.r - 176 * u : W / 2 - 82 * u, y: gy, w: 164 * u, h: gh, label: () => KAL.t('GIR: ', 'GEARS: ') + (G.settings.gearbox === 'manual' ? KAL.t('MANUELL', 'MANUAL') : 'AUTO'), action: () => { G.settings.gearbox = G.settings.gearbox === 'manual' ? 'auto' : 'manual'; G.saveSettings(); } });
       this.focus = this.buttons.length - 1 - (spec.ev ? 0 : 1) - n;
       this.focus = 4;
     },
@@ -201,7 +203,7 @@
     },
     draw(ctx) {
       const u = G.u, W = G.W, H = G.H, ui = UI(), spec = G.CARS[this.idx];
-      header(ctx, 'VELG BIL', G.safe.t + 34 * u);
+      header(ctx, KAL.t('VELG BIL', 'PICK A CAR'), G.safe.t + 34 * u);
       // the card: name, type, a line, stats. Its natural height is ~190u; on short screens the whole card scales
       // down (k) so it never runs into the colour swatches below it
       const py = G.safe.t + 64 * u;
@@ -218,10 +220,10 @@
       const topK = spec.ev ? 250 : Math.round(this.topSpeed(spec) * 3.6 / 5) * 5;
       const grip = spec.grip * (spec.drive === 'AWD' ? 1.12 : 1) * (1 - spec.slide * 0.12);
       const stats = [
-        ['EFFEKT', spec.hp + ' hk', spec.hp / 600],
-        ['VEKT', spec.kg + ' kg', 1 - (spec.kg - 1200) / 1300],
-        ['TOPPFART', topK + ' km/t', (topK - 200) / 100],
-        ['GREP I SNØ', spec.drive, (grip - 0.8) / 0.4],
+        [KAL.t('EFFEKT', 'POWER'), spec.hp + KAL.t(' hk', ' hp'), spec.hp / 600],
+        [KAL.t('VEKT', 'WEIGHT'), spec.kg + ' kg', 1 - (spec.kg - 1200) / 1300],
+        [KAL.t('TOPPFART', 'TOP SPEED'), topK + KAL.t(' km/t', ' km/h'), (topK - 200) / 100],
+        [KAL.t('GREP I SNØ', 'SNOW GRIP'), spec.drive, (grip - 0.8) / 0.4],
       ];
       const sw = pw - 40 * u, lh = 21 * u * k;
       for (const [kk, v, f] of stats) {
@@ -233,7 +235,7 @@
         y += lh;
       }
       const cc = carColor(spec);
-      ui.text(ctx, cc[0], W / 2, this.buttons.find((b) => b.swatch).y - 10 * u, { size: 11 * u, weight: 800, align: 'center', spacing: 2, color: '#e8eeff' });
+      ui.text(ctx, G.colorName(cc), W / 2, this.buttons.find((b) => b.swatch).y - 10 * u, { size: 11 * u, weight: 800, align: 'center', spacing: 2, color: '#e8eeff' });
     },
     topSpeed(spec) {
       if (spec._top) return spec._top;
@@ -267,7 +269,7 @@
         this.buttons.push({ x: land ? W / 2 + (c ? gap / 2 : -bw - gap / 2) : W / 2 - bw / 2, y: y0 + r * (bh + gap), w: bw, h: bh, label: '', station: k, on: true, action: () => { this.sel = k; G.settings.station = k; G.saveSettings(); G.audio.setStation(k); } });
       });
       const kb = Math.min(260 * u, W * 0.7);
-      this.buttons.push({ x: W / 2 - kb / 2, y: H - s.b - 66 * u, w: kb, h: 54 * u, label: 'KJØR!', icon: 'play', primary: true, big: true, action: () => this.go() });
+      this.buttons.push({ x: W / 2 - kb / 2, y: H - s.b - 66 * u, w: kb, h: 54 * u, label: KAL.t('KJØR!', 'DRIVE!'), icon: 'play', primary: true, big: true, action: () => this.go() });
       this.focus = this.buttons.length - 1;
     },
     go() {
@@ -277,8 +279,9 @@
     },
     draw(ctx) {
       const u = G.u, ui = UI();
-      header(ctx, 'VELG RADIO', G.safe.t + 34 * u);
-      ui.text(ctx, 'Du kan bytte kanal underveis: trykk på radioen nede til høyre (R på tastaturet).', G.W / 2, G.safe.t + 76 * u, { size: ui.fitSize(ctx, 'Du kan bytte kanal underveis: trykk på radioen nede til høyre (R på tastaturet).', 12.5 * u, G.W * 0.9, 600), weight: 600, align: 'center', color: '#c9d6f5' });
+      header(ctx, KAL.t('VELG RADIO', 'TUNE IN'), G.safe.t + 34 * u);
+      const tip = KAL.t('Du kan bytte kanal underveis: trykk på radioen nede til høyre (R på tastaturet).', 'Change station as you drive: tap the radio at the bottom right (or press R).');
+      ui.text(ctx, tip, G.W / 2, G.safe.t + 76 * u, { size: ui.fitSize(ctx, tip, 12.5 * u, G.W * 0.9, 600), weight: 600, align: 'center', color: '#c9d6f5' });
     },
     render(ctx) {
       Attract.draw(ctx); UI().dim(ctx, 0.4); this.draw(ctx); this.drawButtons(ctx);
@@ -289,7 +292,8 @@
         if (sel) ui.fillRR(ctx, b.x - 3, b.y - 3, b.w + 6, b.h + 6, 14 * u, 'rgba(255,207,90,0.25)', '#ffcf5a', 2);
         ui.text(ctx, st.freq, b.x + 16 * u, b.y + b.h / 2, { size: 22 * u, weight: 900, color: sel ? '#ffcf5a' : '#9fb0d8' });
         ui.text(ctx, st.name, b.x + 92 * u, b.y + 22 * u, { size: ui.fitSize(ctx, st.name, 16 * u, b.w - 100 * u, 900), weight: 900, color: '#ffffff' });
-        ui.text(ctx, st.id === 'off' ? st.mood : '♪ ' + st.song, b.x + 92 * u, b.y + 44 * u, { size: ui.fitSize(ctx, '♪ ' + st.song, 11.5 * u, b.w - 100 * u, 700), weight: 700, color: '#c9d6f5' });
+        const sub = st.id === 'off' ? st.mood : '♪ ' + st.song;
+        ui.text(ctx, sub, b.x + 92 * u, b.y + 44 * u, { size: ui.fitSize(ctx, sub, 11.5 * u, b.w - 100 * u, 700), weight: 700, color: '#c9d6f5' });
         if (sel && st.id !== 'off') for (let k = 0; k < 5; k++) { const h = (0.3 + 0.7 * Math.abs(Math.sin(G.time * (3 + k) + k))) * 18 * u; ctx.fillStyle = '#ffcf5a'; ctx.fillRect(b.x + b.w - 50 * u + k * 7 * u, b.y + b.h / 2 + 9 * u - h, 4 * u, h); }
       }
     },
@@ -314,7 +318,7 @@
     },
     draw(ctx) {
       const u = G.u, ui = UI();
-      header(ctx, 'FRI KJØRING', G.safe.t + 34 * u);
+      header(ctx, KAL.t('FRI KJØRING', 'FREE DRIVE'), G.safe.t + 34 * u);
     },
     render(ctx) {
       Attract.draw(ctx); UI().dim(ctx, 0.55); this.draw(ctx); this.drawButtons(ctx);
@@ -327,7 +331,7 @@
         if (!open) ui.icon(ctx, 'lock', b.x + b.w - 26 * u, b.y + b.h / 2, 9 * u, '#7d88aa');
         else if (best) ui.text(ctx, G.fmtTime(best.t, 1), b.x + b.w - 14 * u, b.y + b.h / 2, { size: 14 * u, weight: 900, align: 'right', color: '#ffcf5a' });
       }
-      ui.text(ctx, 'Etapper låses opp når du når dem på turen hjem.', G.W / 2, G.H - G.safe.b - 16 * u, { size: 11.5 * u, weight: 600, align: 'center', color: '#c9d6f5' });
+      ui.text(ctx, KAL.t('Etapper låses opp når du når dem på turen hjem.', 'Legs unlock when you reach them on the trip home.'), G.W / 2, G.H - G.safe.b - 16 * u, { size: 11.5 * u, weight: 600, align: 'center', color: '#c9d6f5' });
     },
   });
 
@@ -337,22 +341,22 @@
     layout() { this.buttons = [backButton(this)]; this.focus = 0; },
     draw(ctx) {
       const u = G.u, ui = UI(), W = G.W, P = G.progress.d;
-      header(ctx, 'REKORDER', G.safe.t + 34 * u);
+      header(ctx, KAL.t('REKORDER', 'RECORDS'), G.safe.t + 34 * u);
       const pw = Math.min(560 * u, W * 0.92), px = W / 2 - pw / 2;
       let y = G.safe.t + 80 * u;
       const lh = Math.max(12, Math.min(22 * u, (G.H - y - G.safe.b - 24 * u) / 14.4));
       const fs = Math.min(13 * u, lh * 0.74);
       ui.panel(ctx, px, y - 18 * u, pw, lh * 13.6 + 30 * u, 14 * u, 0.66);
-      ui.text(ctx, 'HELE TUREN', px + 18 * u, y, { size: fs, weight: 900, spacing: 2, color: '#ffcf5a' }); y += lh;
+      ui.text(ctx, KAL.t('HELE TUREN', 'WHOLE TRIP'), px + 18 * u, y, { size: fs, weight: 900, spacing: 2, color: '#ffcf5a' }); y += lh;
       for (const r of G.ROUTES) {
         const b = P.trips[r.id];
         ui.text(ctx, r.name, px + 18 * u, y, { size: fs, weight: 700, color: '#e8eeff' });
-        const rt = b ? G.fmtTime(b.t, 1) + '  ·  ' + G.carById(b.car).name + '  ·  kl. ' + G.fmtClock(b.clock) : '—';
+        const rt = b ? G.fmtTime(b.t, 1) + '  ·  ' + G.carById(b.car).name + KAL.t('  ·  kl. ', '  ·  home ') + G.fmtClock(b.clock) : '—';
         ui.text(ctx, rt, px + pw - 18 * u, y, { size: ui.fitSize(ctx, rt, fs, pw * 0.52, 800), weight: 800, align: 'right', color: '#ffffff' });
         y += lh;
       }
       y += lh * 0.5;
-      ui.text(ctx, 'ETAPPER', px + 18 * u, y, { size: fs, weight: 900, spacing: 2, color: '#ffcf5a' }); y += lh;
+      ui.text(ctx, KAL.t('ETAPPER', 'LEGS'), px + 18 * u, y, { size: fs, weight: 900, spacing: 2, color: '#ffcf5a' }); y += lh;
       for (const id of G.LEG_ORDER) {
         const b = P.best[id];
         ui.text(ctx, G.LEGS[id].name, px + 18 * u, y, { size: fs * 0.96, weight: 700, color: P.unlocked[id] ? '#e8eeff' : '#6a7596' });
@@ -361,12 +365,15 @@
       }
       y += lh * 0.4;
       const T = P.totals;
-      ui.text(ctx, Math.round(T.km) + ' km kjørt  ·  ' + T.trips + ' turer  ·  hjemme ' + T.home + ' ganger', W / 2, y, { size: fs * 0.92, weight: 700, align: 'center', color: '#c9d6f5' });
+      ui.text(ctx, KAL.en
+        ? Math.round(T.km) + ' km driven  ·  ' + T.trips + (T.trips === 1 ? ' trip' : ' trips') + '  ·  home ' + T.home + (T.home === 1 ? ' time' : ' times')
+        : Math.round(T.km) + ' km kjørt  ·  ' + T.trips + ' turer  ·  hjemme ' + T.home + ' ganger', W / 2, y, { size: fs * 0.92, weight: 700, align: 'center', color: '#c9d6f5' });
     },
   });
 
   // ================= SETTINGS =================
-  const QL = { auto: 'AUTO', high: 'HØY', medium: 'MIDDELS', low: 'LAV' };
+  const QL = { auto: 'AUTO', high: KAL.t('HØY', 'HIGH'), medium: KAL.t('MIDDELS', 'MEDIUM'), low: KAL.t('LAV', 'LOW') };
+  const onOff = (v) => (v ? KAL.t('PÅ', 'ON') : KAL.t('AV', 'OFF'));
   G.scenes.settings = simple({
     enter() { this.taps = 0; this.confirm = false; this.layout(); },
     layout() {
@@ -377,15 +384,15 @@
       // from the header down to the help line at the bottom
       const bh = Math.max(28, Math.min(48 * u, (H - s.b - 62 * u - y0 - (rows - 1) * gap) / rows));
       const items = [
-        { label: () => 'GRAFIKK: ' + QL[S.quality] + (S.quality === 'auto' ? ' (' + G.q().id + ')' : ''), action: () => { const o = ['auto', 'high', 'medium', 'low']; S.quality = o[(o.indexOf(S.quality) + 1) % 4]; G.saveSettings(); G.applyQuality(true); } },
-        { label: () => 'MUSIKK: ' + S.music, vol: 'music' },
-        { label: () => 'LYD OG MOTOR: ' + S.sfx, vol: 'sfx' },
-        { label: () => 'STYRING: ' + (S.steer === 'tilt' ? 'VIPP BRETTET' : 'HOLD HALVDELER'), action: () => { S.steer = S.steer === 'tilt' ? 'touch' : 'tilt'; if (S.steer === 'tilt') G.input.askTilt(); G.saveSettings(); } },
-        { label: () => 'GIRKASSE: ' + (S.gearbox === 'manual' ? 'MANUELL' : 'AUTOMAT'), action: () => { S.gearbox = S.gearbox === 'manual' ? 'auto' : 'manual'; G.saveSettings(); } },
-        { label: () => 'FART I: ' + (S.units === 'mph' ? 'MPH' : 'KM/T'), action: () => { S.units = S.units === 'mph' ? 'kmh' : 'mph'; G.saveSettings(); } },
-        { label: () => 'FULLSKJERM: ' + (S.fullscreen ? 'PÅ' : 'AV'), action: () => { S.fullscreen = !S.fullscreen; G.saveSettings(); if (S.fullscreen) G.goFullscreen(); else if (G.isFullscreen()) G.exitFullscreen(); } },
-        { label: () => 'VIBRASJON: ' + (S.haptics ? 'PÅ' : 'AV'), action: () => { S.haptics = !S.haptics; G.saveSettings(); G.vibrate(30); } },
-        { label: () => (this.confirm ? 'TRYKK IGJEN FOR Å SLETTE ALT' : 'NULLSTILL FREMGANG'), action: () => { if (!this.confirm) { this.confirm = true; return; } G.resetAll(); this.confirm = false; Attract.ensure(true); } },
+        { label: () => KAL.t('GRAFIKK: ', 'GRAPHICS: ') + QL[S.quality] + (S.quality === 'auto' ? ' (' + G.q().id + ')' : ''), action: () => { const o = ['auto', 'high', 'medium', 'low']; S.quality = o[(o.indexOf(S.quality) + 1) % 4]; G.saveSettings(); G.applyQuality(true); } },
+        { label: () => KAL.t('MUSIKK: ', 'MUSIC: ') + S.music, vol: 'music' },
+        { label: () => KAL.t('LYD OG MOTOR: ', 'SOUND AND ENGINE: ') + S.sfx, vol: 'sfx' },
+        { label: () => KAL.t('STYRING: ', 'STEERING: ') + (S.steer === 'tilt' ? KAL.t('VIPP BRETTET', 'TILT THE TABLET') : KAL.t('HOLD HALVDELER', 'HOLD HALVES')), action: () => { S.steer = S.steer === 'tilt' ? 'touch' : 'tilt'; if (S.steer === 'tilt') G.input.askTilt(); G.saveSettings(); } },
+        { label: () => KAL.t('GIRKASSE: ', 'GEARBOX: ') + (S.gearbox === 'manual' ? KAL.t('MANUELL', 'MANUAL') : KAL.t('AUTOMAT', 'AUTOMATIC')), action: () => { S.gearbox = S.gearbox === 'manual' ? 'auto' : 'manual'; G.saveSettings(); } },
+        { label: () => KAL.t('FART I: ', 'SPEED IN: ') + (S.units === 'mph' ? 'MPH' : KAL.t('KM/T', 'KM/H')), action: () => { S.units = S.units === 'mph' ? 'kmh' : 'mph'; G.saveSettings(); } },
+        { label: () => KAL.t('FULLSKJERM: ', 'FULL SCREEN: ') + onOff(S.fullscreen), action: () => { S.fullscreen = !S.fullscreen; G.saveSettings(); if (S.fullscreen) G.goFullscreen(); else if (G.isFullscreen()) G.exitFullscreen(); } },
+        { label: () => KAL.t('VIBRASJON: ', 'VIBRATION: ') + onOff(S.haptics), action: () => { S.haptics = !S.haptics; G.saveSettings(); G.vibrate(30); } },
+        { label: () => (this.confirm ? KAL.t('TRYKK IGJEN FOR Å SLETTE ALT', 'TAP AGAIN TO ERASE EVERYTHING') : KAL.t('NULLSTILL FREMGANG', 'RESET PROGRESS')), action: () => { if (!this.confirm) { this.confirm = true; return; } G.resetAll(); this.confirm = false; Attract.ensure(true); } },
       ];
       this.buttons = [backButton(this)];
       const cols = land ? 2 : 1;
@@ -404,7 +411,7 @@
     },
     onPointerDown(ptr) {
       if (UI().inRect(this.verRect, ptr.x, ptr.y)) {
-        if (++this.taps >= 5) { this.taps = 0; G.settings.fps = !G.settings.fps; G.saveSettings(); this.toast = 'FPS-MÅLER ' + (G.settings.fps ? 'PÅ' : 'AV'); this.toastT = 2; }
+        if (++this.taps >= 5) { this.taps = 0; G.settings.fps = !G.settings.fps; G.saveSettings(); this.toast = KAL.t('FPS-MÅLER ', 'FPS METER ') + onOff(G.settings.fps); this.toastT = 2; }
         return;
       }
       this.menuDown(ptr);
@@ -412,10 +419,11 @@
     update(dt) { Attract.update(dt); if (this.toastT > 0) this.toastT -= dt; },
     draw(ctx) {
       const u = G.u, ui = UI();
-      header(ctx, 'INNSTILLINGER', G.safe.t + 34 * u);
+      header(ctx, KAL.t('INNSTILLINGER', 'SETTINGS'), G.safe.t + 34 * u);
       const v = this.verRect;
-      ui.text(ctx, 'versjon ' + G.VERSION, v.x + v.w, v.y + v.h / 2, { size: 11 * u, weight: 700, align: 'right', color: '#9fb0d8' });
-      ui.text(ctx, 'Musikk og lyd: trykk for å gå 0 → 10. Grafikk AUTO justerer seg etter maskinen.', G.W / 2, G.H - G.safe.b - 52 * u, { size: ui.fitSize(ctx, 'Musikk og lyd: trykk for å gå 0 → 10. Grafikk AUTO justerer seg etter maskinen.', 11.5 * u, G.W * 0.9, 600), weight: 600, align: 'center', color: '#c9d6f5' });
+      ui.text(ctx, KAL.t('versjon ', 'version ') + G.VERSION, v.x + v.w, v.y + v.h / 2, { size: 11 * u, weight: 700, align: 'right', color: '#9fb0d8' });
+      const help = KAL.t('Musikk og lyd: trykk for å gå 0 → 10. Grafikk AUTO justerer seg etter maskinen.', 'Music and sound: tap to step 0 → 10. Graphics AUTO adapts to the device.');
+      ui.text(ctx, help, G.W / 2, G.H - G.safe.b - 52 * u, { size: ui.fitSize(ctx, help, 11.5 * u, G.W * 0.9, 600), weight: 600, align: 'center', color: '#c9d6f5' });
       if (this.toastT > 0) ui.text(ctx, this.toast, G.W / 2, G.H * 0.88, { size: 16 * u, weight: 900, align: 'center', color: '#7dffa8' });
     },
   });
@@ -427,7 +435,7 @@
     layout() { const u = G.u; this.buttons = [backButton(this)]; this.focus = 0; },
     draw(ctx) {
       const u = G.u, ui = UI(), W = G.W, H = G.H, t = G.time;
-      header(ctx, 'SLIK KJØRER DU', G.safe.t + 34 * u);
+      header(ctx, KAL.t('SLIK KJØRER DU', 'HOW TO DRIVE'), G.safe.t + 34 * u);
       const land = W > H * 1.1;
       // a little tablet with the two halves lighting up in turn
       const tw = Math.min(land ? 260 * u : 240 * u, W * 0.7), th = tw * 0.62;
@@ -436,10 +444,19 @@
       ui.fillRR(ctx, tx - 8 * u, ty - 8 * u, tw + 16 * u, th + 16 * u, 16 * u, 'rgba(20,26,60,0.9)', 'rgba(170,200,255,0.5)', 1.5);
       ctx.fillStyle = phase === 0 || phase === 2 ? 'rgba(255,207,90,0.45)' : 'rgba(255,255,255,0.06)'; ctx.fillRect(tx, ty, tw / 2 - 1, th);
       ctx.fillStyle = phase === 1 || phase === 2 ? 'rgba(255,207,90,0.45)' : 'rgba(255,255,255,0.06)'; ctx.fillRect(tx + tw / 2 + 1, ty, tw / 2 - 1, th);
-      const lab = ['STYR TIL VENSTRE', 'STYR TIL HØYRE', 'BREMS'][phase];
+      const lab = (KAL.en ? ['STEER LEFT', 'STEER RIGHT', 'BRAKE'] : ['STYR TIL VENSTRE', 'STYR TIL HØYRE', 'BREMS'])[phase];
       ui.text(ctx, lab, tx + tw / 2, ty + th / 2, { size: 16 * u, weight: 900, align: 'center', spacing: 2, color: '#ffffff' });
       for (const k of [0, 1]) if (phase === k || phase === 2) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(tx + (k ? tw * 0.82 : tw * 0.18), ty + th * 0.7, 12 * u, 0, Math.PI * 2); ctx.fill(); }
-      const lines = [
+      const lines = KAL.en ? [
+        ['HOLD', 'the left or right half of the screen to steer. Both at once = brake.'],
+        ['GAS', 'takes care of itself. Bends push the car outwards: steer against it, and let go a little early.'],
+        ['TIME', 'counts down. The checkpoint at each leg gives more time. The clock shows Christmas Eve.'],
+        ['ROAD', 'At Kolomoen you choose: keep left for E6 over Dovrefjell, right for Rv3 through Østerdalen.'],
+        ['TRAFFIC', 'Pass on the centre line when it is tight. Close behind a truck you get a slipstream.'],
+        ['RADIO', 'Tap the radio at the bottom right to change station.'],
+        ['GEARS', 'MANUAL in the garage or settings: − and + in the top corners (Q/E on the keyboard).'],
+        ['KEYBOARD', 'arrows/WASD steer, space brakes, R radio, P pause. Gamepad: stick, LT brake, LB/RB gears.'],
+      ] : [
         ['HOLD', 'venstre eller høyre halvdel av skjermen for å styre. Begge samtidig = brems.'],
         ['GASS', 'går av seg selv. I svingene presser bilen utover: styr imot, og slipp litt før.'],
         ['TID', 'teller ned. Sjekkpunktet ved hver etappe gir mer tid. Klokka er julaftens kveld.'],

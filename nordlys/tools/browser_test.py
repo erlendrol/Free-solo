@@ -15,7 +15,7 @@ def check(ok, msg):
     if not ok: fails.append(msg); print('  FAIL', msg)
 
 async def run(b, w, h, dpr, touch, name):
-    ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, is_mobile=touch)
+    ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=touch, is_mobile=touch, locale='nb-NO')
     page = await ctx.new_page()
     errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))

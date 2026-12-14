@@ -39,11 +39,11 @@
         const tl = Math.ceil(d.timeLeft);
         const low = d.timeLeft < 10 && d.state === 'run';
         const blink = low && (G.time % 0.5) < 0.25;
-        ui.text(ctx, 'TID', W / 2, top + 8 * u, { size: 12 * u, weight: 800, align: 'center', spacing: 3, color: '#c9d6f5' });
+        ui.text(ctx, KAL.t('TID', 'TIME'), W / 2, top + 8 * u, { size: 12 * u, weight: 800, align: 'center', spacing: 3, color: '#c9d6f5' });
         ui.text(ctx, String(tl), W / 2, top + 38 * u, { size: 46 * u, weight: 900, align: 'center', color: blink ? '#ff5050' : low ? '#ffb040' : '#ffffff', sd: 2.5 });
         if (sc.bonusT > 0) ui.text(ctx, '+' + sc.bonus + ' s', W / 2 + 46 * u, top + 30 * u, { size: 20 * u, weight: 900, align: 'left', color: '#7dffa8', alpha: Math.min(1, sc.bonusT) });
       } else {
-        ui.text(ctx, 'ETAPPETID', W / 2, top + 8 * u, { size: 12 * u, weight: 800, align: 'center', spacing: 3, color: '#c9d6f5' });
+        ui.text(ctx, KAL.t('ETAPPETID', 'LEG TIME'), W / 2, top + 8 * u, { size: 12 * u, weight: 800, align: 'center', spacing: 3, color: '#c9d6f5' });
         ui.text(ctx, G.fmtTime(d.legT, 1), W / 2, top + 36 * u, { size: 34 * u, weight: 900, align: 'center', color: '#ffffff', sd: 2 });
       }
       // ---- route (top left) ----
@@ -70,7 +70,7 @@
         const clk = d.clock();
         const late = clk > 23 * 60 + 40;
         ui.text(ctx, G.fmtClock(clk), rx, top + 18 * u, { size: 24 * u, weight: 900, align: 'right', color: late ? '#ffb040' : '#ffffff' });
-        ui.text(ctx, 'JULAFTEN  ' + this.temp(leg) + ' °C', rx, top + 40 * u, { size: 11 * u, weight: 800, align: 'right', spacing: 1, color: '#c9d6f5' });
+        ui.text(ctx, KAL.t('JULAFTEN  ', 'XMAS EVE  ') + this.temp(leg) + ' °C', rx, top + 40 * u, { size: 11 * u, weight: 800, align: 'right', spacing: 1, color: '#c9d6f5' });
       } else {
         ui.text(ctx, this.temp(leg) + ' °C', rx, top + 18 * u, { size: 20 * u, weight: 900, align: 'right', color: '#ffffff' });
       }
@@ -103,7 +103,7 @@
       ui.icon(ctx, 'radio', R.x + 22 * u, R.y + R.h / 2, 9 * u, '#ffcf5a');
       const tw = R.w - 50 * u;
       ui.text(ctx, st.name + (st.freq !== '—' ? '  ' + st.freq : ''), R.x + 40 * u, R.y + 16 * u, { size: ui.fitSize(ctx, st.name + '  ' + st.freq, 13 * u, tw, 900), weight: 900, color: '#ffffff' });
-      ui.text(ctx, st.id === 'off' ? 'bare motor' : '♪ ' + st.song, R.x + 40 * u, R.y + 33 * u, { size: ui.fitSize(ctx, '♪ ' + st.song, 11 * u, tw, 700), weight: 700, color: '#c9d6f5' });
+      ui.text(ctx, st.id === 'off' ? KAL.t('bare motor', 'engine only') : '♪ ' + st.song, R.x + 40 * u, R.y + 33 * u, { size: ui.fitSize(ctx, '♪ ' + st.song, 11 * u, tw, 700), weight: 700, color: '#c9d6f5' });
       // ---- paddles ----
       if (sc.manualTouch) {
         for (const k of ['down', 'up']) {
@@ -119,10 +119,10 @@
         if (!tilt) {
           ui.text(ctx, '‹', W * 0.12, yy, { size: 80 * u, weight: 300, align: 'center', color: '#ffffff', alpha: 0.5 * a });
           ui.text(ctx, '›', W * 0.88, yy, { size: 80 * u, weight: 300, align: 'center', color: '#ffffff', alpha: 0.5 * a });
-          ui.text(ctx, 'HOLD VENSTRE', W * 0.12, yy + 52 * u, { size: 12 * u, weight: 800, align: 'center', spacing: 1, color: '#ffffff', alpha: 0.7 * a });
-          ui.text(ctx, 'HOLD HØYRE', W * 0.88, yy + 52 * u, { size: 12 * u, weight: 800, align: 'center', spacing: 1, color: '#ffffff', alpha: 0.7 * a });
-          ui.text(ctx, 'BEGGE = BREMS', W / 2, Hh * 0.9 - s.b, { size: 13 * u, weight: 800, align: 'center', spacing: 2, color: '#ffffff', alpha: 0.75 * a });
-        } else ui.text(ctx, 'VIPP BRETTET FOR Å STYRE · TRYKK = BREMS', W / 2, Hh * 0.9 - s.b, { size: 13 * u, weight: 800, align: 'center', spacing: 1, color: '#ffffff', alpha: 0.75 * a });
+          ui.text(ctx, KAL.t('HOLD VENSTRE', 'HOLD LEFT'), W * 0.12, yy + 52 * u, { size: 12 * u, weight: 800, align: 'center', spacing: 1, color: '#ffffff', alpha: 0.7 * a });
+          ui.text(ctx, KAL.t('HOLD HØYRE', 'HOLD RIGHT'), W * 0.88, yy + 52 * u, { size: 12 * u, weight: 800, align: 'center', spacing: 1, color: '#ffffff', alpha: 0.7 * a });
+          ui.text(ctx, KAL.t('BEGGE = BREMS', 'BOTH = BRAKE'), W / 2, Hh * 0.9 - s.b, { size: 13 * u, weight: 800, align: 'center', spacing: 2, color: '#ffffff', alpha: 0.75 * a });
+        } else ui.text(ctx, KAL.t('VIPP BRETTET FOR Å STYRE · TRYKK = BREMS', 'TILT TO STEER · TAP = BRAKE'), W / 2, Hh * 0.9 - s.b, { size: 13 * u, weight: 800, align: 'center', spacing: 1, color: '#ffffff', alpha: 0.75 * a });
       }
       // ---- banners ----
       for (const b of sc.banners) {
@@ -142,7 +142,7 @@
         const c = Math.ceil(d.count - 0.2);
         const txt = c >= 1 && c <= 3 ? String(c) : '';
         if (txt) ui.text(ctx, txt, W / 2, Hh * 0.36, { size: 90 * u, weight: 900, align: 'center', color: '#ffffff', sd: 4 });
-      } else if (sc.goT > 0) ui.text(ctx, 'KJØR!', W / 2, Hh * 0.36, { size: 70 * u, weight: 900, align: 'center', spacing: 4, color: '#ffcf5a', alpha: Math.min(1, sc.goT * 2), sd: 4 });
+      } else if (sc.goT > 0) ui.text(ctx, KAL.t('KJØR!', 'GO!'), W / 2, Hh * 0.36, { size: 70 * u, weight: 900, align: 'center', spacing: 4, color: '#ffcf5a', alpha: Math.min(1, sc.goT * 2), sd: 4 });
     },
     temp(leg) { const t = leg.def.temp; return (t < 0 ? '−' : '') + Math.abs(t); },
   });

@@ -6,7 +6,7 @@
    the hub: every guest connects to the host only. The handshake is scrambled with the room code, so others on the
    broker cannot read it. Messages are small JSON objects { t: type, ... }; types starting with '_' belong to the
    room itself (clock, goodbye).
-   (The same file is in luke3/js and luke6/js: each game folder stands on its own.)
+   (The same file is in luke3/js, luke4/js and luke6/js: each game folder stands on its own.)
 
    const room = G.Net.host('luke3', { onPeer(id), onMsg(id, m), onLeave(id) });   room.code = '4721'
    const room = G.Net.join('luke3', '4721', { onOpen(), onMsg('host', m), onLost(), onFail(why) });
