@@ -1885,7 +1885,8 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
 - 2026-12-14 (økt 23, ferdigstilling): mappa er nå `luke5/` (gamle 2D-FROSTLEKENE slettet med `git rm -r luke5`,
   så `git mv luke5v2 luke5`). Cache `luke5-v4` (rydder `luke5-`), `?v=8`, `G.VERSION` 2.0.0, manifestet beskriver
   alle tre øvelsene. Stiene i `tools/` peker på `luke5/`. Lagring beholder `l5v2_` (ingen kollisjon med gamle
-  `l5_`-rekorder). Node-suitene: hopp 76/76, skiskyting 50/50 (curling: se under). Røyktest i nettleser:
+  `l5_`-rekorder). Node-suitene: hopp 76/76, skiskyting 50/50, curling alle deler
+  grønne med 2 partier (52 + 21; full kjøring med 24 partier tar over en halvtime på denne PC-en og ble avbrutt). Røyktest i nettleser:
   kalenderen og alle seks lukene uten konsollfeil, alle tre øvelsene åpner fra tittelen. Alle `ASSETS` i alle
   `sw.js` finnes på disk. Flettet til `main` sammen med luke 6.
 
