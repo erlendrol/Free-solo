@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04060f">
+<title>FROSTLEKENE · CURLING (dev)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<!-- Dev launcher for the curling event (until the shared menus/tour include it): curling-dev.html,
+     ?demo=1 (CPU vs CPU), ?fps=1, ?q=high|medium|low, ?capture=1 (tools). -->
+<canvas id="world"></canvas>
+<canvas id="screen"></canvas>
+<div id="nogl">Dette spillet trenger WebGL, som denne nettleseren ikke ga oss.<br><br><a href="../">Tilbake til kalenderen</a></div>
+<script src="js/core.js?v=1"></script>
+<script src="js/m4.js?v=1"></script>
+<script src="js/hill.js?v=1"></script>
+<script src="js/jump.js?v=1"></script>
+<script src="js/controls.js?v=1"></script>
+<script src="js/bots.js?v=1"></script>
+<script src="js/gl3d.js?v=1"></script>
+<script src="js/mesh.js?v=1"></script>
+<script src="js/figure.js?v=1"></script>
+<script src="js/shaders.js?v=1"></script>
+<script src="js/tex.js?v=1"></script>
+<script src="js/venue.js?v=1"></script>
+<script src="js/jumper.js?v=1"></script>
+<script src="js/render.js?v=1"></script>
+<script src="js/camera.js?v=1"></script>
+<script src="js/fx.js?v=1"></script>
+<script src="js/audio.js?v=1"></script>
+<script src="js/input.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+<script src="js/scenes.js?v=1"></script>
+<script src="js/curling_sim.js?v=1"></script>
+<script src="js/curling_ai.js?v=1"></script>
+<script src="js/curling_tex.js?v=1"></script>
+<script src="js/curling_venue.js?v=1"></script>
+<script src="js/curling_render.js?v=1"></script>
+<script src="js/curling_people.js?v=1"></script>
+<script src="js/curling_audio.js?v=1"></script>
+<script src="js/curling.js?v=1"></script>
+<script src="js/curling_hud.js?v=1"></script>
+<script>
+  // default to the curling scene
+  (function () { try { var q = new URLSearchParams(location.search); if (!q.get('scene')) { q.set('scene', 'curling'); history.replaceState(null, '', location.pathname + '?' + q.toString()); } } catch (e) { /* ignore */ } })();
+</script>
+<script src="js/main.js?v=1"></script>
+</body>
+</html>

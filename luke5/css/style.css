@@ -3,7 +3,7 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
-  background: #060a1c;
+  background: #04060f;
   overflow: hidden;
   touch-action: none;
   overscroll-behavior: none;
@@ -13,7 +13,7 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-canvas#screen {
+canvas#world, canvas#screen {
   position: fixed;
   left: 0;
   top: 0;
@@ -21,3 +21,17 @@ canvas#screen {
   touch-action: none;
   outline: none;
 }
+canvas#world { z-index: 0; }
+canvas#screen { z-index: 1; }
+
+#nogl {
+  display: none;
+  position: fixed;
+  inset: 0;
+  color: #dfe8ff;
+  font: 600 18px system-ui, Roboto, sans-serif;
+  text-align: center;
+  padding: 30vh 10vw 0;
+  z-index: 2;
+}
+#nogl a { color: #ffd36a; }

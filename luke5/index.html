@@ -1,42 +1,66 @@
 <!DOCTYPE html>
-<html lang="nb">
+<html lang="no">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Frostlekene">
-<meta name="theme-color" content="#060a1c">
+<meta name="theme-color" content="#04060f">
 <title>FROSTLEKENE</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
+<canvas id="world"></canvas>
 <canvas id="screen"></canvas>
-<noscript>Dette spillet trenger JavaScript.</noscript>
-<script src="js/core.js?v=3"></script>
-<script src="js/data.js?v=3"></script>
-<script src="js/sim_hopp.js?v=3"></script>
-<script src="js/sim_skoyter.js?v=3"></script>
-<script src="js/sim_skiskyting.js?v=3"></script>
-<script src="js/sim_slalam.js?v=3"></script>
-<script src="js/champ.js?v=3"></script>
-<script src="js/audio.js?v=3"></script>
-<script src="js/music.js?v=3"></script>
-<script src="js/input.js?v=3"></script>
-<script src="js/ui.js?v=3"></script>
-<script src="js/art.js?v=3"></script>
-<script src="js/fig.js?v=3"></script>
-<script src="js/views.js?v=3"></script>
-<script src="js/ev_hopp.js?v=3"></script>
-<script src="js/ev_skoyter.js?v=3"></script>
-<script src="js/ev_skiskyting.js?v=3"></script>
-<script src="js/ev_slalam.js?v=3"></script>
-<script src="js/events.js?v=3"></script>
-<script src="js/scenes.js?v=3"></script>
-<script src="js/main.js?v=3"></script>
+<div id="nogl">Dette spillet trenger WebGL, som denne nettleseren ikke ga oss.<br><br><a href="../">Tilbake til kalenderen</a></div>
+<noscript>This game needs JavaScript.</noscript>
+<script src="js/core.js?v=8"></script>
+<script src="js/m4.js?v=8"></script>
+<script src="js/hill.js?v=8"></script>
+<script src="js/jump.js?v=8"></script>
+<script src="js/controls.js?v=8"></script>
+<script src="js/bots.js?v=8"></script>
+<script src="js/tour.js?v=8"></script>
+<script src="js/gl3d.js?v=8"></script>
+<script src="js/mesh.js?v=8"></script>
+<script src="js/figure.js?v=8"></script>
+<script src="js/shaders.js?v=8"></script>
+<script src="js/tex.js?v=8"></script>
+<script src="js/venue.js?v=8"></script>
+<script src="js/jumper.js?v=8"></script>
+<script src="js/render.js?v=8"></script>
+<script src="js/camera.js?v=8"></script>
+<script src="js/fx.js?v=8"></script>
+<script src="js/audio.js?v=8"></script>
+<script src="js/input.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/hud.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
+<script src="js/scenes.js?v=8"></script>
+<script src="js/curling_sim.js?v=8"></script>
+<script src="js/curling_ai.js?v=8"></script>
+<script src="js/curling_tex.js?v=8"></script>
+<script src="js/curling_venue.js?v=8"></script>
+<script src="js/curling_render.js?v=8"></script>
+<script src="js/curling_people.js?v=8"></script>
+<script src="js/curling_audio.js?v=8"></script>
+<script src="js/curling.js?v=8"></script>
+<script src="js/curling_hud.js?v=8"></script>
+<script src="js/biathlon_course.js?v=8"></script>
+<script src="js/biathlon_sim.js?v=8"></script>
+<script src="js/biathlon_shaders.js?v=8"></script>
+<script src="js/biathlon_venue.js?v=8"></script>
+<script src="js/biathlon_skier.js?v=8"></script>
+<script src="js/biathlon_render.js?v=8"></script>
+<script src="js/biathlon_audio.js?v=8"></script>
+<script src="js/biathlon_hud.js?v=8"></script>
+<script src="js/biathlon.js?v=8"></script>
+<script src="js/bench.js?v=8"></script>
+<script src="js/main.js?v=8"></script>
 </body>
 </html>
