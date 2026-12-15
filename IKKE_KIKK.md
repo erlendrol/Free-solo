@@ -539,6 +539,10 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   med bredere V, siktelinja i curling; kalenderen: «Fra Santa Claude til <navn>» og nye luke 5-bilder); siste commit
   uten `[skip netlify]`. Før push: `node --check` på alle endrede skript, alle `ASSETS` i de fire berørte `sw.js`
   finnes på disk, node-suitene for luke 3, 4 og 5 kjørt. Ikke prøvd på ekte enheter før push (Erlend tester fra `main`).
+- 2026-12-15 (økt 28, branch `flerspill`): Erlend: lukene er «kjempegøy», tre ting i NISSERENNET skal justeres mens
+  luke 7 lages. Luke 3: bukkesprang som virker, små humper bremser ikke, lengre løype med bratte partier og
+  hoppbakken GRANÅSEN i starten (se lukas logg). Luke 7 lages i en egen økt i arbeidstreet `Free-solo-luke7` (branch
+  `luke7`, fra `flerspill`); innholdet holdes hemmelig til den er spilt.
 
 ---
 
@@ -874,9 +878,11 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   | AKEBRETT | 0,95 | 1,35 m | 1,05 m | 7,6 (1,8 m) | ×0,95 / ×0,92 | 0,22 | 0,75 |
   | RUMPEBRETT (minst) | 0,55 | 0,72 m | 0,82 m | 8,8 (2,4 m) | ×0,6 / ×0,82 | 0,07 | 1,0 |
   Luftmotstand 0,97 / 0,98 / 1,0 / 1,02 (balanse).
-- **Renn** (fra økt 16): 1100 m felles løype **uten hindringer** (ingen isblokker, steiner, snøhauger, gjerder eller
-  gaver): bølger, små hopp, stup, hustak og **motbakker** (minst én per ~250 m, ~6 per renn: tilløp, søkk, 5–10 m
-  opp med 0,34–0,46 helning, en brattere leppe øverst og et bratt landingsheng bak toppen). ~70 s. Ingen kan gi gass:
+- **Renn** (fra økt 16): 1400 m (fra økt 28, var 1100) felles løype **uten hindringer** (ingen isblokker, steiner,
+  snøhauger, gjerder eller gaver): starten er **hoppbakken GRANÅSEN** (se under), så bølger, små hopp, stup, hustak,
+  **bratte partier** (fra økt 28, `steep`: 40–45° i 20–30 m, minst ett per ~400 m, 2–5 per renn) og **motbakker**
+  (minst én per ~250 m, ~6 per renn: tilløp, søkk, 5–10 m opp med 0,34–0,46 helning, en brattere leppe øverst og et
+  bratt landingsheng bak toppen). ~77 s. Rennsnøen har egen friksjon (`MU` 0,045, fra økt 28; KJELKETUR har 0,035). Ingen kan gi gass:
   farten kommer fra bakken. **Innhentingsregel** (`CU`): lederen bremses 0,4 m/s² (+0,06 per meter foran nr. 2, maks
   12 m), de bak får 3,0 m/s² × (0,2 + avstand/12 m, maks 1); **i en motbakke** brøyter lederen (×4,5) og de bak kjører
   i sporet (×2,2), så de som kommer bakfra har mer fart inn i og opp bakken. **Ingen stopper eller ruller bakover:**
@@ -887,7 +893,11 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   kant/topp (0,12 s) et **sprang**: 3,5 m/s fram + 45 % av hoppet opp. Et trykk inntil 0,2 s før en kant venter på kanten.
   Lander en kjelke dypt inni en annen (skrått ned, eller bakken i en motbakke steg under den), spretter den av på toppen
   i stedet for å dytte køen gjennom hverandre; til slutt stilles de i kø forfra hvis noe fortsatt overlapper.
-  Hvert hopp koster 0,3 m/s. Landing i nedoverbakke gjør 60 % av fallet (ikke hoppets eget) om til fart. **Én fil:**
+  Hvert hopp koster 0,3 m/s. **Landing** (fra økt 28): utenom fronten av en motbakke beholdes farten — fallet (minus
+  hoppets eget) legges til farten langs bakken (|v| bevares), så de små humpene verken bremser eller gir fart (før: bare
+  60 % av fallet, og bare i nedoverbakke; i rennfart letter kjelkene fra hver kul, ~360 ganger per renn, og mistet
+  2–20 m/s i landinger). I fronten av en motbakke som før (der hjelper ikke et hopp). Innhentingens motbakke-ganger
+  (×4,5 / ×2,2) gjelder bare i ekte motbakker (`T.climbAt`), ikke på hoppkanter. **Én fil:**
   man kan ikke kjøre gjennom en kjelke foran — man dunker borti og mister fart; tyngst dytter lettest; høyder måles fra
   bakken under hver kjelke. **Truffet bakfra** (fra økt 25, `BUMP`): den foran får hele støtet som fart, og ved et ekte
   treff (samme som `bump`-hendelsen: lukkefart > 0,6 m/s, høyst hvert 0,35 s per par) et dytt på inntil 1,5 m/s på
@@ -910,6 +920,26 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   lufta. «BUKK!» / «LEAPFROG!» over hopperen (ingen «FORBI!» oppå), snøsprut fra den under. CPU-nissene trykker når
   avstanden vil være inne i vinduet (reaksjonstid og støy etter nivå). Hendelse `vault`; `vO`/`vS` på rytteren ligger
   sist i øyeblikksbildet (en eldre kopi overser dem).
+  **Fra økt 28** (Erlend: «nesten umulig å hoppe over en foran … er man på 2. og har litt bedre fart enn 1., så kommer
+  man forbi om man hopper over, med mindre 1. blokkerer»): vinduet var for trangt — den som tok igjen, dunket borti
+  først (DYTT skjøv den foran unna), og et vanlig hopp landet på ryggen (DUNK). Nå: halen deres høyst
+  1,5 + 2,4 × HOPP + 0,35 × lukkefart m fra nesa (RATTKJELKE ~2,3 m, RUMPEBRETT ~3,9 m, mer med fart), den foran ikke
+  på vei fra oss med mer enn 0,6 m/s, høyst 0,4 m over bakken, ingen av dem i fronten av en motbakke. Farten framover
+  regnes på **den faktiske bakken** foran (`vaultVx`: buen og den andre simuleres fram til nedslaget, minste fart som
+  lander 0,5 m foran nesa; før antok den at helningen fortsatte, og der bakken rundet av kom hopperen ned på ryggen).
+  **BLOKK**: den som blir hoppet over kan hoppe innen 0,35 s (`VAULT.block`) og stoppe bukkespranget: hopperen
+  bremses til 0,3 m/s under den andre og havner bak, «BLOKK!» / «BLOCKED!» over den som blokkerte (hendelse `block`,
+  tellere `blocked`/`blocks`). CPU-ene blokkerer med 12 / 25 / 40 % sjanse (LETT/MIDDELS/VANSKELIG), og må rekke det
+  med reaksjonstiden. Målt (fra CPU-renn, et trykk tett bak noen på åpen mark): 24 % kom forbi før, 59 % nå; 0–2 m bak
+  og raskere: 85–96 % (før 31–78 %).
+- **Hoppbakken GRANÅSEN** (fra økt 28, `HILL` i `race.js`, tegnet i `render.js`): Erlend: «lag starten om til en
+  hoppbakke (granåsen)». Nissene står i kø på startbenken (0,16) under en lysende **GRANÅSEN**-portal, kjører ned et
+  unnarenn (0,62 i 55 m) på et stålstillas (opptil 10 m over den naturlige lia, 0,42), runder ut på hoppkanten (0,19)
+  og flyr ut over et 2,4 m trinn til kulen og et langt landingsheng (0,74, ~90 m langs bakken). **Hopplengden** måles som
+  i hopp: langs bakken fra kanten (hendelse `hill`, `hillD`), pop-up «52 m» (fra K-punktet «54 m!» med stjerner), og
+  står på resultatlista («HOPP 52 m»). Rides kanten bare: ~30–32 m; trykk på kanten: ~50–51 m (alle kjelker). CPU-ene
+  trykker der nesten alltid. Avstandstavler 20–80 m, rød **K 50**, lysmaster med lyskjegler, dommertårn, grantrær i lia,
+  sidevegg med lamper langs unnarennet. Bare bilder i hurtiglager og firkanter per bilde.
 - **Poeng:** 4 julestjerneporter (1 poeng til den første gjennom), mål 3 poeng til vinneren; rennet avsluttes 6 s etter
   første i mål. Pop-ups over nissen, nyhetslinje («PORT 2 · GULL»), poeng i hjørnene, stjernene på framdriftslinja får
   eierens farge. Mesterskap: 4 renn, poeng summeres (Σ), lederen starter bakerst i neste renn, pall med fyrverkeri.
@@ -1028,7 +1058,8 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
 - `race.js` (fra økt 15) — NISSERENNET, ren logikk (kjører i node): `G.SLEDS`, `G.SEATS`, `G.RACE_TRACKS`,
   CPU-nivåer, `buildRaceCourse(seed, x0, lengde)` (egen seksjonsmiks på `Terrain`, endelig løype), `Race` (240 Hz:
   rytter-steg, is, bakkant, kollisjoner i fila i inntil 5 pass, porter, mål; hendelser `jump/land/bump/stomp/bounce/
-  crash/recover/respawn/gate/finish/over`), `RaceBot`.
+  vault/block/hill/crash/recover/respawn/gate/finish/over`), `RaceBot`. Hoppbakken (`HILL`, `T.hill` med `dist`/`xAt`)
+  bygges først i løypa; `render.js` tegner den (`drawHillBack`/`drawHillFront`, `hillNat` = lia under stillaset).
 - `art.js` — prosedyrisk maling til sprites i enhetsoppløsning: glød, stjerne, gaver (5), grantrær (belyste for løypa,
   tonede silhuetter for lagene), steiner, tømmerstokk, hytter, trikken, månen, stjernehimmel, **panorama** (fjell over
   fjorden med «trekantbølge»-tinder, byen på neset med lys, Nidarosdomen flombelyst med kobberspir, tårnet med rødt lys,
@@ -1096,11 +1127,13 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   løypesjekker (200 seeds: ingen hindringer, deterministisk, ingen kløfter, minst 3 motbakker med topp per renn),
   enhetssjekker (tung dytter lett, liten spretter av stor, RUMPEBRETT over RATTKJELKE uten dunk, bukkesprang med alle
   16 kjelkepar fra hele vinduet på flat mark og i nedoverbakke lander foran uten fartsgevinst, de to store over
-  hverandre, størrelsesrekkefølge,
+  hverandre, en tregere bak får ikke bukkesprang, blokk innen 0,35 s stopper det og senere ikke, små humper beholder
+  farten (landinger utenom motbakker: tap < 0,5 m/s, gevinst < 0,3), hoppbakken (rides / trykk på kanten, alt på
+  landingshenget, trykk > 8 m lenger, CPU-ene trykker), bratte partier i hvert renn, størrelsesrekkefølge,
   innhenting sterkere i motbakke, en treg nisse sparker seg opp en motbakke uten å stoppe, hopping opp er ikke raskere,
   renn uten input fullføres), deretter mange CPU-renn per nivå: ingen NaN, alle i mål, aldri to kjelker i hverandre,
   ingen kjører gjennom en annen på bakken, ingen stopper/ruller bakover, 60–90 s, flokken samlet, lederen passeres i
-  lufta ved en topp i 6–30 % av motbakkene, de bak har mer fart inn i bakken, hver kjelke vinner 17–33 %; skriver også
+  lufta ved en topp i 4–30 % av motbakkene (6 % før økt 28), de bak har mer fart inn i bakken, hver kjelke vinner 17–33 %; skriver også
   lederbytter i motbakker og hvor ofte noen kryper.
 - `luke3/tools/race_net_test.html` (fra økt 24, åpnes i nettleser fra lokal server; `?n=1..3` gjester, `?leave`;
   som over internett: `?lag=60&jitter=40&loss=0.03`, fra økt 25: hver melding venter lag + 0..jitter ms per strekning) —
@@ -1289,6 +1322,34 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   (KJELKETUR har fortsatt rød frakk). `race_net_test.html?drop=guest&lag=60&jitter=40&loss=0.03`: ALT OK (tilbake 2,4 s
   etter, 0,00 m, p99 0,45 m med tap og forsinkelse). Sett i nettleser (skjermbilde i hodeløs Edge): fire tydelig
   forskjellige frakker i rennet og på oppsettet, et bukkesprang (GULL TREKJELKE over BLÅ TREKJELKE) med «BUKK!».
+- 2026-12-15 (økt 28, branch `flerspill`): Erlend: «Nisserennet digger jeg, men … 1. nesten umulig å hoppe over en
+  foran … gliden på snøen er litt for god … 2. snøen bremser for hardt over de små kulene … 3. gjør bakken litt lengre
+  og med noen brattere partier og lag starten om til en hoppbakke (granåsen)». Versjon 1.5.0, `?v=12`, SW-cache
+  `luke3-v12`, nettrommet heter nå `luke3-renn-2` (en eldre kopi møter aldri en ny i et rom).
+  - Målt først (verktøy i scratch: `bump_probe`, `race_trace`, `vault_probe`, `lag_probe`): i rennfart letter kjelkene
+    fra hver kul (~360 ganger per renn) og mistet 2–20 m/s i landinger i nedoverbakke; innhentingens ×4,5 for lederen
+    slo inn på alle oppoverkanter (hoppkanter, i lufta) — derav bremsingen. Bukkespranget: et trykk tett bak noen kom
+    forbi i 24 % av tilfellene (vinduet 0,8–1,55 m var for trangt; den som tok igjen dunket borti først, så landet et
+    vanlig hopp på ryggen).
+  - 1: vinduet større og fartsavhengig, farten regnet på den faktiske bakken (`vaultVx`), BLOKK (`block`, CPU 12/25/40 %),
+    rennsnø `MU` 0,045. Nå 59 % forbi, 85–96 % fra 0–2 m bak når man er raskere. 2: landinger beholder farten (utenom
+    motbakkefronter), innhentingens motbakke-ganger bare i ekte motbakker (`T.climbAt`). Tap i landinger per km
+    510 → 2 J/kg, største tap per landing utenom motbakker 20 → 0,3 m/s. 3: 1400 m, `steep` (minst ett per 400 m,
+    2–5 per renn), hoppbakken GRANÅSEN (se avsnittet), hopplengden i pop-up og på resultatlista.
+  - `race_test.js` fikk: bratte partier og hoppbakken i hver løype, ny vindusformel, tregere bak får ikke bukkesprang,
+    blokk innen 0,35 s / ikke senere, små humper (2794 landinger: tap ≤ 0,36 m/s, gevinst ≤ 0,06), hoppbakken (rides
+    30–32 m, trykk på kanten 50–51 m for alle fire kjelker, CPU-ene trykker), «lederen passeres i lufta» fra 4 % (6,1 %
+    på LETT). `race_test.js 600`: LETT vinn 23,0–26,3 %, MIDDELS 22,5–28,8 %, VANSKELIG 23,0–28,5 % — ALL OK; renn
+    ~76 s; 3,2–5,3 bukkesprang per kjelke per renn. terrain/physics/progress ALL OK.
+  - `race_net_test.html`: ALT OK; med `?n=2&lag=60&jitter=40&loss=0.03` ble rettelsene p99 0,51–0,63 m (før 0,45–0,47):
+    et bukkesprang eller en blokk som når gjesten 60–100 ms sent, gir et glid på opptil ~2 m ved neste snapshot, og
+    bukkesprang er nå ~3 ganger så vanlige (målt i node med 80 ms: 175 av 258 rettelser over 0,5 m kom etter et
+    bukkesprang). Grensen med forsinkelse er 0,75 m (uten forsinkelse fortsatt 0,5; der er p99 0,07 m). Samme resultat
+    hos alle.
+  - Sett i hodeløs Edge (1280×800 og 800×1280): stillaset og portalen ved start, unnarennet, hoppkanten, svevet over
+    tavlene med K 50, dommertårnet og lysmastene, «43 m» / «54 m!», bratte partier, resultatlista med HOPP. Portalen er
+    flyttet så skiltet ikke dekker banenavnet under nedtellingen; et starthus på toppen ble fjernet (kameraet viser
+    aldri toppen). Ikke prøvd på ekte enheter.
 
 ---
 

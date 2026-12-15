@@ -179,7 +179,9 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
     check(rows(g.scenes.race) === rows(hs), 'gjest ' + (i + 1) + ' har samme resultat som verten (' + rows(hs) + ')');
     const s = stats[i];
     log('     gjest ' + (i + 1) + ': ' + s.n + ' rytter-snapshots, flytt ved snapshot snitt ' + (s.sum / Math.max(1, s.n)).toFixed(3) + ' m, p99 ' + q(s.all, 0.99).toFixed(2) + ' m, maks ' + s.max.toFixed(2) + ' m, over 0,5 m: ' + s.big);
-    check(q(s.all, 0.99) < 0.5, 'gjest ' + (i + 1) + ': små rettelser når snapshotene kommer');
+    // over a slow link a press reaches a guest late, and a leapfrog or a block (from økt 28 three times as common)
+    // then shows as a glide of up to ~2 m when the snapshot arrives: p99 under 0.75 m there, under 0.5 m without lag
+    check(q(s.all, 0.99) < (LAG + JIT > 0 ? 0.75 : 0.5), 'gjest ' + (i + 1) + ': små rettelser når snapshotene kommer');
   }
   log('     største avvik mellom kopiene underveis (justert for tid): ' + gap.toFixed(2) + ' m (' + gapN + ' målinger)');
   // a second race

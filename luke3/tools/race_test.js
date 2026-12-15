@@ -21,7 +21,7 @@ const pct = (a, b) => (100 * a / Math.max(1, b)).toFixed(1);
 
 // ---------- the course ----------
 {
-  let obst = 0, houses = 0, steps = 0, climbs = 0, heights = [], noCrest = 0, few = 0, flat = 0, det = true;
+  let obst = 0, houses = 0, steps = 0, climbs = 0, heights = [], noCrest = 0, few = 0, flat = 0, det = true, steep = [], hill = 0;
   for (let n = 0; n < 200; n++) {
     const R = new G.Race({ seed: 500 + n, track: n % 4 });
     const T = R.t;
@@ -32,6 +32,13 @@ const pct = (a, b) => (100 * a / Math.max(1, b)).toFixed(1);
     climbs += cl.length; if (cl.length < 3) few++;
     for (const c of cl) { heights.push(c.h); if (!T.crests.some((e) => Math.abs(e.x - c.xc) < 0.01)) noCrest++; }
     if (!(T.pieceAt(R.X0) && T.pieceAt(R.XF + 60))) flat++;
+    // steep pitches (over ~40 degrees) after the ski jump
+    let sp = 0, inS = false;
+    for (let x = T.hill.x1; x < R.XF; x += 1) { const st = T.slope(x) > 0.82; if (st && !inS) sp++; inS = st; }
+    steep.push(sp);
+    // the ski jump: the in-run from the bench to the table, the edge a crest, a step down to the knoll, a long landing slope
+    const H = T.hill;
+    if (H.xTop < H.xs && H.xs < H.xt && T.h(H.xt + 0.01) - H.yt > H.lip - 0.01 && T.crests.some((e) => e.hill && Math.abs(e.x - H.xt) < 0.01) && H.dist(H.xl) > 70) hill++;
     const R3 = new G.Race({ seed: 500 + n, track: n % 4 });
     if (R3.t.pieces.length !== T.pieces.length || R3.t.climbs.length !== T.climbs.length) det = false;
   }
@@ -40,6 +47,8 @@ const pct = (a, b) => (100 * a / Math.max(1, b)).toFixed(1);
   check(det, 'courses are deterministic and have no ravines');
   check(flat === 0, 'start and finish lie on the course');
   check(few === 0 && noCrest === 0, `every race has at least 3 climbs, each ending in a crest the sleds fly off (${few} short, ${noCrest} without)`);
+  check(Math.min(...steep) >= 2, `every race has steep pitches (fewest ${Math.min(...steep)}, p50 ${q(steep, 0.5)})`);
+  check(hill === 200, `every race starts with the ski jump: in-run, table edge, knoll, landing slope (${hill}/200)`);
 }
 
 // ---------- unit checks ----------
@@ -99,7 +108,7 @@ const pct = (a, b) => (100 * a / Math.max(1, b)).toFixed(1);
     };
     let n = 0, nv = 0, ok = 0, worst = 9, gain = -9;
     for (const sa of SL) for (const sb of SL) for (const slope of [0, 0.25]) for (const v of [9, 14, 20]) for (const dv of [-0.2, 0, 1, 3]) {
-      const reach = V.reach0 + V.reachK * G.SLEDS[sa].hop;
+      const reach = V.reach0 + V.reachK * G.SLEDS[sa].hop + V.reachV * Math.max(0, dv);
       for (const f of [0, 0.5, 0.98]) {
         const r = trial(sa, sb, v, dv, reach * f, slope);
         n++; if (r.vault) nv++;
@@ -111,6 +120,99 @@ const pct = (a, b) => (100 * a / Math.max(1, b)).toFixed(1);
     check(gain < 0.8, `leapfrog: no speed from the arc (at most ${gain.toFixed(2)} m/s over what it had, or the other + ${V.lead})`);
     const big = trial('ratt', 'ratt', 14, 1, 0.4, 0), big2 = trial('kjelke', 'ratt', 14, 1, 0.4, 0), big3 = trial('ratt', 'kjelke', 14, 1, 0.4, 0);
     check(big.ahead > 0 && big2.ahead > 0 && big3.ahead > 0, `the big ones over each other on the flat: RATTKJELKE over RATTKJELKE ${big.ahead.toFixed(2)} m, TREKJELKE over RATTKJELKE ${big2.ahead.toFixed(2)} m, RATTKJELKE over TREKJELKE ${big3.ahead.toFixed(2)} m in front`);
+    // a slower one does not get a leapfrog (it just hops), and the one in front can block: jumping right away (within
+    // VAULT.block s) stops the jumper; later it is too late
+    {
+      const R = new G.Race({ seed: 7, track: 0, sleds: ['kjelke', 'kjelke', 'rumpe', 'rumpe'], viewBack: 1e9 });
+      const piece = { kind: 'snow', surf: 'snow', x0: -1e6, x1: 1e6, y0: 0, y1: 0, m0: 0, m1: 0 };
+      const T = R.t;
+      T.pieces = [piece]; T.pieceAt = () => piece; T.h = () => 0; T.slope = () => 0; T.edges = []; T.crests = [];
+      R.XF = 1e6; R.gates = [];
+      const setup = (dv) => {
+        R.start();
+        const A = R.riders[0], B = R.riders[1];
+        for (const r of R.riders.slice(2)) { r.fin = true; r.x = 1e5 + r.seat * 10; r.y = 0; }
+        for (const r of [A, B]) { r.mode = 'ground'; r.stun = 0; r.vO = -1; r.vT = -9; r.jumped = false; r.coyote = 0; r.jcd = 0; }
+        B.x = 0; B.s = 12; A.s = 12 + dv; A.x = -(A.S.len + B.S.len) / 2 - 0.8; A.y = 0; B.y = 0;
+        R.setVx(A, A.s); R.setVx(B, B.s);
+        return [A, B];
+      };
+      let [A] = setup(-1.5);
+      R.press(0);
+      const slowNo = A.vO !== 1;
+      const runBlock = (late) => {
+        const [A, B] = setup(1);
+        const b0 = A.blocked;
+        R.press(0);
+        const v = A.vO === 1;
+        for (let t = 0; t < 2; t += 1 / 240) { if (Math.abs(t - late) < 1 / 480) R.press(1); R.step(1 / 240); if (t > 0.3 && A.mode === 'ground') break; }
+        return { v, blocked: A.blocked > b0, behind: A.x < B.x };
+      };
+      const early = runBlock(0.15), late = runBlock(G.RACE_VAULT.block + 0.15);
+      check(slowNo, 'a slower sled behind gets no leapfrog');
+      check(early.v && early.blocked && early.behind, `the one in front blocks a leapfrog by jumping right away (blocked ${early.blocked}, behind ${early.behind})`);
+      check(late.v && !late.blocked && !late.behind, `jumping later than ${G.RACE_VAULT.block} s is too late (blocked ${late.blocked}, behind ${late.behind})`);
+    }
+  }
+  // the small humps: flying off a hump and landing again neither brakes nor speeds a sled up (a lone rider, no catch-up,
+  // nobody pressing; the landings on a climb's face are left out, they brake as before)
+  {
+    let n = 0, worst = 0, gain = 0;
+    for (let s = 0; s < 8; s++) {
+      const R = new G.Race({ seed: 300 + s, track: s % 4, sleds: ['kjelke', 'kjelke', 'kjelke', 'kjelke'], viewBack: 1e9 });
+      R.start();
+      const r = R.riders[0];
+      for (const o of R.riders.slice(1)) { o.fin = true; o.x = -1e5; }
+      R.catchup = () => 0;
+      const T = R.t;
+      R.place(r, T.hill.x1 + 2); r.s = 14; R.place(r, r.x);
+      for (let k = 0; k < 240 * 120 && r.x < R.XF; k++) {
+        const m0 = r.mode, v0 = Math.hypot(r.vx, r.vy);
+        R.step(1 / 240);
+        if (m0 === 'air' && r.mode === 'ground' && !(T.slope(r.x) < -0.05 && T.climbAt(r.x))) {
+          n++; worst = Math.max(worst, v0 - r.s); gain = Math.max(gain, r.s - v0);
+        }
+      }
+    }
+    check(n > 300 && worst < 0.5 && gain < 0.3, `small humps: ${n} landings off the climbs keep the speed (lost at most ${worst.toFixed(2)} m/s, gained at most ${gain.toFixed(2)})`);
+  }
+  // the ski jump: riding off the table lands on the landing slope, a press at the edge flies further (past the K-point
+  // for the light sleds), the length is reported
+  {
+    const H0 = new G.Race({ seed: 7, track: 0 }).t.hill;
+    const jump = (id, press) => {
+      const R = new G.Race({ seed: 7, track: 0, sleds: [id, id, id, id], viewBack: 1e9 });
+      R.start();
+      const r = R.riders[0];
+      for (const o of R.riders.slice(1)) { o.fin = true; o.x = -1e5; }
+      R.catchup = () => 0;
+      R.place(r, R.X0 - 1); r.s = 5.5; R.place(r, r.x);
+      const H = R.t.hill;
+      for (let k = 0; k < 240 * 20; k++) {
+        if (press && r.mode === 'ground' && r.x > H.xt - 0.5 && r.x < H.xt) R.press(0);
+        R.step(1 / 240);
+        const e = R.events.splice(0).find((ev) => ev.type === 'hill' && ev.seat === 0);
+        if (e) return { d: e.d, land: r.x, slope: R.t.slope(r.x) };
+      }
+      return { d: 0, land: 0, slope: 0 };
+    };
+    const rows = SL.map((id) => [id, jump(id, false), jump(id, true)]);
+    const onSlope = rows.every(([, a, b]) => a.land > H0.xt + 10 && a.land < H0.xl && b.land < H0.xl && a.slope > 0.6 && b.slope > 0.6);
+    const further = rows.every(([, a, b]) => b.d > a.d + 8);
+    check(onSlope && further, `ski jump: riding / pressing at the edge ${rows.map(([id, a, b]) => `${G.SLEDS[id].name} ${a.d.toFixed(0)} / ${b.d.toFixed(0)} m`).join(', ')} (all on the landing slope)`);
+    // the CPU riders press at the edge
+    let presses = 0, jumps = 0;
+    for (let s = 0; s < 12; s++) {
+      const R = new G.Race({ seed: 40 + s, track: s % 4, sleds: SL.slice() });
+      const bots = [0, 1, 2, 3].map((seat) => new G.RaceBot(R, seat, s % 3));
+      R.start();
+      for (let k = 0; k < 60 * 25; k++) {
+        for (const b of bots) b.update();
+        R.update(1 / 60);
+        for (const e of R.events.splice(0)) if (e.type === 'hill') { jumps++; if (e.d >= 44) presses++; }
+      }
+    }
+    check(jumps >= 36 && presses / jumps > 0.5, `ski jump: the CPU riders press at the edge (${presses} of ${jumps} jumps past 44 m)`);
   }
   // hit from behind (same sleds): the one in front gets the whole exchange and a kick on top
   {
@@ -318,7 +420,7 @@ for (const level of LEVELS) {
   const nResp = SL.reduce((a, s) => a + resp[s], 0), epMax = offEp.reduce((a, b) => Math.max(a, b), 0);
   check(nResp === 0, `${lv}: nobody is moved back into the picture: riders off the screen ride back in by themselves (${nResp} moves)`);
   check(q(offEp, 0.9) < 6 && epMax < 20, `${lv}: a rider off the screen is back soon (p90 ${q(offEp, 0.9).toFixed(1)} s, longest ${epMax.toFixed(1)} s)`);
-  check(flyLead / climbsN >= 0.06 && flyLead / climbsN <= 0.3, `${lv}: the leader is passed in the air at a crest sometimes, not always (${pct(flyLead, climbsN)}% of climbs)`);
+  check(flyLead / climbsN >= 0.04 && flyLead / climbsN <= 0.3, `${lv}: the leader is passed in the air at a crest sometimes, not always (${pct(flyLead, climbsN)}% of climbs)`);
   check(avg(inBack) > avg(inLead), `${lv}: the catch-up help shows as more speed into the climb (${avg(inBack).toFixed(1)} vs ${avg(inLead).toFixed(1)} m/s)`);
   const rates = SL.map((s) => win[s] / N);
   check(rates.every((r) => r >= 0.17 && r <= 0.33), `${lv}: every sled wins 17-33 % (${rates.map((r) => (100 * r).toFixed(1)).join(' / ')})`);

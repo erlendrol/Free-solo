@@ -23,7 +23,11 @@
     x.drawImage(src, dx, dy, dw, dh);
     if (hasFilter) x.filter = 'none';
   }
-  const AUR_W = 160, AUR_H = 56, AUR_PAD = 8;   // aurora texture (+ spare columns for the drift between updates)
+  const AUR_W = 160, AUR_H = 56, AUR_PAD = 8;
+  // the ski jump at the start of NISSERENNET: slope of the natural hillside under the in-run, the deck's depth (m),
+  // the K-point and the distance boards (m along the hill), floodlight masts [x from the table edge, height, aim]
+  const HILL_NS = 0.42, HILL_DECK = 0.9, HILL_K = G.RACE_HILL_K || 50, HILL_BOARDS = [20, 30, 40, 50, 60, 70, 80];
+  const HILL_MASTS = [[-34, 17, -0.75], [24, 19, -0.25], [62, 17, 0.55]];   // aurora texture (+ spare columns for the drift between updates)
 
   const R = (G.render = {
     cam: { x: 0, y: 0, z: 1, ppm: 40, ySlow: 0, vx: 0, shake: 0, sx: 0, sy: 0 },
@@ -230,8 +234,10 @@
       // the visible world range
       const x0 = c.x - (c.ax * W + 40) / c.ppm, x1 = c.x + ((1 - c.ax) * W + 40) / c.ppm;
       this.drawLaneTrees(ctx, T, x0 - 4, x1 + 4);
+      if (T.hill) this.drawHillBack(ctx, T, x0, x1);
       this.drawGaps(ctx, T, x0, x1);
       this.drawGround(ctx, T, x0, x1, night);
+      if (T.hill) this.drawHillFront(ctx, T, x0, x1);
       this.drawTrack(ctx);
       this.drawHouses(ctx, T, x0, x1);
       this.drawRails(ctx, T, x0, x1);
@@ -742,14 +748,18 @@
       const xs = this.gx || (this.gx = new Float64Array(4096)), ys = this.gy || (this.gy = new Float64Array(4096));
       let n = 0;
       const flush = () => { if (n > 1) this.groundRun(ctx, xs, ys, n, st); n = 0; };
+      // at the ski jump the snow lies on the natural hillside under the in-run (and on over the hilltop behind it)
+      const Hh = T.hill, nat = Hh ? this.hillNat(T) : null, xn = Hh ? Hh.xt : -1e9;
+      const gy = (p, x) => (x < xn ? nat(x) : G.pieceY(p, x));
+      if (Hh && x0 - 1 < Hh.xTop) for (let x = Math.max(x0 - 1, Hh.xTop - 200); x < Hh.xTop && n < 4094; x += step) { const [sx, sy] = this.toS(x, nat(x)); xs[n] = sx; ys[n] = sy; n++; }
       for (let i = i0; i < T.pieces.length; i++) {
         const p = T.pieces[i];
         if (p.x0 > x1) break;
         if (p.x1 < x0) continue;
         if (p.kind === 'gap') { flush(); continue; }
         const a = Math.max(p.x0, x0 - 1), b = Math.min(p.x1, x1 + 1);
-        for (let x = a; x < b && n < 4094; x += step) { const [sx, sy] = this.toS(x, G.pieceY(p, x)); xs[n] = sx; ys[n] = sy; n++; }
-        const [sx, sy] = this.toS(b - 1e-6, G.pieceY(p, b - 1e-6)); xs[n] = sx; ys[n] = sy; n++;
+        for (let x = a; x < b && n < 4094; x += step) { const [sx, sy] = this.toS(x, gy(p, x)); xs[n] = sx; ys[n] = sy; n++; }
+        const [sx, sy] = this.toS(b - 1e-6, gy(p, b - 1e-6)); xs[n] = sx; ys[n] = sy; n++;
       }
       flush();
       G.baseT(ctx);
@@ -796,7 +806,7 @@
         const x = k * sp + hash(k, 52) * sp;
         const tw = Math.sin(this.t * 2.5 + hash(k, 53) * 40);
         if (tw < 0.55) continue;
-        const y = T.h(x);
+        const y = x < xn ? nat(x) : T.h(x);
         if (!isFinite(y)) continue;
         const [sx, sy] = this.toS(x, y + 0.08 + hash(k, 54) * 0.5);
         const s = (tw - 0.55) * 4;
@@ -877,6 +887,232 @@
         for (let k = 1; k < 4; k++) { const yy = hh * (k / 4) - 0.04; x.beginPath(); x.ellipse(-w * 0.15, yy, w * 0.22, 0.08, -0.1, 0, TAU); x.fill(); }
         x.beginPath(); x.ellipse(-w * 0.2, 0.02, w * 0.38, 0.18, 0, 0, TAU); x.fillStyle = '#f4f7ff'; x.fill();
       });
+    },
+
+    // ---------- NISSERENNET: the ski jump at the start (GRANÅSEN, økt 28) ----------
+    // The in-run stands on a steel scaffold over the natural hillside, which rises at HILL_NS from the knoll under the
+    // take-off table (the snow is filled under that line, not under the in-run). The start arch over the bar carries the
+    // name; floodlight masts, spruces and the judges' tower stand behind the hill, distance boards along the
+    // landing slope. Pictures are cached; per frame only quads, rotated rectangles and blits.
+    hillNat(T) {
+      const H = T.hill;
+      if (H.nat) return H.nat;
+      const yA = T.h(H.xTop + 1e-6);
+      H.nat = (x) => (x < H.xTop ? yA - 0.12 * (H.xTop - x) : Math.max(T.h(x), H.yt + H.lip - HILL_NS * (H.xt - x)));
+      return H.nat;
+    },
+    hillPics() {
+      const cs = this.cs.hill || (this.cs.hill = {});
+      if (cs.arch) return cs;
+      const F = "system-ui, Roboto, 'Segoe UI', Arial, sans-serif";
+      const text = (x, s, px, py, size, col, ls) => {
+        x.save(); x.scale(0.01, 0.01);
+        x.font = '900 ' + size + 'px ' + F; x.textAlign = 'center'; x.textBaseline = 'middle';
+        if (ls && 'letterSpacing' in x) x.letterSpacing = ls;
+        x.fillStyle = col; x.fillText(s, px * 100, py * 100);
+        x.restore();
+      };
+      // the start arch over the bar at the top of the in-run, with the hill's name lit up
+      cs.arch = this.meterSprite(-3.2, -5.2, 6.4, 6.4, (x) => {
+        for (const px of [-2.1, 2.1]) {
+          x.fillStyle = '#1c2246'; x.fillRect(px - 0.16, -3.6, 0.32, 4.7);
+          x.fillStyle = 'rgba(160,180,240,0.55)'; x.fillRect(px - 0.16, -3.6, 0.07, 4.7);
+        }
+        x.fillStyle = '#0f1430'; x.fillRect(-3.0, -4.95, 6.0, 1.4);
+        x.strokeStyle = 'rgba(190,210,255,0.9)'; x.lineWidth = 0.06; x.strokeRect(-2.89, -4.84, 5.78, 1.18);
+        x.save(); x.shadowColor = 'rgba(140,190,255,0.95)'; x.shadowBlur = 9;
+        text(x, 'GRANÅSEN', 0, -4.22, 84, '#ffffff', '7px');
+        x.restore();
+        const cols = ['#ff5a6a', '#ffd34a', '#6aff9a', '#6ab0ff'];
+        for (let k = 0; k < 11; k++) { x.fillStyle = cols[k % 4]; x.beginPath(); x.arc(-2.8 + k * 0.56, -4.95, 0.08, 0, TAU); x.fill(); }
+      });
+      // the judges' tower: a glass cabin on stilts
+      cs.judges = this.meterSprite(-3, -11, 6, 11.2, (x) => {
+        x.fillStyle = '#161c3a';
+        x.fillRect(-1.9, -6.6, 0.3, 6.8); x.fillRect(1.6, -6.6, 0.3, 6.8);
+        x.strokeStyle = 'rgba(30,38,74,0.9)'; x.lineWidth = 0.12;
+        x.beginPath(); x.moveTo(-1.75, -6.4); x.lineTo(1.75, -3.3); x.moveTo(1.75, -6.4); x.lineTo(-1.75, -3.3);
+        x.moveTo(-1.75, -3.1); x.lineTo(1.75, 0); x.moveTo(1.75, -3.1); x.lineTo(-1.75, 0); x.stroke();
+        x.fillStyle = '#2a2444'; x.fillRect(-2.6, -10.2, 5.2, 3.8);
+        const gg = x.createLinearGradient(0, -9.8, 0, -7.6);
+        gg.addColorStop(0, '#ffe2a0'); gg.addColorStop(1, '#f0a85a');
+        x.fillStyle = gg; x.fillRect(-2.35, -9.8, 4.7, 2.0);
+        x.fillStyle = 'rgba(60,40,40,0.55)';
+        for (let k = 1; k < 5; k++) x.fillRect(-2.35 + k * 0.94, -9.8, 0.06, 2.0);
+        // five heads behind the glass
+        x.fillStyle = 'rgba(40,28,40,0.75)';
+        for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(-1.9 + k * 0.94, -8.15, 0.2, 0, TAU); x.fill(); x.fillRect(-2.15 + k * 0.94, -8.0, 0.5, 0.25); }
+        x.fillStyle = '#1c1830'; x.fillRect(-2.9, -10.55, 5.8, 0.4);
+        x.fillStyle = '#f4f7ff'; x.beginPath(); x.moveTo(-3.0, -10.5); x.quadraticCurveTo(0, -11.0, 3.0, -10.5); x.closePath(); x.fill();
+        x.fillRect(-3.0, -10.55, 6.0, 0.12);
+      });
+      // the distance boards along the landing slope (the red one at the K-point)
+      cs.boards = {};
+      for (const d of HILL_BOARDS) {
+        const k = d === HILL_K;
+        cs.boards[d] = this.meterSprite(-0.8, -1.45, 1.6, 1.5, (x) => {
+          x.fillStyle = '#141a33'; x.fillRect(-0.05, -0.8, 0.1, 0.85);
+          x.fillStyle = k ? '#d42634' : '#2350c8'; x.fillRect(-0.72, -1.4, 1.44, 0.72);
+          x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 0.05; x.strokeRect(-0.66, -1.34, 1.32, 0.6);
+          text(x, k ? 'K ' + d : String(d), 0, -1.03, k ? 40 : 46, '#ffffff');
+        });
+      }
+      // a floodlight's cold glow and its cone (small pictures, drawn scaled)
+      {
+        const [c, x] = G.makeCanvas(64, 64);
+        const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, 'rgba(235,245,255,1)'); g.addColorStop(0.25, 'rgba(190,215,255,0.5)'); g.addColorStop(1, 'rgba(150,180,255,0)');
+        x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+        cs.glow = c;
+      }
+      {
+        const [c, x] = G.makeCanvas(64, 128);
+        const g = x.createLinearGradient(0, 0, 0, 128);
+        g.addColorStop(0, 'rgba(210,228,255,0.55)'); g.addColorStop(1, 'rgba(210,228,255,0)');
+        x.fillStyle = g;
+        x.beginPath(); x.moveTo(29, 0); x.lineTo(35, 0); x.lineTo(64, 128); x.lineTo(0, 128); x.closePath(); x.fill();
+        cs.cone = c;
+      }
+      return cs;
+    },
+    // behind the snow: spruces, floodlight masts and the judges' tower
+    drawHillBack(ctx, T, x0, x1) {
+      const H = T.hill;
+      if (x1 < H.xTop - 160 || x0 > H.x1 + 60) return;
+      const S = A(), ppm = this.cam.ppm, nat = this.hillNat(T), cs = this.hillPics();
+      const gy = (x) => (x < H.xt ? nat(x) : T.h(x));
+      const step = 2.4;
+      const i0 = Math.floor(Math.max(x0 - 4, H.xTop - 160) / step), i1 = Math.ceil(Math.min(x1 + 4, H.x1 + 60) / step);
+      for (let i = i0; i <= i1; i++) {
+        const x = i * step + hash(i, 62) * step;
+        const land = x > H.xt - 2 && x < H.xl + 24;          // fewer and further back along the landing slope
+        if (hash(i, 61) > (land ? 0.3 : 0.55)) continue;
+        const depth = (land ? 3.8 : 0.5) + hash(i, 63) * 2.6;
+        const th = (4 + hash(i, 64) * 5) * (1 - depth * 0.06);
+        const [sx, sy] = this.toS(x, gy(x) + depth);
+        const hp = th * ppm;
+        ctx.drawImage(S.trees[i & 3], sx - hp * 0.31, sy - hp, hp * 0.62, hp);
+      }
+      // the judges' tower beside the landing slope
+      {
+        const jx = H.xAt(62);
+        if (jx > x0 - 8 && jx < x1 + 8) { const [sx, sy] = this.toS(jx, T.h(jx) + 3.2); this.blitMeter(ctx, cs.judges, sx, sy); }
+      }
+      // floodlight masts: a pole, a bar of lamps, a glow and a faint cone towards the hill
+      for (const [mx, mh, aim] of HILL_MASTS) {
+        const x = H.xt + mx;
+        if (x < x0 - 30 || x > x1 + 30) continue;
+        const [sx, sy] = this.toS(x, gy(x) + 2.4);
+        const top = sy - mh * ppm;
+        ctx.fillStyle = '#151a36';
+        ctx.fillRect(sx - 0.13 * ppm, top, 0.26 * ppm, sy - top);
+        ctx.fillRect(sx - 1.0 * ppm, top - 0.35 * ppm, 2.0 * ppm, 0.7 * ppm);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.save();
+        ctx.translate(sx, top); ctx.rotate(aim);
+        ctx.globalAlpha = 0.22;
+        ctx.drawImage(cs.cone, -5 * ppm, 0, 10 * ppm, 20 * ppm);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        for (let k = 0; k < 4; k++) { const lx = sx + (-0.75 + k * 0.5) * ppm, s = 0.9 * ppm; ctx.drawImage(cs.glow, lx - s / 2, top - s / 2, s, s); }
+        const g = 5 * ppm;
+        ctx.globalAlpha = 0.5; ctx.drawImage(cs.glow, sx - g / 2, top - g / 2, g, g); ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    },
+    // in front of the snow: the scaffold, the in-run with its side wall and lamps, the table, the start arch and the
+    // distance boards
+    drawHillFront(ctx, T, x0, x1) {
+      const H = T.hill;
+      if (x1 < H.xTop - 12 || x0 > H.x1 + 4) return;
+      const S = A(), ppm = this.cam.ppm, nat = this.hillNat(T), cs = this.hillPics();
+      const D = HILL_DECK;
+      const a = Math.max(x0 - 2, H.xTop), b = Math.min(x1 + 2, H.xt);
+      if (a < b) {
+        // the scaffold: legs every 5 m from the deck down into the snow, braced crosswise
+        ctx.fillStyle = '#1a2044';
+        const k0 = Math.floor((a - H.xTop) / 5) - 1, k1 = Math.ceil((b - H.xTop) / 5) + 1;
+        const legs = [];
+        for (let k = Math.max(0, k0); k <= k1; k++) {
+          const x = H.xTop + 2 + k * 5;
+          if (x > H.xt - 1) break;
+          const yd = T.h(x) + D, yn = nat(x) + 0.5;
+          legs.push(yn - yd > 0.7 ? [x, yd, yn] : null);
+        }
+        for (const L of legs) {
+          if (!L) continue;
+          const [sx, sa] = this.toS(L[0], L[1]), [, sb] = this.toS(L[0], L[2]);
+          this.seg(ctx, sx, sa, sx, sb, 0.3 * ppm);
+        }
+        ctx.fillStyle = 'rgba(38,48,94,0.95)';
+        for (let i = 0; i + 1 < legs.length; i++) {
+          const P = legs[i], Q = legs[i + 1];
+          if (!P || !Q) continue;
+          const lv = Math.max(P[2] - P[1], Q[2] - Q[1]) > 5.5 ? 2 : 1;
+          const [px] = this.toS(P[0], 0), [qx] = this.toS(Q[0], 0);
+          for (let j = 0; j < lv; j++) {
+            const f0 = j / lv, f1 = (j + 1) / lv;
+            const pa = this.toS(P[0], P[1] + (P[2] - P[1] - 0.5) * f0)[1], pb = this.toS(P[0], P[1] + (P[2] - P[1] - 0.5) * f1)[1];
+            const qa = this.toS(Q[0], Q[1] + (Q[2] - Q[1] - 0.5) * f0)[1], qb = this.toS(Q[0], Q[1] + (Q[2] - Q[1] - 0.5) * f1)[1];
+            this.seg(ctx, px, pa, qx, qb, 0.1 * ppm);
+            this.seg(ctx, px, pb, qx, qa, 0.1 * ppm);
+            if (j > 0) this.seg(ctx, px, pa, qx, qa, 0.12 * ppm);
+          }
+        }
+        G.baseT(ctx);
+        // the take-off table: a concrete block from the deck down to the knoll
+        if (b > H.xt - 12) {
+          const xa = Math.max(a, H.xt - 10);
+          ctx.beginPath();
+          let [sx, sy] = this.toS(xa, nat(xa));
+          ctx.moveTo(sx, sy);
+          for (let x = xa; x < H.xt; x += 1) { [sx, sy] = this.toS(x, T.h(x)); ctx.lineTo(sx, sy); }
+          [sx, sy] = this.toS(H.xt, H.yt); ctx.lineTo(sx, sy);
+          [sx, sy] = this.toS(H.xt, H.yt + H.lip); ctx.lineTo(sx, sy);
+          ctx.closePath();
+          ctx.fillStyle = '#4c5480'; ctx.fill();
+          const [ex, ey] = this.toS(H.xt, H.yt);
+          ctx.fillStyle = '#8a94c0'; ctx.fillRect(ex - 0.28 * ppm, ey, 0.28 * ppm, H.lip * ppm);
+          ctx.fillStyle = '#d42634'; ctx.fillRect(ex - 0.5 * ppm, ey - 0.06 * ppm, 0.5 * ppm, 0.22 * ppm);
+        }
+        // the deck along the in-run: structure, girder line, snow; the side wall and its rail behind the track
+        const xs = this.hX || (this.hX = new Float64Array(1024)), ys = this.hY || (this.hY = new Float64Array(1024));
+        const step = Math.max(0.25, 7 / ppm);
+        let n = 0;
+        for (let x = a; x < b && n < 1022; x += step) { const [sx, sy] = this.toS(x, T.h(x)); xs[n] = sx; ys[n] = sy; n++; }
+        { const [sx, sy] = this.toS(b - 1e-6, T.h(b - 1e-6)); xs[n] = sx; ys[n] = sy; n++; }
+        if (n > 1) {
+          this.band(ctx, xs, ys, n, -0.42 * ppm, 0.84 * ppm, 'rgba(52,62,116,0.5)');
+          this.band(ctx, xs, ys, n, -0.86 * ppm, 0.1 * ppm, 'rgba(200,214,255,0.85)');
+          this.band(ctx, xs, ys, n, (D / 2) * ppm, D * ppm, '#252d56');
+          this.band(ctx, xs, ys, n, 0.36 * ppm, 0.08 * ppm, 'rgba(120,140,214,0.75)');
+          this.band(ctx, xs, ys, n, 0.08 * ppm, 0.18 * ppm, '#f4f7ff');
+        }
+        // posts in the side wall, and lamps on every third
+        ctx.fillStyle = 'rgba(200,214,255,0.7)';
+        const p0 = Math.ceil(a / 3), p1 = Math.floor(b / 3);
+        for (let p = p0; p <= p1; p++) {
+          const x = p * 3, [sx, sy] = this.toS(x, T.h(x));
+          ctx.fillRect(sx - 0.05 * ppm, sy - 0.9 * ppm, 0.1 * ppm, 0.9 * ppm);
+        }
+        ctx.globalCompositeOperation = 'lighter';
+        for (let p = Math.ceil(p0 / 3) * 3; p <= p1; p += 3) {
+          const [sx, sy] = this.toS(p * 3, T.h(p * 3)), s = 1.3 * ppm;
+          ctx.drawImage(S.warm, sx - s / 2, sy - 0.95 * ppm - s / 2, s, s);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      // the start arch over the bar
+      { const ax = H.xs + 1.2; if (ax > x0 - 5 && ax < x1 + 5) { const [sx, sy] = this.toS(ax, T.h(ax)); this.blitMeter(ctx, cs.arch, sx, sy); } }
+      // distance lines across the landing slope (seen edge-on: a stroke down into the snow) and the boards
+      for (const d of HILL_BOARDS) {
+        const x = H.xAt(d);
+        if (x < x0 - 2 || x > x1 + 2) continue;
+        const [sx, sy] = this.toS(x, T.h(x));
+        ctx.fillStyle = d === HILL_K ? 'rgba(212,38,52,0.45)' : 'rgba(40,80,200,0.3)';
+        ctx.fillRect(sx - 0.07 * ppm, sy + 0.12 * ppm, 0.14 * ppm, 1.4 * ppm);
+        this.blitMeter(ctx, cs.boards[d], sx, sy + 0.05 * ppm);
+      }
     },
 
     drawTrack(ctx) {

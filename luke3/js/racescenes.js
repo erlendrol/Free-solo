@@ -931,6 +931,15 @@
         }
         case 'kick': R.spray(rd.x - rd.S.len * 0.3, rd.y - 0.05, 3, -1.5, -1.2, 1.4, 0.09, 0.5, 'snow'); rd.pomKick = 2; break;
         case 'flyover': A.sfx('hop', u, 0.5); this.pop(KAL.t('FORBI!', 'PASSED!'), st.light, rd.seat, 0.75, 0.9); break;
+        // the ski jump at the start: the length, as a ski jump is measured (past the K-point it is cheered)
+        case 'hill': {
+          const d = Math.round(e.d), k = d >= G.RACE_HILL_K;
+          this.pop(d + ' m' + (k ? '!' : ''), st.light, rd.seat, k ? 1.05 : 0.85, 1.6);
+          if (k) { A.sfx('star', u, 2); R.burst(rd.x, rd.y - 1.5, 'star', 8); }
+          break;
+        }
+        // the one being leapfrogged jumped right away: the jumper is stopped
+        case 'block': A.sfx('touch', u, 0.8); rd.pomKick = 6; this.pop(KAL.t('BLOKK!', 'BLOCKED!'), st.light, rd.seat, 0.8, 0.9); break;
         case 'respawn':
           A.sfx('hop', u); R.spray(rd.x, rd.y - 0.4, 22, 0, -1.5, 4, 0.22, 0.9, 'snow'); R.spray(rd.x, rd.y - 0.4, 6, 0, -0.5, 1.5, 0.6, 1.2, 'smoke');
           break;
@@ -1090,7 +1099,8 @@
         ctx.fillStyle = st.col; ctx.beginPath(); ctx.arc(xs.nisse + 26 * u, cy, 6 * u, 0, TAU); ctx.fill();
         UI().text(ctx, st.name, xs.name, cy - 7 * u, { size: 16 * u, weight: 900, color: st.light });
         const who = !this.cfg.humans[r.seat] ? ' · CPU' : this.net && this.mine.indexOf(r.seat) >= 0 ? KAL.t(' · DEG', ' · YOU') : '';
-        const sub = G.SLEDS[r.sled].name + who + (cup.cup ? '   ' + KAL.t(r.place + '. i mål', 'finished ' + ord(r.place)) : '');
+        const hd = Math.round(this.race.riders[r.seat].hillD || 0);       // the ski jump at the start
+        const sub = G.SLEDS[r.sled].name + who + (cup.cup ? '   ' + KAL.t(r.place + '. i mål', 'finished ' + ord(r.place)) : '') + (hd > 0 ? '   ' + KAL.t('HOPP ', 'JUMP ') + hd + ' m' : '');
         UI().text(ctx, sub, xs.name, cy + 10 * u, { size: UI().fitSize(ctx, sub, 11 * u, cPort - xs.name - 22 * u, 800), weight: 800, color: '#a8b4e0', shadow: false });
         UI().text(ctx, r.gates ? '+' + r.gates : '–', cPort, cy, { size: 16 * u, weight: 900, align: 'center', color: '#ffe08a' });
         UI().text(ctx, r.fin ? '+' + r.fin : '–', cMal, cy, { size: 16 * u, weight: 900, align: 'center', color: '#ffe08a' });

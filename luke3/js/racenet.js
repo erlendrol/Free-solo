@@ -9,7 +9,9 @@
 (function () {
   const G = window.G;
   const UI = () => G.ui;
-  const APP = 'luke3-renn';
+  // a new room name when the race's rules change (økt 28: the ski jump, leapfrog, landings): an older copy of the game
+  // on another device never meets this one in a room, where the two races would drift apart
+  const APP = 'luke3-renn-2';
   const say = (no, en) => KAL.t(no, en);
   const OWNER = { host: say('VERT', 'HOST'), local: say('HER', 'HERE'), cpu: 'CPU', guest: say('GJEST', 'GUEST') };
   const WHY = {
