@@ -218,12 +218,16 @@ for (const id of ['normal', 'stor', 'fly']) {
   ok(Math.abs(head * H.meter - H.def.windHead) < H.def.windHead * 0.5, `${id}: head-wind points roughly fair`);
 }
 
-// ---------- the skis in the air: an open V, the tails never cross ----------
+// ---------- the skis: today's length, and in the air an open V whose tails never cross ----------
 // (the jumper model, posed through the whole flight: take-off, the V opening, leaning forward and back, the landing
 // preparation; tails and tips measured in the body frame, centre to centre, the skis are 11-12 cm wide)
 {
   const GJ = require('./load.js')(['m4.js', 'figure.js', 'jumper.js']);
   const M = new GJ.Jumper({});
+  // the figure standing: the top of the helmet about 0.12 m over the head joint, the boot sole 0.06 m over the ski
+  const tall = M.solve(GJ.JPOSES.stand).head[1] + 0.12 - 0.06, S = GJ.JSEG, toe = (S.ski - S.skiFront + 0.22) / S.ski;
+  ok(S.ski / tall > 1.38 && S.ski / tall <= 1.46, `skis ${S.ski} m, ${(S.ski / tall * 100).toFixed(0)} % of the jumper's ${tall.toFixed(2)} m (the rules allow at most 145 %)`);
+  ok(toe > 0.4 && toe <= 0.44, `binding where the rules put it: tip to boot toe ${(100 - toe * 100).toFixed(0)} % of the ski (at most 57 %)`);
   let minTail = 9, minAirTail = 9, vOk = true, n = 0;
   for (const airT of [0, 0.05, 0.1, 0.2, 0.4, 1, 3]) for (const tr of [0, 0.25, 0.5, 0.75, 1]) for (const prep of [0, 0.3, 0.6, 1]) for (const cmd of [10, 22, 30, 40, 48, 60]) {
     const f = [0, 2, 0, 0, 0, tr, prep, 0, 90, cmd, 0, 0, 0, 0];
@@ -234,7 +238,9 @@ for (const id of ['normal', 'stor', 'fly']) {
     if (tr >= 0.75 && prep === 0) { minAirTail = Math.min(minAirTail, tail); if (tip < tail + 0.5) vOk = false; }
   }
   ok(minTail > 0.13, `skis never cross in the air: tails at least ${(minTail * 100).toFixed(0)} cm apart centre to centre (${n} poses)`);
-  ok(vOk && minAirTail > 0.15 && minAirTail < 0.3, `in full flight an open V: tails ${(minAirTail * 100).toFixed(0)} cm apart, tips far wider`);
+  const fly = GJ.JPOSES.fly;
+  ok(fly.vee * 2 >= 28 && fly.vee * 2 <= 40, `the V in full flight ${fly.vee * 2} degrees, as wide as today's jumpers fly it (about 30-40)`);
+  ok(vOk && minAirTail > 0.22 && minAirTail < 0.4, `in full flight an open V: tails ${(minAirTail * 100).toFixed(0)} cm apart, tips far wider`);
 }
 
 console.log(`\n${fails ? 'FAILED ' + fails : 'ALL OK'} (${oks} checks)`);

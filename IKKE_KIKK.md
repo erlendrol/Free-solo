@@ -533,7 +533,7 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   faste teksten i `index.html`). `?v=10`, rot-SW `kalender-v10`. Sett i nettleser: riktig tekst på begge språk, én
   linje i 375 px bredde. Luke 3 fikk bukkesprang og fargede frakker (se lukas logg). Lokalt på `flerspill`, ikke pushet.
 - 2026-12-15 (økt 27 forts.): nye lukebilder for luke 5 (`luke5.webp`, `luke5-en.webp`: skiene i en åpen V, se luke 5).
-  `?v=11`, rot-SW `kalender-v11`.
+  `?v=11`, rot-SW `kalender-v11`. Runde 2: lukebildene igjen (lengre ski, bredere V), `?v=12`, `kalender-v12`.
 
 ---
 
@@ -1879,11 +1879,16 @@ medaljer, pall, rekorder, innstillinger, `view` for verktøy), `main.js`.
   fasetterte måneskinnsfjell, byens lys i dalen, stjerner, måne og nordlys animert i skyggeren.
 - Hopperen: leddet modell (avrundede segmenter, hjelm med visir, startnummer, V-ski), stillinger fra simuleringen,
   **ragdoll** ved fall (skiene løsner og tumler, snøsprut ved hvert slag), reiser seg og vinker.
-  - **V-en i svevet** (fra økt 27): hver ski vris om bindingen, så baktuppen ligger `skiGap − sin(vee) × 1,07 m` fra
-    midten. Før (`vee` 17°, `skiGap` 0,10) krysset baktuppene 33 cm bak støvlene (Erlend: «I svevet krysser hopperen
-    skiene»). Nå `vee` 12°, `skiGap` 0,31: støvlene ~62 cm fra hverandre, beina rett fra hofta (kneet ligger på linja
-    hofte–støvel også sett forfra), baktuppene ~17 cm fra hverandre (midt til midt), tuppene ~1,2 m — en åpen V,
-    mellomting mellom V og parallelt, som på Erlends eksempelbilde.
+  - **Skiene som dagens hoppere har dem** (fra økt 27): 2,72 m (143 % av figurens ~1,90 m; reglene tillater 145 %),
+    bindingen så langt bak som reglene tillater (tupp til støveltå 57 % av skia; tåa sitter 0,22 m foran
+    bindingspunktet): 1,77 m foran bindingen, 0,95 m bak (før 2,5 m, 1,43 / 1,07).
+  - **V-en i svevet** (fra økt 27): hver ski vris om bindingen, så baktuppen ligger `skiGap − sin(vee) × 0,95 m` fra
+    midten. Opprinnelig (`vee` 17°, `skiGap` 0,10) krysset baktuppene 33 cm bak støvlene (Erlend: «I svevet krysser
+    hopperen skiene»). Første retting (`vee` 12°, `skiGap` 0,31) ga en smal V med 17 cm mellom baktuppene; Erlend ville
+    ha den bredere med mer luft bak, «likt dagens hoppere». Nå `vee` 15,5° (V på 31°, dagens hoppere flyr ~30–40°),
+    `skiGap` 0,385: støvlene ~77 cm fra hverandre, beina ~15° ut fra hofta i rett linje til støvelen (kneet ligger på
+    linja hofte–støvel også sett forfra), baktuppene ~26 cm fra hverandre midt til midt (~15 cm luft mellom kantene),
+    tuppene ~1,7 m.
 - Kvalitet AUTO/HIGH/MEDIUM/LOW (+LOWEST i AUTO): DPR-tak 1,6/1,3/1,0/0,8, MSAA av på LOW, færre kjegler/snø/skygger
   nedover. ~16–17 tegnekall, 155–186k trekanter.
 
@@ -2256,6 +2261,16 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   kameraer), og et demohopp med spillets eget kamera etter 0,6 og 2,5 s i lufta. Lukebildene (`luke5.webp`,
   `luke5-en.webp`) laget på nytt med `cdp_shot.js` + `thumb_luke5.js` (det norske er nå samme bilde som det engelske
   med norsk tekst; det gamle var fra `thumb.py`).
+  - Samme økt, runde 2: Erlend: «Gjør skiene litt lengre, likt dagens skihopperes, og gjør V'en litt bredere, mer
+    avstand mellom baktuppen, også likt dagens hoppere». Skiene 2,5 → 2,72 m med bindingen der reglene setter den, V-en
+    24° → 31°, baktuppene 17 → 26 cm (se «Skiene som dagens hoppere har dem» og «V-en i svevet» under Grafikk).
+    `?v=12`, cache `luke5-v8`. `jump_test.js` sjekker nå også skilengda mot kroppshøyden (≤ 145 %), bindingen (≤ 57 %)
+    og V-vinkelen (28–40°); baktuppene minst 17 cm fra hverandre gjennom alle 840 stillingene, 25 cm i fullt sveve.
+    ALL OK (81). Sett på i hodeløs Edge: ovenfra, bakfra, nedenfra, fra siden, telemark, startbenken (tuppene går under
+    bommen foran, som før), tilløpet, satsen og et demohopp med spillets kamera. Fall i node: 12 fall (fly/telemark/
+    forberedelse, tre steder i bakken) — skiene holder lengda, løsner og blir liggende. (Landingskameraet i demoen så rart
+    ut i hodeløs Edge, men like rart med de gamle skiene: ikke en følge av endringen, ikke undersøkt videre.)
+    Lukebildene laget på nytt.
 
 ---
 

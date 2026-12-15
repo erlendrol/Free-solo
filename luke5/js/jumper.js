@@ -14,22 +14,24 @@
   // p + a * s + b * t (+ c * u)
   const off = (p, a, s, b, t, c, u) => (c ? [p[0] + a[0] * s + b[0] * t + c[0] * u, p[1] + a[1] * s + b[1] * t + c[1] * u, p[2] + a[2] * s + b[2] * t + c[2] * u] : [p[0] + a[0] * s + b[0] * t, p[1] + a[1] * s + b[1] * t, p[2] + a[2] * s + b[2] * t]);
 
-  // segment lengths (m)
-  const SEG = { shin: 0.47, thigh: 0.46, torso: 0.56, neck: 0.12, head: 0.13, uarm: 0.31, farm: 0.3, hip: 0.13, sh: 0.2, ski: 2.5, skiFront: 1.43 };
+  // segment lengths (m). The skis as today's jumpers have them: 145 % of the body height (the figure stands about
+  // 1.88 m), the binding as far back as the rules allow (tip to boot toe 57 % of the ski; the toe is 0.22 m in front
+  // of the binding point), so 1.77 m of ski in front of the binding and 0.95 m behind it
+  const SEG = { shin: 0.47, thigh: 0.46, torso: 0.56, neck: 0.12, head: 0.13, uarm: 0.31, farm: 0.3, hip: 0.13, sh: 0.2, ski: 2.72, skiFront: 1.77 };
   G.JSEG = SEG;
 
   const lerp = (a, b, t) => a + (b - a) * t;
   // pose parameters (degrees): ankle (shin lean forward from ski-normal), knee (bend), hip (bend: torso relative to
   // thigh), torsoX (extra), head (pitch), sh (shoulder: arm angle from the torso, + = forward), elb (bend), spread
   // (arms out sideways), vee (half angle of the V), tele (telemark split, m), skiGap (lateral half gap at the boots,
-  // m), roll. The V turns each ski about its binding, so the tails come skiGap - sin(vee) x 1.07 m from the middle: in
-  // flight the boots are wide enough apart that the tails stay a hand apart (an open V, not crossed skis)
+  // m), roll. The V turns each ski about its binding, so the tails come skiGap - sin(vee) x 0.95 m from the middle: in
+  // flight a V of 31 degrees as today's jumpers fly it, the legs spread so the tails stay a hand apart (no crossed skis)
   const POSES = {
     sit: { ankle: 20, knee: 100, hip: 95, head: 10, sh: 35, elb: 40, spread: 12, vee: 0, tele: 0, skiGap: 0.12, roll: 0 },
     tuck: { ankle: 42, knee: 118, hip: 152, head: -55, sh: -12, elb: 5, spread: 6, vee: 0, tele: 0, skiGap: 0.12, roll: 0 },
     stand: { ankle: 12, knee: 18, hip: 15, head: 0, sh: 8, elb: 15, spread: 12, vee: 0, tele: 0, skiGap: 0.13, roll: 0 },
     extend: { ankle: 30, knee: 22, hip: 70, head: -40, sh: 25, elb: 10, spread: 10, vee: 2, tele: 0, skiGap: 0.12, roll: 0 },
-    fly: { ankle: 62, knee: 6, hip: 8, head: -70, sh: -6, elb: 3, spread: 15, vee: 12, tele: 0, skiGap: 0.31, roll: 0 },
+    fly: { ankle: 62, knee: 6, hip: 8, head: -70, sh: -6, elb: 3, spread: 15, vee: 15.5, tele: 0, skiGap: 0.385, roll: 0 },
     prep: { ankle: 35, knee: 30, hip: 30, head: -25, sh: 40, elb: 10, spread: 70, vee: 2, tele: 0.15, skiGap: 0.13, roll: 0 },
     tele: { ankle: 25, knee: 75, hip: 35, head: -10, sh: 30, elb: 10, spread: 78, vee: 0, tele: 0.55, skiGap: 0.13, roll: 0 },
     two: { ankle: 40, knee: 95, hip: 70, head: -20, sh: 35, elb: 20, spread: 60, vee: 0, tele: 0, skiGap: 0.16, roll: 0 },
