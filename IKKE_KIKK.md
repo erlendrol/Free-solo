@@ -532,6 +532,8 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   Santa Claude til <navn> · jula 2026» / «From Santa Claude to <name> · Christmas 2026» (`gift` i `kalender.js`, den
   faste teksten i `index.html`). `?v=10`, rot-SW `kalender-v10`. Sett i nettleser: riktig tekst på begge språk, én
   linje i 375 px bredde. Luke 3 fikk bukkesprang og fargede frakker (se lukas logg). Lokalt på `flerspill`, ikke pushet.
+- 2026-12-15 (økt 27 forts.): nye lukebilder for luke 5 (`luke5.webp`, `luke5-en.webp`: skiene i en åpen V, se luke 5).
+  `?v=11`, rot-SW `kalender-v11`.
 
 ---
 
@@ -1877,6 +1879,11 @@ medaljer, pall, rekorder, innstillinger, `view` for verktøy), `main.js`.
   fasetterte måneskinnsfjell, byens lys i dalen, stjerner, måne og nordlys animert i skyggeren.
 - Hopperen: leddet modell (avrundede segmenter, hjelm med visir, startnummer, V-ski), stillinger fra simuleringen,
   **ragdoll** ved fall (skiene løsner og tumler, snøsprut ved hvert slag), reiser seg og vinker.
+  - **V-en i svevet** (fra økt 27): hver ski vris om bindingen, så baktuppen ligger `skiGap − sin(vee) × 1,07 m` fra
+    midten. Før (`vee` 17°, `skiGap` 0,10) krysset baktuppene 33 cm bak støvlene (Erlend: «I svevet krysser hopperen
+    skiene»). Nå `vee` 12°, `skiGap` 0,31: støvlene ~62 cm fra hverandre, beina rett fra hofta (kneet ligger på linja
+    hofte–støvel også sett forfra), baktuppene ~17 cm fra hverandre (midt til midt), tuppene ~1,2 m — en åpen V,
+    mellomting mellom V og parallelt, som på Erlends eksempelbilde.
 - Kvalitet AUTO/HIGH/MEDIUM/LOW (+LOWEST i AUTO): DPR-tak 1,6/1,3/1,0/0,8, MSAA av på LOW, færre kjegler/snø/skygger
   nedover. ~16–17 tegnekall, 155–186k trekanter.
 
@@ -2240,6 +2247,15 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   grønne med 2 partier (52 + 21; full kjøring med 24 partier tar over en halvtime på denne PC-en og ble avbrutt). Røyktest i nettleser:
   kalenderen og alle seks lukene uten konsollfeil, alle tre øvelsene åpner fra tittelen. Alle `ASSETS` i alle
   `sw.js` finnes på disk. Flettet til `main` sammen med luke 6.
+- 2026-12-15 (økt 27, branch `flerspill`): Erlend: «I svevet krysser hopperen skiene. Endre sånn at det er en
+  mellomting mellom V og W-stil. Dvs litt avstand mellom baktuppen av skiene» (med et eksempelbilde). Rettet i
+  `fly`-stillingen i `jumper.js` (se «V-en i svevet» under Grafikk). `?v=11`, cache `luke5-v7`. `jump_test.js` fikk en
+  sjekk med selve hoppermodellen (`m4.js`, `figure.js`, `jumper.js` lastes i node): 840 stillinger gjennom hele svevet
+  (sats, V-en som åpner seg, lening fram og bak, landingsforberedelse) — baktuppene minst 17 cm fra hverandre, i fullt
+  sveve en åpen V. ALL OK (78). Sett på i hodeløs Edge: ovenfra, bakfra, nedenfra og fra siden (`view`-scenen med egne
+  kameraer), og et demohopp med spillets eget kamera etter 0,6 og 2,5 s i lufta. Lukebildene (`luke5.webp`,
+  `luke5-en.webp`) laget på nytt med `cdp_shot.js` + `thumb_luke5.js` (det norske er nå samme bilde som det engelske
+  med norsk tekst; det gamle var fra `thumb.py`).
 
 ---
 

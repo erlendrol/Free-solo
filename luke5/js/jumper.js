@@ -21,13 +21,15 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   // pose parameters (degrees): ankle (shin lean forward from ski-normal), knee (bend), hip (bend: torso relative to
   // thigh), torsoX (extra), head (pitch), sh (shoulder: arm angle from the torso, + = forward), elb (bend), spread
-  // (arms out sideways), vee (half angle of the V), tele (telemark split, m), skiGap (lateral half gap, m), roll
+  // (arms out sideways), vee (half angle of the V), tele (telemark split, m), skiGap (lateral half gap at the boots,
+  // m), roll. The V turns each ski about its binding, so the tails come skiGap - sin(vee) x 1.07 m from the middle: in
+  // flight the boots are wide enough apart that the tails stay a hand apart (an open V, not crossed skis)
   const POSES = {
     sit: { ankle: 20, knee: 100, hip: 95, head: 10, sh: 35, elb: 40, spread: 12, vee: 0, tele: 0, skiGap: 0.12, roll: 0 },
     tuck: { ankle: 42, knee: 118, hip: 152, head: -55, sh: -12, elb: 5, spread: 6, vee: 0, tele: 0, skiGap: 0.12, roll: 0 },
     stand: { ankle: 12, knee: 18, hip: 15, head: 0, sh: 8, elb: 15, spread: 12, vee: 0, tele: 0, skiGap: 0.13, roll: 0 },
     extend: { ankle: 30, knee: 22, hip: 70, head: -40, sh: 25, elb: 10, spread: 10, vee: 2, tele: 0, skiGap: 0.12, roll: 0 },
-    fly: { ankle: 62, knee: 6, hip: 8, head: -70, sh: -6, elb: 3, spread: 15, vee: 17, tele: 0, skiGap: 0.1, roll: 0 },
+    fly: { ankle: 62, knee: 6, hip: 8, head: -70, sh: -6, elb: 3, spread: 15, vee: 12, tele: 0, skiGap: 0.31, roll: 0 },
     prep: { ankle: 35, knee: 30, hip: 30, head: -25, sh: 40, elb: 10, spread: 70, vee: 2, tele: 0.15, skiGap: 0.13, roll: 0 },
     tele: { ankle: 25, knee: 75, hip: 35, head: -10, sh: 30, elb: 10, spread: 78, vee: 0, tele: 0.55, skiGap: 0.13, roll: 0 },
     two: { ankle: 40, knee: 95, hip: 70, head: -20, sh: 35, elb: 20, spread: 60, vee: 0, tele: 0, skiGap: 0.16, roll: 0 },
@@ -62,7 +64,8 @@
         const kn = P.knee + front * -20 * Math.min(1, P.tele / 0.4);
         const sd = dirAt(ank), td = dirAt(ank - kn);
         const ankle = [foot[0], foot[1] + 0.08, foot[2]];
-        const knee = [ankle[0] + sd[0] * SEG.shin, ankle[1] + sd[1] * SEG.shin, ankle[2]];
+        // (seen from the front the leg runs straight from the hip to the boot, also with the boots wide apart)
+        const knee = [ankle[0] + sd[0] * SEG.shin, ankle[1] + sd[1] * SEG.shin, lerp(ankle[2], side * SEG.hip, SEG.shin / (SEG.shin + SEG.thigh))];
         const hipj = [knee[0] + td[0] * SEG.thigh, knee[1] + td[1] * SEG.thigh, side * SEG.hip];
         J[k + 'foot'] = foot; J[k + 'ankle'] = ankle; J[k + 'knee'] = knee; J[k + 'hip'] = hipj;
       }
