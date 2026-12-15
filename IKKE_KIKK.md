@@ -1445,6 +1445,20 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
   igjen den som kommer bak), og to biler mer enn `DEEP` 2,2 m inni hverandre skilles etter plassnummer (`d.seat`, den
   laveste er foran; bare farten justeres, ingen flytting). Før kunne begge se den andre en halvmeter foran seg, legge
   seg bak og bremse ned til den, om og om igjen til stopp — og videre bakover (simulert: −7 km på 8 s).
+- **Strikk** (fra økt 27, `CU`/`G.DRIVE_CU` og `catchup()` i `sim.js`): bilene er ulike (uten trafikk og med like
+  sjåfører er JERV raskest på en etappe og STILLE, sperret på 250, tregest — ca. 4 s og opptil ~300 m mellom beste og
+  dårligste bil per etappe; med trafikk vinner STILLE på akselerasjonen). Hver enhet regner strikken for sin egen bil
+  (og verten for CPU-ene) fra der den tror de andre er (de som er i mål eller ikke er hørt fra på 1 s teller ikke):
+  bak lederen mindre luftmotstand (opptil −35 %) og et ekstra skyv på gassen (opptil 2 m/s², ikke forbi en sperre),
+  fullt 150 m bak; lederen litt mer motstand (+6 %) og −0,2 m/s², fullt 100 m foran nestemann. STILLEs sperre flyttes
+  opp med 1/√(motstandsfaktoren), opptil 310 km/t. Toppfart alene / langt bak / langt foran: JERV 289/307/277, FALK
+  295/323/282, ØRN 285/331/272, STILLE 250/310/243 km/t (bensinbilene stopper på turtallssperren). Kjører man alene,
+  er alt som før. Målt med fire like sjåfører («good»-boten, 48 løp på alle åtte etapper): først til sist over streken
+  p50 fra 10,2 til 4,8 s med trafikk og fra 5,0 til 1,5 s uten; et spinn koster ~360 m uten strikk (tas aldri igjen
+  mot en like rask bil) og ~180 m med, tilbake innen 30 m etter ~27 s. Vinnerandel per bil med trafikk 19–29 % (før
+  9–53 %), uten trafikk vinner STILLE fortsatt sjelden (ligger p50 1,3 s bak).
+- **CPU-ene kjører forbi spillere** (fra økt 27): `G.Bot` regner de andre bilene i løpet (som kjører, på samme gren)
+  som trafikk når den velger felt og bremser. Før la de seg i hekken på den foran og ble der.
 - Plasslista øverst til venstre (navn, ▲/▼ meter til deg, eller tiden i mål), «KLAR …» før 3-2-1, «I MÅL!» med
   plass, «Løpet stenges om N s» (45 s etter den første), resultatkort (plass, navn, bil, tid, + etter vinneren,
   «IKKE I MÅL (n m)»). Verten: STENG / NY ETAPPE / OMKAMP; gjesten: FORLAT. Pauseknappen åpner en meny der løpet
@@ -1489,7 +1503,9 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
 - `node luke4/tools/track_test.js` — alle etapper og begge ruter: ingen NaN, krumning innenfor biomets grense,
   stigning ≤ 8,5 %, bredder, lyktesoner, kjente sprites, deterministisk, skjøter, sjekkpunkter, veivalg, hjem.
 - `node luke4/tools/sim_test.js [seeds=6]` — akselerasjon/toppfart/turtall/gir per bil, bremselengde, brøytekant,
-  svingdrag og styring, for fort i krapp sving = skrens, påkjørsel = spinn, slipstrøm, manuell boks (sperre, opp,
+  svingdrag og styring, for fort i krapp sving = skrens, påkjørsel = spinn, slipstrøm, strikken i nettløp (toppfart
+  alene/bak/foran per bil, ingen virkning alene eller fra en bil i mål, et spinn tas igjen innen 35 s og aldri uten),
+  CPU-en kjører forbi en annen spillers bil uten dult, manuell boks (sperre, opp,
   nektet ned), veivalg begge veier, snapshot; så «good»-boten hele turen med alle biler på begge ruter (marginer per
   etappe) og «lazy»-boten på etappe 1.
 - `python3 luke4/tools/browser_test.py [mappe] [visninger]` — Playwright med WebGL (SwiftShader), ti oppsett
@@ -1604,6 +1620,17 @@ Hver bil har fem farger (lagres per bil). Tallene i garasjen (EFFEKT, VEKT, TOPP
   Til slutt, med alt inne: `?n=2&drop=guest&lag=60&jitter=40&loss=0.03` ALT OK (×2, p90 0,50 m), `?n=2&drop=host`
   ALT OK (p99 0,49 m), `?n=3&leave&lag=60&jitter=40&loss=0.03` ALT OK. Det røde feltet sett i nettleser: under
   plasslista, over bilen.
+- 2026-12-15 (økt 27, branch `flerspill`): Erlend: «Hvordan fungerer nettspill mht toppfart på heimover? Noen biler har
+  klart høyere toppfart, foreslår et rubber-band der også.» Svar: ingenting jevnet ut før; hver enhet kjører sin egen
+  bil med bilens egne tall. Nå **strikk** og **CPU-er som kjører forbi** (se PÅ NETT). `?v=7`, SW-cache `luke4-v7`.
+  Prøvde først bare lavere luftmotstand bak (for svakt: hjelper bare i høy fart, og feltet sprer seg mest av spinn i
+  trafikken) og så et sterkere skyv (STILLE kom i 346 km/t fordi skyvet virket forbi sperren → skyvet stopper ved
+  sperre). Målt med `hrace.js`/`hcrash.js` (fire boter med hver sin `G.Drive` og de andres sanne posisjoner) for
+  flere styrker; valgt den der et spinn tas igjen på ~27 s uten at lederen bremses mer enn ~4 %.
+  - **Tester:** sim_test ALL OK (soloboten akkurat som før: hjemme p50 22:40, senest 23:01, minste margin 5,5 %; nye
+    sjekker for strikken og forbikjøring), track_test ALL OK. `race_net_test.html?n=3&lag=60&jitter=40&loss=0.03&
+    leg=mjosa` ALT OK (fire boter gjennom scenens styring, først til sist 3,7 s, likt resultat hos alle, p90 0,86 m),
+    `?n=2&drop=guest&leg=oslo` ALT OK (tilbake 2,4 s etter, p99 0,28 m). Ikke kjørt på ekte enheter.
 
 ---
 

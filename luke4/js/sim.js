@@ -13,6 +13,15 @@
   const RESP = 5.2;            // how quickly the tyres follow the steering (1/s)
   const DRIFT = 0.42;          // a bend keeps pulling the car's line outwards: the steering must hold it (s)
   const SURF_GRIP = [1.08, 0.98, 0.93];   // wet asphalt, slush, packed snow
+  // Catch-up («strikk») in a race on several devices (only there: this.others). A car behind the leader has less air
+  // to push, as if the slipstream reached all the way back (back: the share of the drag taken off), and an extra push
+  // on the throttle (push m/s²), both in full at full metres or more behind and less the closer it gets. The leader
+  // pushes a little more air (lead) and has a little less pull (hold m/s²), in full leadFull metres or more ahead of
+  // the next one. So behind: a higher top speed and more pull; in front a little less. The electric car's speed
+  // limiter moves up with it (a little more than a car without one gains: it is the slowest on a straight), and the
+  // push stops at a limiter. Driving alone is untouched.
+  const CU = { back: 0.35, push: 2.0, full: 150, lead: 0.06, hold: 0.2, leadFull: 100 };
+  G.DRIVE_CU = CU;            // (an object, so the tools can try other numbers)
 
   // ---------- traffic types ----------
   G.TRAFFIC = {
@@ -158,6 +167,9 @@
       const hw = T.halfW[i];
       let surfG = SURF_GRIP[T.surf[i]] * ((fl & F.TUNNEL) ? 1.04 : 1);
       // ---- powertrain ----
+      const cu = this.catchup();
+      p.cu = cu;
+      const cuK = cu > 0 ? 1 - CU.back * cu : 1 - CU.lead * cu;     // (on the drag)
       const wheelRps = p.v / (2 * Math.PI * S.r);
       let drive = 0;
       p.spinWheels = Math.max(0, p.spinWheels - h * 3);
@@ -165,11 +177,12 @@
         p.gear = 1;
         const omega = Math.max(1, wheelRps * 2 * Math.PI * S.gears[0]);
         let tq = Math.min(S.evTorque, (S.evPowerKW * 1000) / omega);
-        if (p.v > S.vmax) tq = 0;
+        const vmax = S.vmax / Math.sqrt(cuK);
+        if (p.v > vmax) tq = 0;
         drive = (tq * S.gears[0] / S.r) * 0.92 * K_ENG * throttle;
         p.rpmT = wheelRps * 60 * S.gears[0];
         p.rpm += (p.rpmT - p.rpm) * Math.min(1, h * 20);
-        p.load = throttle * (p.v < S.vmax ? 1 : 0.2) - brakeIn * 0.6;
+        p.load = throttle * (p.v < vmax ? 1 : 0.2) - brakeIn * 0.6;
       } else {
         this.gearLogic(h, wheelRps, throttle, brakeIn);
         const ratio = S.gears[p.gear - 1] * S.final;
@@ -199,11 +212,12 @@
       if (drive > tractMax) { p.spinWheels = Math.min(1, p.spinWheels + h * 8 * (drive / tractMax - 1)); drive = tractMax; }
       // resistances
       const slipK = p.slip > 0 ? 0.55 : 1;
-      const dragF = 0.5 * 1.2 * S.cda * DRAG_K * p.v * p.v * slipK;
+      const dragF = 0.5 * 1.2 * S.cda * DRAG_K * p.v * p.v * slipK * cuK;
       const roll = 0.013 * S.kg * GRAV;
       const brakeF = brakeIn * S.kg * GRAV * 0.95 * S.brake * Math.min(1.1, surfG);
       const grade = T.gradeAt(p.z);
       let acc = (drive - dragF - roll - (p.v > 0.1 ? brakeF : 0)) / S.kg - GRAV * grade * 0.85;
+      if (cu && drive > 0) acc += (cu > 0 ? CU.push : CU.hold) * cu * throttle;     // (not past a limiter)
       // ---- lateral: steering vs the bend ----
       const sf = G.clamp(p.v / 22, 0, 1);
       const cmd = p.steer * (3.4 + 7.8 * sf) * S.steer;
@@ -532,6 +546,18 @@
       p.slip = slip;
     }
 
+    // how much catch-up (see CU): 0 alone, up to 1 behind the leader, down to -1 in the lead. Measured against the
+    // others still racing (not over the line, not silent), along the road (both branches of the fork are as long).
+    catchup() {
+      const o = this.others;
+      if (!o || !o.length || this.state !== 'run') return 0;
+      let best = -1e9;
+      for (const c of o) if (!c.gone && c.z > best) best = c.z;
+      if (best < -1e8) return 0;
+      const g = best - this.p.z;
+      return g > 0 ? Math.min(1, g / CU.full) : -Math.min(1, -g / CU.leadFull);
+    }
+
     // The other players' cars in a race on several devices (this.others: where this device believes they are now).
     // No crashes between players, only nudges: each device moves its own car out of the way, and the others do the
     // same on theirs. Into someone's tail: their speed less a little; hit from behind: their speed and a little more.
@@ -596,13 +622,20 @@
       const d = this.d, p = d.p, T = d.track, S = d.spec, lazy = this.o.skill === 'lazy';
       if (d.state !== 'run') { d.input.steer = 0; d.input.brake = 0; return; }
       const i = T.seg(p.z);
+      // in a race, the other players' cars (racing, on our branch) are traffic to get past as well
+      let traffic = d.traffic;
+      if (d.others && d.others.length) {
+        const inFork = T.forkS >= 0 && p.z > T.forkS && p.z < T.forkEnd;
+        traffic = traffic.concat(d.others.filter((c) => !c.gone && !(inFork && c.side !== d.side))
+          .map((c) => ({ x: c.x, z: c.z, v: c.v, w: 1.85, len: 4.4, opp: false })));
+      }
       const tot = T.lanes[i] + T.opp[i], first = T.opp[i];
       const PW = 1.85;
       // clear road ahead along a lateral position x, expressed as metres at our own speed
       const notice = lazy ? 65 : 420;
       const clearAt = (x) => {
         let best = 1e9;
-        for (const c of d.traffic) {
+        for (const c of traffic) {
           if (Math.abs(c.x - x) > (c.w + PW) / 2 + 0.2) continue;
           const gap = c.z - p.z - (c.len + 4.4) / 2;
           if (gap < -2 || gap > notice) continue;
@@ -614,7 +647,7 @@
       // nothing beside us between here and there
       const pathFree = (x0, x1) => {
         const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
-        for (const c of d.traffic) {
+        for (const c of traffic) {
           if (c.opp) continue;
           if (Math.abs(c.x - p.x) < (c.w + PW) / 2) continue;      // the one in front of / behind us is not beside us
           if (c.x + (c.w + PW) / 2 < lo || c.x - (c.w + PW) / 2 > hi) continue;
@@ -684,7 +717,7 @@
           const vs = Math.sqrt(gripA / (kk * 0.78));
           if (p.v > vs && (p.v * p.v - vs * vs) / (2 * dz) > 4.5) { brake = 1; break; }
         }
-        for (const c of d.traffic) {
+        for (const c of traffic) {
           const lx = (c.w + PW) / 2 + 0.1;
           if (Math.abs(c.x - p.x) > lx) continue;
           const gap = c.z - p.z - (c.len + 4.4) / 2;

@@ -93,6 +93,67 @@ for (const c of G.CARS) {
   const a = run(false), b = run(true);
   ok(b.on > 30 && b.v > a.v, 'slipstream behind a truck (' + kmh(a.v).toFixed(1) + ' -> ' + kmh(b.v).toFixed(1) + ' km/h)');
 }
+// ---------- catch-up in a race on several devices (G.DRIVE_CU) ----------
+{
+  const say = (c, m) => { ok(c, m); if (c) console.log('  ok   ' + m); };
+  // top speed on the flat with one other car that stays a fixed distance ahead (+) or behind (-); 'gone' = over the line
+  const top = (car, off, gone) => {
+    const d = mk({ car }); straight(d);
+    for (let k = 0; k < 60 * 50; k++) {
+      if (off != null) d.others = [{ i: 1, z: d.p.z + off, x: 3, v: d.p.v, side: d.side, gone: !!gone }];
+      d.step(1 / 60);
+    }
+    return kmh(d.p.v);
+  };
+  const lines = [];
+  let fine = true;
+  for (const c of G.CARS) {
+    const alone = top(c.id), back = top(c.id, 400), front = top(c.id, -400), done = top(c.id, 400, true);
+    lines.push(`${c.id} ${alone.toFixed(0)} / ${back.toFixed(0)} / ${front.toFixed(0)}`);
+    if (!(back > alone * 1.04 && front < alone * 0.99 && Math.abs(done - alone) < 0.5)) fine = false;
+  }
+  say(fine, 'catch-up: top speed alone / far behind the leader / far in the lead: ' + lines.join(', ') + ' km/h (a car over the line counts for nothing)');
+  say(mk({ car: 'jerv' }).catchup() === 0, 'catch-up: none when driving alone');
+  // two equal cars, the 'good' bot in both; one spins at 15 s: back on the other's tail within half a minute (alone: never)
+  const crash = (cu) => {
+    const keep = Object.assign({}, G.DRIVE_CU);
+    if (!cu) Object.assign(G.DRIVE_CU, { back: 0, push: 0, lead: 0, hold: 0 });
+    const ds = [0, 1].map((i) => {
+      const d = new G.Drive({ mode: 'free', legs: ['mjosa'], car: 'jerv', seed: 4242, traffic: false, state: 'run' });
+      const T = d.track; d.p.z = T.legStart[0] * G.SEG + 22; const si = T.seg(d.p.z);
+      d.p.x = T.laneX(si, T.lanes[si] + T.opp[si] - 1 - i); d.lastSeg = si; d.seat = i;
+      return d;
+    });
+    const bots = ds.map((d, i) => new G.Bot(d, { skill: 'good', seed: 77 + i }));
+    let t = 0, lost = 0, back = null;
+    while (t < 60) {
+      const cars = ds.map((d, i) => ({ i, z: d.p.z, x: d.p.x, v: d.p.v, side: d.side, gone: false }));
+      ds.forEach((d, i) => { d.others = cars.filter((c) => c.i !== i); bots[i].update(1 / 60); d.step(1 / 60); d.events.length = 0; });
+      t += 1 / 60;
+      if (Math.abs(t - 15) < 1 / 120) ds[1].crash(0, 'rear');
+      if (t > 15) { const g = ds[0].p.z - ds[1].p.z; lost = Math.max(lost, g); if (back == null && t > 18 && g < 30) back = t - 15; }
+    }
+    Object.assign(G.DRIVE_CU, keep);
+    return { lost, back };
+  };
+  const cOn = crash(true), cOff = crash(false);
+  say(cOn.back != null && cOn.back < 35 && cOff.back == null, `catch-up: a spin costs ${cOff.lost.toFixed(0)} m for good without it; with it ${cOn.lost.toFixed(0)} m, back within 30 m after ${cOn.back == null ? 'never' : cOn.back.toFixed(1) + ' s'}`);
+  // a CPU driver gets past another player's car instead of queueing behind it
+  const d = mk({ car: 'orn', legs: ['trondheim'] }); straight(d);
+  const T = d.track, si = T.seg(d.p.z), lane = T.laneX(si, T.lanes[si] + T.opp[si] - 1);
+  d.p.x = lane; d.p.v = 200 / 3.6; d.seat = 0;
+  const bot = new G.Bot(d, { skill: 'good', seed: 3 });
+  const o = { i: 1, z: d.p.z + 60, x: lane, v: 150 / 3.6, side: d.side, gone: false };
+  let passT = null, bumps = 0;
+  for (let k = 0; k < 60 * 15 && passT == null; k++) {
+    o.z += o.v / 60; d.others = [o];
+    bot.update(1 / 60); d.step(1 / 60);
+    for (const e of d.events) if (e.type === 'hit' && e.kind === 'player') bumps++;
+    d.events.length = 0;
+    if (d.p.z > o.z + 8) passT = k / 60;
+  }
+  say(passT != null && bumps === 0, `the 'good' bot overtakes another player's car (${passT == null ? 'never' : passT.toFixed(1) + ' s'}, ${bumps} bumps)`);
+}
 // ---------- manual gearbox ----------
 {
   const d = mk({ car: 'jerv', gearbox: 'manual' }); straight(d);
