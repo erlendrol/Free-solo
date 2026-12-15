@@ -229,9 +229,8 @@
           ctx.fillStyle = col; ctx.beginPath(); ctx.arc(a.x0 - 16 * u, a.y0, 4 * u, 0, Math.PI * 2); ctx.arc(a.x0 + 16 * u, a.y0, 4 * u, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#9aa2b2'; ctx.beginPath(); ctx.arc(p.x, p.y, 15 * u, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = col; ctx.fillRect(p.x - 9 * u, p.y - 2.5 * u, 18 * u, 5 * u);
-          // the direction it flies (opposite the pull)
-          const dx = a.x0 - p.x, dy = a.y0 - p.y, L = Math.hypot(dx, dy);
-          if (L > 10) { ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.setLineDash([5 * u, 6 * u]); ctx.beginPath(); ctx.moveTo(a.x0, a.y0); ctx.lineTo(a.x0 + dx / L * Math.min(120 * u, L), a.y0 + dy / L * Math.min(120 * u, L)); ctx.stroke(); ctx.setLineDash([]); }
+          // (no line of its own for where the stone goes: a straight screen line out of the finger pointed somewhere
+          // else than the stone runs; the path on the ice and the skip's broom are the aim)
           ctx.globalAlpha = 1;
         }
       } else if (!this.shownHelp || this.stT < 1.2) {

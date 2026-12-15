@@ -2066,6 +2066,24 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   motorfiler endret. Fysikk, regler, CPU (tre nivåer), 3D-bane på islagt vann, kontroller, sveiping, lyd, hot-seat,
   reprise og en hemmelighet. `curling_test.js` ALL OK (69). Arbeidet flyttes til Erlends egen PC: status, kjøring,
   avhengigheter og TODO står i `luke5v2/HANDOFF-curling.md`.
+- 2026-12-15 (økt 27, branch `flerspill`, mappe `luke5/`): Erlend: «synes det er litt vanskelig å vite hvordan jeg
+  sender steinen, vil gjerne at linjen som tegnes når man drar opp stemmer bedre overens med linja den går i».
+  - Årsak 1 (den store): mens man drar tegnet HUD-en en stiplet strek rett ut fra fingeren, motsatt av draget. Den
+    hadde ingenting med banen å gjøre: rett ned pekte den rett opp midt på banen mens steinen startet ut mot kosten og
+    skrudde inn; 90 px til siden ga ~20° på skjermen mens kosten flyttet seg 0,6 m (~1°). Fjernet
+    (`curling_hud.js`). Igjen mens man drar: sprettertstrikken ved fingeren, banen på isen og skipens kost (▼).
+  - Årsak 2: banen ble regnet på skipens *lesing* av isen (`Reader`: annonsert fart og skru, lært av rene kast), uten
+    flekkene, fallet og skjevheten mellom inn og ut. Målt i node over 300 iser: på første kast stoppet en
+    plassering i snitt 0,33 m fra linjas stopp (p90 0,66), 8 cm til siden; etter noen kast 0,15 m. Med FULL hjelp
+    regnes banen nå på kveldens ekte is (`aimIce()`; også vekt-skalaen, skipens kost på plasseringslinja og
+    HARD/WHOA-ropene bruker den), så bare kast-til-kast-variasjonen gjenstår: median 0,12 m (p90 0,29), 3,5 cm til
+    siden. Ellipsen rundt stoppet er nå den variasjonen (`C.THROW_SIG` = 0,18 / 0,05 m i `curling_sim.js`). HALV
+    bruker fortsatt skipens lesing (isen må fortsatt leses der), AV den annonserte isen. CPU-ene er urørt.
+  - `?v=13`, cache `luke5-v9`. `curling_test.js` (phys, rules, ai, ctrl) ALL OK (71): ny sjekk av at stoppene sprer
+    seg som `C.THROW_SIG` rundt linjas stopp og at linja bommer mindre enn skipens første lesing (0,12 mot 0,36 m).
+    I hodeløs Edge med syntetisk finger (pointer-hendelser): bilder mens man drar rett ned og til siden, før og etter;
+    tre kast sluppet med fingeren stoppet 6, 10 og 17 cm fra linjas stopp. I appens nettleser: ett kast med hver av
+    FULL/HALV/AV til ro, ingen JS-feil. Ikke prøvd på brettet.
 
 ---
 
@@ -2271,6 +2289,7 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
     forberedelse, tre steder i bakken) — skiene holder lengda, løsner og blir liggende. (Landingskameraet i demoen så rart
     ut i hodeløs Edge, men like rart med de gamle skiene: ikke en følge av endringen, ikke undersøkt videre.)
     Lukebildene laget på nytt.
+  - Samme økt, runde 3: siktelinja i curling (se curling-loggen, «Luke 5 v2 — CURLING»). `?v=13`, `luke5-v9`.
 
 ---
 

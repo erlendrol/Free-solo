@@ -134,7 +134,10 @@
       this.aimShown = 0;
       this.predict();
     },
-    aimIce() { return this.assist === 'off' ? this.reader.base : this.reader.model(); },
+    // the ice the help line is worked out on. Full help: tonight's real ice (its patches, fall and turn bias), so the
+    // line is the path the stone takes, all but the small throw-to-throw variation (C.THROW_SIG); half help: the skip's
+    // reading of it, which improves through the match; no help: the announced ice
+    aimIce() { return this.assist === 'full' ? this.m.ice : this.assist === 'off' ? this.reader.base : this.reader.model(); },
     drawLine(turn) {
       if (!this.linePaths || this.linePaths.ver !== this.reader.ver || this.linePaths.off !== (this.assist === 'off')) {
         this.linePaths = { ver: this.reader.ver, off: this.assist === 'off', P: null };
@@ -174,8 +177,7 @@
       const col = TEAMS[a.team].rgb.map((v) => 0.35 + v * 0.65);
       let pts = P.pts;
       if (this.assist === 'half') pts = pts.filter((q) => q.y < C.HOG + 1).map((q) => Object.assign({}, q, { a: G.clamp((C.HOG + 1 - q.y) / 5, 0, 1) }));
-      const sig = this.reader.sigma(a.turn);
-      G.CR.setPath(pts, col, this.assist === 'full' ? P.stop : null, this.assist === 'full' ? sig : null);
+      G.CR.setPath(pts, col, this.assist === 'full' ? P.stop : null, this.assist === 'full' ? C.THROW_SIG : null);
     },
     throwShot(shot, human) {
       const m = this.m;
@@ -484,7 +486,7 @@
       this.nextCall -= dt * scale;
       if (human && this.assist !== 'off' && this.nextCall <= 0 && s.mov[id] && s.state[id] === 1 && !s.hit[id] && this.intent.stop) {
         this.nextCall = 0.35;
-        const r = C.reach(this.reader.model(), s, id);
+        const r = C.reach(this.aimIce(), s, id);
         const want = this.intent.stop.y;
         let c = this.callState;
         if (r[1] < want - 0.22 && r[3] > want - 0.6) c = 'HARD';

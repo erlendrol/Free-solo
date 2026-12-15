@@ -60,7 +60,11 @@ blankets), 1–4 players on one tablet + CPU skips at three levels.
   skip's broom the other way (the line). The position 60 ms before lift-off is used (no lift-off jitter). Released
   short = cancel. **Turn**: the stone button bottom-left (or T/Q/E): INN ↻ curls right / UT ↺ curls left.
   Weight meter with zones on the right; with assist FULL the predicted path, stop ring and uncertainty ellipse are on
-  the ice; HALV shows the path only to the far hog line; AV only the skip's broom.
+  the ice; HALV shows the path only to the far hog line; AV only the skip's broom. FULL works the path out on the real
+  ice of the night (patches, fall, turn bias; not the small per-throw noise, whose spread `C.THROW_SIG` is the ellipse),
+  so it is where the stone goes; HALV uses the skip's reading of the ice (`Reader`), AV the announced ice. While pulling
+  there is only the slingshot band at the finger, no straight screen line of its own (that one pointed elsewhere
+  than the stone ran).
 - **SVEIP**: rub the screen while the stone runs; rub speed = intensity; two sweepers who tire (~9 s above 60 %);
   stroke reversals drive the brush sound and animation. Skip calls HARD!/WHOA! (assist on). AUTO sweeping obeys the
   skip. Keys: arrows/WASD aim, Space/Enter throw, Space held = sweep, F/» = fast forward, Esc/P = pause.

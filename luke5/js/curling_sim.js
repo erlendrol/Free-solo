@@ -89,6 +89,9 @@
     nominal() { return new Ice({ T: this.T, curl: this.curl, asym: 0, fall: 0, map: 0, noise: 0, seed: this.seed }); }
   }
   C.Ice = Ice;
+  // 1-sigma spread of a draw's stop from throw to throw on known ice, from the per-throw noise (along, sideways; m):
+  // the stop ellipse of the full help line (checked against sampled throws in tools/curling_test.js)
+  C.THROW_SIG = [0.18, 0.05];
   // match ice from a seed: speed 22.5..26 s, curl 0.8..1.5 m, a turn bias, a fall, patches
   C.randomIce = function (seed) {
     const r = G.RNG(seed * 31 + 7);

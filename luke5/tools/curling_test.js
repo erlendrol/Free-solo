@@ -443,6 +443,24 @@ if (SECTIONS.includes('ctrl')) {
   // turn by a flick at release: accidental flips from release jitter (lateral finger speed ~N(0, 90 px/s), threshold 250 px/s)
   let acc = 0; for (let k = 0; k < 10000; k++) if (Math.abs(90 * g()) > 250) acc++;
   console.log(`       turn by release flick: ${(acc / 100).toFixed(2)} % accidental flips per throw; turn button: 0 %, one extra tap when changing`);
+  // the full help line: worked out on the real ice of the night, so only the throw-to-throw noise lies between it and
+  // where the stone stops (C.THROW_SIG is the ellipse drawn round its stop). The skip's first reading of the ice (half
+  // help, and full help before) is further off.
+  {
+    const run = (ic, shot, noise) => { const s = new C.Sim(ic); s.deliver(0, 0, shot, noise); let n = 0; while (s.anyMoving() && n < 20000) { s.step(1 / 120); n++; } return s; };
+    const dA = [], dS = [], mA = [];
+    for (let seed = 1; seed <= 120; seed++) {
+      const ic = C.randomIce(seed), rr = G.RNG(seed * 5 + 3), model = new C.Reader(ic.nominal(), 0.5).model();
+      for (const turn of [-1, 1]) for (const dy of [-1.8, 0, 1.2]) {
+        const v = C.vForDist(-C.REL_Y + dy, ic), b = run(ic, { v, broom: 0, turn }), shot = { v, broom: G.clamp(-b.x[0] * 1.02, -2.2, 2.2), turn };
+        const p = run(ic, shot), t = run(ic, shot, ic.throwNoise(rr)), m = run(model, shot);
+        dA.push(t.y[0] - p.y[0]); dS.push(t.x[0] - p.x[0]); mA.push(Math.abs(t.y[0] - m.y[0]));
+      }
+    }
+    const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length), med = q(dA.map(Math.abs), 0.5);
+    ok(Math.abs(rms(dA) / C.THROW_SIG[0] - 1) < 0.2 && Math.abs(rms(dS) / C.THROW_SIG[1] - 1) < 0.25, `full help line on the real ice: the stops spread ${f2(rms(dA))} m along and ${f2(rms(dS))} m sideways round its stop (the ellipse: ${C.THROW_SIG.join(' / ')} m)`);
+    ok(med < 0.2 && med < q(mA, 0.5) * 0.6, `... median miss ${f2(med)} m (the same throws against the skip's first reading of the ice: ${f2(q(mA, 0.5))} m)`);
+  }
 }
 
 console.log(fails ? `\n${fails} FAILED, ${oks} ok` : `\nALL OK (${oks})`);
