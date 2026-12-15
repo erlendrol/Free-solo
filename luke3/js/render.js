@@ -1092,7 +1092,7 @@
       if (e) { m.delete(key); m.set(key, e); return e; }      // least recently used goes first
       e = this.meterSprite(bx0, by0, bw, bh, paint);
       m.set(key, e);
-      if (m.size > 40) m.delete(m.keys().next().value);
+      if (m.size > (kind === 'body' ? 120 : 40)) m.delete(m.keys().next().value);      // (four coats in a race)
       return e;
     },
     // draw a metre sprite with a transform: screen point (sx, sy), rotation a, then a local offset (ox, oy)/rotation b
@@ -1110,9 +1110,9 @@
       sc = sc || 1;
       return this.riderPart('sled', id + '|' + sc, -1.0 * sc, -0.78 * sc, 1.95 * sc, 0.88 * sc, (x) => { x.scale(sc, sc); this.drawSled(x, id); });
     },
-    bodyPart(crouch, arms, crash) {
+    bodyPart(crouch, arms, crash, coat) {
       const q = Math.round(G.clamp(crouch, 0, 1) * 12) / 12;
-      return [q, this.riderPart('body', q + '|' + arms + '|' + (crash ? 1 : 0), -0.68, -1.32, 1.45, 1.24, (x) => this.drawBody(x, { crouch: q, arms, crash }))];
+      return [q, this.riderPart('body', q + '|' + arms + '|' + (crash ? 1 : 0) + '|' + (coat || 'rod'), -0.68, -1.32, 1.45, 1.24, (x) => this.drawBody(x, { crouch: q, arms, crash, coat }))];
     },
     hatPart(id, pom, t) {
       const fixed = id === 'krone' || id === 'gevir';
@@ -1126,7 +1126,7 @@
       return [sh[0] + Math.sin(lean) * 0.2 + 0.03, sh[1] - Math.cos(lean) * 0.2, lean];
     },
     drawRiderSprites(ctx, sx, sy, a, crouch, arms, eq, crash, ox, oy, pomA) {
-      const [q, body] = this.bodyPart(crouch, arms, crash);
+      const [q, body] = this.bodyPart(crouch, arms, crash, eq.coat);
       this.blitRot(ctx, body, sx, sy, a, ox, oy, 0);
       const [hx, hy, lean] = this.headPos(q);
       this.blitRot(ctx, this.hatPart(eq.hat, pomA == null ? this.pom.a : pomA, this.t), sx, sy, a, ox + hx, oy + hy, -lean * 0.4);
@@ -1275,8 +1275,17 @@
       const [hx, hy, lean] = this.drawBody(ctx, o);
       this.drawHat(ctx, o.eq.hat, hx, hy, lean, o.pom || 0, o.t || 0);
     },
+    // the coat (dark edge, middle, other edge, sleeve): red, or the colour of the nisse's seat in NISSERENNET
+    // (o.coat, or o.eq.coat), so the four are told apart by more than the hat and scarf
+    COATS: {
+      rod: ['#8a1018', '#d42634', '#a8141e', '#c01e2c'],
+      bla: ['#0f2c78', '#3a80f2', '#1c4cb0', '#2c66d4'],
+      gronn: ['#0b5a26', '#2fc064', '#15883e', '#22a050'],
+      gull: ['#9a6406', '#ffc72c', '#c88a0e', '#e8a818'],
+    },
     // everything but the hat; returns the head centre and the lean
     drawBody(ctx, o) {
+      const CO = this.COATS[o.coat || (o.eq && o.eq.coat)] || this.COATS.rod;
       const cr = G.clamp(o.crouch || 0, 0, 1);
       const lean = 0.18 + cr * 0.32;
       const hip = [-0.22, -0.34];
@@ -1298,7 +1307,7 @@
       ctx.lineTo(sh[0] - 0.13 * nx, sh[1] + 0.05 * ny);
       ctx.quadraticCurveTo(hip[0] - 0.26 * nx, (hip[1] + sh[1]) / 2, hip[0] - 0.2 * nx - 0.02, hip[1] + 0.04);
       const cg = ctx.createLinearGradient(sh[0] - 0.2, 0, sh[0] + 0.25, 0);
-      cg.addColorStop(0, '#8a1018'); cg.addColorStop(0.6, '#d42634'); cg.addColorStop(1, '#a8141e');
+      cg.addColorStop(0, CO[0]); cg.addColorStop(0.6, CO[1]); cg.addColorStop(1, CO[2]);
       ctx.fillStyle = cg; ctx.fill();
       // fur hem and belt
       ctx.strokeStyle = '#f4f2ee'; ctx.lineWidth = 0.07;
@@ -1313,7 +1322,7 @@
       else if (o.arms === 'tuck') hand = [knee[0] + 0.04, knee[1] - 0.02];
       else hand = [0.36, -0.42];
       const elbow = [(sh[0] + hand[0]) / 2 - 0.02, (sh[1] + hand[1]) / 2 + 0.1];
-      ctx.strokeStyle = '#c01e2c'; ctx.lineWidth = 0.11;
+      ctx.strokeStyle = CO[3]; ctx.lineWidth = 0.11;
       ctx.beginPath(); ctx.moveTo(sh[0] + 0.02, sh[1] + 0.06); ctx.lineTo(elbow[0], elbow[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();
       ctx.fillStyle = '#f4f2ee'; ctx.beginPath(); ctx.arc(hand[0] - 0.02, hand[1], 0.06, 0, TAU); ctx.fill();
       ctx.fillStyle = '#2f6a3a'; ctx.beginPath(); ctx.arc(hand[0] + 0.03, hand[1], 0.06, 0, TAU); ctx.fill();

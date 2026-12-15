@@ -1,7 +1,8 @@
 'use strict';
 /* NISSERENNET: four nisser race down one course. Pure logic (no DOM), so it runs headless in node:
    the course (no obstacles: rolling hills, kickers, drops, rooftops and climbs), the riders (one jump button each,
-   no flips), sleds bumping in the single lane (heavier pushes lighter, you only get past by jumping over), a
+   no flips), sleds bumping in the single lane (heavier pushes lighter, you only get past by jumping over: right
+   behind someone, the jump is a leapfrog off its back), a
    catch-up rule that keeps the pack together, climbs where a slow nisse kicks its way to the top and a fast one
    flies off the crest, star gates and the finish, riders who fall off the back of the screen (they stay out there,
    with an extra push until they are back in the picture) and the CPU riders. */
@@ -36,12 +37,12 @@
   }
   G.SLED_ORDER = ['ratt', 'kjelke', 'akebrett', 'rumpe'];
 
-  // ---------- seats: one per screen corner ----------
+  // ---------- seats: one per screen corner (hat, scarf and coat in the seat's colour) ----------
   G.SEATS = [
-    { id: 0, name: say('RØD', 'RED'), col: '#e8303e', light: '#ff8a90', hat: 'lue', scarf: 'rod', corner: 'bl', key: 'KeyA', keyName: 'A' },
-    { id: 1, name: say('BLÅ', 'BLUE'), col: '#2f74e8', light: '#8ab8ff', hat: 'lue_b', scarf: 'bla', corner: 'br', key: 'ArrowUp', keyName: '↑' },
-    { id: 2, name: say('GRØNN', 'GREEN'), col: '#2eae5c', light: '#8ae8aa', hat: 'lue_g', scarf: 'gronn', corner: 'tl', key: 'Space', keyName: 'SPACE' },
-    { id: 3, name: say('GULL', 'GOLD'), col: '#e8b42a', light: '#ffe08a', hat: 'lue_y', scarf: 'gull', corner: 'tr', key: 'Enter', keyName: 'ENTER' },
+    { id: 0, name: say('RØD', 'RED'), col: '#e8303e', light: '#ff8a90', hat: 'lue', scarf: 'rod', coat: 'rod', corner: 'bl', key: 'KeyA', keyName: 'A' },
+    { id: 1, name: say('BLÅ', 'BLUE'), col: '#2f74e8', light: '#8ab8ff', hat: 'lue_b', scarf: 'bla', coat: 'bla', corner: 'br', key: 'ArrowUp', keyName: '↑' },
+    { id: 2, name: say('GRØNN', 'GREEN'), col: '#2eae5c', light: '#8ae8aa', hat: 'lue_g', scarf: 'gronn', coat: 'gronn', corner: 'tl', key: 'Space', keyName: 'SPACE' },
+    { id: 3, name: say('GULL', 'GOLD'), col: '#e8b42a', light: '#ffe08a', hat: 'lue_y', scarf: 'gull', coat: 'gull', corner: 'tr', key: 'Enter', keyName: 'ENTER' },
   ];
 
   // ---------- courses: four places along the way down ----------
@@ -88,6 +89,15 @@
   // the air (airf); each push-off costs a little (cost m/s); a press up to buf seconds before an edge waits for it
   const LEAP = { fwd: 3.5, up: 0.45, land: 0.6, airf: 1, cost: 0.3, buf: 0.2, reach: 9, low: 3.2 * SPENST };
   G.RACE_LEAP = LEAP;
+  // leapfrog («bukkesprang»): a jump from the ground with someone right in front (its tail at most reach0 + reachK x
+  // HOPP metres from our nose, not pulling away from us faster than -close m/s, neither of us on a climb) pushes off
+  // its back. Up: enough to clear its top by clear m (a big sled's own jump does not even reach the top of another big
+  // one); forward: enough to come down past its nose (past m). The arc's speed is borrowed: landing, the jumper keeps
+  // what it had (less the jump's cost), but at least lead m/s more than the one below, which is pressed down (press
+  // m/s). The two do not bump while it is in the air. (On a downhill the one below gains speed from the slope while
+  // the jumper flies: the push forward allows for that.)
+  const VAULT = { reach0: 0.45, reachK: 1.1, clear: 0.3, past: 0.5, lead: 0.6, press: 0.6, close: 0.3 };
+  G.RACE_VAULT = VAULT;
   G.RACE_CU = CU;          // (objects, so the balance tools can try other numbers)
 
   const SECTION_W = {
@@ -229,6 +239,7 @@
         airT: 0, coyote: 9, jumped: false, buffer: 0, crouch: 0, cool: 0, stun: 0, fin: false, finT: 0,
         place: 0, gatePts: 0, finPts: 0, pts: 0, gatesWon: [], jumps: 0, bumps: 0, respawns: 0, stomps: 0, flyovers: 0, off: false, offT: 0, offN: 0, offMax: 0,
         kick: false, kickT: 0.25, kicks: 0, upJump: null, jn: 0, edgeBuf: 0, landT: -9, pb: 0, pt: 0, bumpT: {}, holdT: 0,
+        vO: -1, vS: 0, vaults: 0,
       };
     }
     place(rd, x) {
@@ -269,18 +280,45 @@
     jump(rd) {
       const J = rd.S.jump;
       rd.upJump = null;
+      const o = this.vaultOf(rd);                          // (before the jump's cost: is it closing in?)
       // every push-off costs a little (a jump is never free speed)
       if (rd.mode === 'ground') rd.s = Math.max(rd.fin ? 3 : VCRAWL, rd.s - LEAP.cost); else rd.vx = Math.max(2, rd.vx - LEAP.cost);
       if (rd.mode === 'ground') {
         const m = this.t.slope(rd.x), c = 1 / Math.sqrt(1 + m * m);
         const vx = rd.s * c, vy = rd.s * m * c;
         if (m < -0.05) { rd.upJump = { s: rd.s, a: P.g * m * c - P.mu * P.g * c + this.catchup(rd, this.lead(), true) }; rd.vx = vx; rd.vy = vy - J; }
-        else { rd.vx = vx + J * m * c; rd.vy = vy - J * c; }
+        else if (o) {
+          // leapfrog: high enough to clear it, and the time in the air carries us past its nose
+          const Jv = Math.max(J, Math.sqrt(2 * P.g * c * (this.lift(o) + o.S.hgt * 0.85 + VAULT.clear)));
+          const tAir = (2 * Jv) / (P.g * c), d = o.x - rd.x + (rd.S.len + o.S.len) / 2 + VAULT.past;
+          const need = d / tAir + 0.5 * tAir * Math.max(0, P.g * m * c * c);
+          rd.vx = Math.max(vx + Jv * m * c, this.vxOf(o) + need); rd.vy = vy - Jv * c;
+          rd.vO = o.seat; rd.vS = rd.s; rd.vaults++;
+          this.setVx(o, this.vxOf(o) - VAULT.press); o.crouch = 1;
+          this.flyT[rd.seat * 4 + o.seat] = this.time + 0.6;      // (no FORBI! on top of it)
+        } else { rd.vx = vx + J * m * c; rd.vy = vy - J * c; }
         rd.jn = J;
       } else { rd.vx += LEAP.fwd; rd.vy -= J * LEAP.up; rd.jn = J * LEAP.up; }
       rd.mode = 'air'; rd.jumped = true; rd.coyote = 9; rd.airT = 0; rd.buffer = 0;
       rd.jumps++;
       this.emit('jump', rd);
+      if (rd.vO >= 0) this.emit('vault', rd, { other: rd.vO });
+    }
+    // the one right in front to leapfrog (see VAULT), or null
+    vaultOf(rd) {
+      if (rd.mode !== 'ground' || rd.fin) return null;
+      const T = this.t;
+      if (T.slope(rd.x) < -0.05) return null;
+      const reach = VAULT.reach0 + VAULT.reachK * rd.S.hop, v = this.vxOf(rd);
+      let best = null, bd = 1e9;
+      for (const o of this.riders) {
+        if (o === rd || o.fin || o.mode === 'wait' || o.x <= rd.x) continue;
+        const gap = o.x - rd.x - (o.S.len + rd.S.len) / 2;
+        if (gap > reach || gap >= bd) continue;
+        if (this.lift(o) > 0.4 || T.slope(o.x) < -0.05 || v - this.vxOf(o) < -VAULT.close) continue;
+        best = o; bd = gap;
+      }
+      return best;
     }
 
     // ---------- simulation ----------
@@ -415,6 +453,12 @@
       const vmin = rd.fin ? 3 : VCRAWL;
       if (rd.upJump && m < -0.05) s = Math.min(s, rd.upJump.s + Math.min(0, rd.upJump.a) * rd.airT);
       rd.upJump = null;
+      if (rd.vO >= 0) {
+        // (a leapfrog's arc was borrowed: what we had, or a little more than the one we went over)
+        const o = this.riders[rd.vO];
+        s = Math.min(s, Math.max(rd.vS, (o.mode === 'ground' ? o.s : Math.hypot(o.vx, o.vy)) + VAULT.lead));
+        rd.vO = -1;
+      }
       rd.s = G.clamp(s, vmin, P.boostMax);
       rd.mode = 'ground'; rd.landT = this.time;
       rd.ang = Math.atan(m) + wrap(rd.ang - Math.atan(m)) * 0.5;
@@ -431,7 +475,7 @@
         for (let i = 0; i < 4; i++) {
           for (let j = i + 1; j < 4; j++) {
             let a = rs[i], b = rs[j];
-            if (a.mode === 'wait' || b.mode === 'wait') continue;
+            if (a.mode === 'wait' || b.mode === 'wait' || a.vO === b.seat || b.vO === a.seat) continue;
             if (a.x > b.x) { const t = a; a = b; b = t; }                // a behind, b ahead
             const minD = (a.S.len + b.S.len) / 2;
             const dx = b.x - a.x;
@@ -463,7 +507,7 @@
         const b = order[i];
         for (let j = 0; j < i; j++) {
           const a = order[j], minD = (a.S.len + b.S.len) / 2;
-          if (a.x - b.x >= minD - 0.01) continue;
+          if (a.x - b.x >= minD - 0.01 || a.vO === b.seat || b.vO === a.seat) continue;
           const ha = this.lift(a), hb = this.lift(b);
           if (ha >= hb + b.S.hgt * 0.85 - 0.02 || hb >= ha + a.S.hgt * 0.85 - 0.02) continue;
           b.x = a.x - minD;
@@ -590,7 +634,7 @@
         or: this.order.slice(), g: this.gates.map((g) => g.owner), fl: this.flyT,
         r: this.riders.map((rd) => {
           const a = SNUM.map((k) => rd[k]);
-          a.push(SBOOL.reduce((m, k, i) => m | (rd[k] ? 1 << i : 0), 0), SMODE.indexOf(rd.mode), rd.upJump ? rd.upJump.s : null, rd.upJump ? rd.upJump.a : null, rd.gatesWon.slice(), rd.bumpT);
+          a.push(SBOOL.reduce((m, k, i) => m | (rd[k] ? 1 << i : 0), 0), SMODE.indexOf(rd.mode), rd.upJump ? rd.upJump.s : null, rd.upJump ? rd.upJump.a : null, rd.gatesWon.slice(), rd.bumpT, rd.vO, rd.vS);
           return a;
         }),
       };
@@ -606,6 +650,7 @@
         rd.mode = SMODE[a[n + 1]] || 'ground';
         rd.upJump = a[n + 2] == null ? null : { s: a[n + 2], a: a[n + 3] };
         rd.gatesWon = a[n + 4].slice(); rd.bumpT = Object.assign({}, a[n + 5]);
+        rd.vO = a[n + 6] == null ? -1 : a[n + 6]; rd.vS = a[n + 7] || 0;
       });
     }
   }
@@ -620,8 +665,9 @@
 
   // ---------- CPU riders ----------
   // Leaps off the top of each climb: it sees the crest coming, works out when the sled gets there and presses with
-  // the level's timing noise (or lets one go by now and then). Riders ahead get hopped over when the sled can clear
-  // them, after a reaction delay. (Leaps off every lip and drop were tried: in a pack they cost more than they gave.)
+  // the level's timing noise (or lets one go by now and then). A rider ahead that it is catching up with gets
+  // leapfrogged: it presses when the gap will be inside its window (VAULT), after a reaction delay and with the
+  // level's timing noise. (Leaps off every lip and drop were tried: in a pack they cost more than they gave.)
   class RaceBot {
     constructor(race, seat, level) {
       this.race = race; this.seat = seat; this.L = G.RACE_LEVELS[level | 0] || G.RACE_LEVELS[1];
@@ -650,7 +696,7 @@
         return;
       }
       const edgeSoon = this.plan && !this.plan.done && this.plan.at - now < 0.6;
-      // hop over the rider ahead
+      // leapfrog the rider ahead
       if (rd.mode !== 'ground' || edgeSoon || rd.stun > 0) return;
       if (this.hopAt != null) {
         if (now >= this.hopAt) { this.hopAt = null; R.press(this.seat); }
@@ -663,16 +709,18 @@
         if (d > -0.2 && d < best) { best = d; ahead = o; }
       }
       if (!ahead) return;
-      // not on a climb (a hop there only lands it back in the queue) and not at walking pace
-      if (rd.s < 8 || R.t.slope(rd.x) < -0.05 || R.t.slope(rd.x + 2) < -0.05) return;
+      // not on a climb (no leapfrog there: a hop only lands it back in the queue) and not at walking pace
+      if (rd.s < 8 || R.t.slope(rd.x) < -0.05 || R.t.slope(rd.x + 2) < -0.05 || R.t.slope(ahead.x) < -0.05) return;
       const close = rd.s - (ahead.mode === 'ground' ? ahead.s : ahead.vx);
-      if (best > Math.max(0.6, rd.s * 0.28) || close < 0.3) return;
-      const apex = (rd.S.jump * rd.S.jump) / (2 * P.g);
-      if (apex < ahead.S.hgt * 0.85 + 0.12) return;
+      if (close < 0.3 || ahead.mode !== 'ground') return;
+      // when the gap will be at a point inside the window
+      const reach = VAULT.reach0 + VAULT.reachK * rd.S.hop, aim = reach * (0.3 + 0.4 * this.rng());
+      const wait = Math.max(0, best - aim) / close;
+      if (wait > 1.2) return;
       const key = ahead.seat + ':' + Math.floor(now / 2);
       if (this.hopSeen[key]) return;
       this.hopSeen[key] = 1;
-      if (this.rng() < this.L.hop) this.hopAt = now + this.L.react * (0.6 + this.rng() * 0.8);
+      if (this.rng() < this.L.hop) this.hopAt = now + Math.max(wait, this.L.react * (0.6 + this.rng() * 0.8)) + this.gauss() * this.L.sd;
     }
     // worth a leap: someone a few metres ahead to fly over, or (big sleds, whose leap is mostly the push forward)
     // always

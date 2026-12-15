@@ -374,8 +374,8 @@ ved første oppstart, og engelsk tekst overalt.
   «Lagre») vises ved første oppstart (eller når navn mangler)
   og kan ikke lukkes før den er fylt ut; senere åpnes den med person-knappen øverst til venstre (da lukker Escape og
   klikk utenfor). All kalendertekst ligger i `TXT.no`/`TXT.en` i `kalender.js`; lukenes undertitler har
-  `en: { subtitle }` i `doors.js`. Bunnteksten: «En gave fra Claude til <navn> · jula 2026» / «A gift from Claude to
-  <name> · Christmas 2026». `?fresh=1` nullstiller også navn og språk. `manifest.webmanifest` er fortsatt norsk (statisk).
+  `en: { subtitle }` i `doors.js`. Bunnteksten (fra 15.12, Erlends ordspill): «Fra Santa Claude til <navn> · jula
+  2026» / «From Santa Claude to <name> · Christmas 2026» (før: «En gave fra Claude til …»). `?fresh=1` nullstiller også navn og språk. `manifest.webmanifest` er fortsatt norsk (statisk).
 - **Lukene** (hjelpeagenter per luke, med samme brief; jeg gikk over diff og stikkprøver):
   - Luke 1 (fotball): spillet var nesten bare engelsk fra før; scrollere, julehilsener og hyttescrolleren oversatt.
     «A CHRISTMAS PRESENT FOR <NAVN>» i scrolleren og rulleteksten (reserve YOU), hyttehilsenen får navnet hvis det
@@ -528,6 +528,10 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   nett i luke 3, 4 og 6, engelske navn, nettmerket, gjeninnkobling) spolt fram på `main` i én push; siste commit uten
   `[skip netlify]`. Wifi → 5G på ekte telefon er ikke prøvd ennå; uten TURN-relé kan noen mobilnett stoppe den
   direkte forbindelsen.
+- 2026-12-15 (økt 27, branch `flerspill`): Erlend tester `main` på telefonen. Bunnteksten etter hans ordspill: «Fra
+  Santa Claude til <navn> · jula 2026» / «From Santa Claude to <name> · Christmas 2026» (`gift` i `kalender.js`, den
+  faste teksten i `index.html`). `?v=10`, rot-SW `kalender-v10`. Sett i nettleser: riktig tekst på begge språk, én
+  linje i 375 px bredde. Luke 3 fikk bukkesprang og fargede frakker (se lukas logg). Lokalt på `flerspill`, ikke pushet.
 
 ---
 
@@ -848,7 +852,9 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   (`l3_race`: hvem som er spiller/CPU, kjelker, modus, CPU-nivå); banen roterer mellom GRÅKALLEN, BYMARKA, BYÅSEN og
   BAKKLANDET (`l3_raceTrack`).
 - **Oppsett:** fire kort, ett per skjermhjørne (liggende: kort i hjørnene og kontroller i midten; stående 2×2 +
-  knapper nederst). RØD (nede til venstre, tast A), BLÅ (nede til høyre, ↑), GRØNN (oppe til venstre, Space), GULL
+  knapper nederst). Hver nisse har lue, skjerf og (fra økt 27) **frakk** i plassens farge (`coat` i `G.SEATS`,
+  `COATS` i `render.js`; frakken var rød på alle, så de var vanskelige å skille). RØD (nede til venstre, tast A),
+  BLÅ (nede til høyre, ↑), GRØNN (oppe til venstre, Space), GULL
   (oppe til høyre, Enter). Trykk PLAYER/CPU for å bytte, ‹ › eller trykk på nissen for å bytte kjelke. To søyler
   **BLOKK / HOPP** viser byttehandelen. **ENKELT RENN / MESTERSKAP · 4 RENN**, **CPU: LETT / MIDDELS / VANSKELIG**.
 - **Kjelkene** (`G.SLEDS` i `race.js`, fra økt 16 mye tydeligere forskjeller; BLOKK = masse × lengde, HOPP = hopphøyde,
@@ -885,6 +891,18 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   4,5–7 m/s rett opp, og i nedoverbakke rakk den under å kjøre fra, så man ble «kastet bakover»). Glir man langs samme
   kjelke, gir nye treff innen 0,4 s ikke nytt kick/dytt. Kollisjonsboksene stemmer med tegningene (lengde ±0,1 m,
   toppen 0,85 av høyden ≈ hode/skuldre). Flyr man over noen, står det «FORBI!».
+  **Bukkesprang** (fra økt 27, `VAULT`): Erlend spurte om de to største kjelkene kan hoppe over hverandre på flat
+  mark. Det kunne de ikke: RATTKJELKEns hopp når 1,17 m, toppen av en annen RATTKJELKE er 1,36 m, og lange kjelker må
+  flytte seg 4–5 m forbi den andre mens de er over den (målt, 0,5–4 m/s raskere og 0–4 m bak: 0 av 85 forsøk der en
+  RATTKJELKE er med, 4 av 85 TREKJELKE over TREKJELKE). Nå: et hopp fra bakken med noen rett foran (halen deres høyst 0,45 + 1,1 × HOPP m fra
+  nesa vår — RATTKJELKE 0,8 m, RUMPEBRETT 1,55 m —, den foran ikke på vei fra oss med mer enn 0,3 m/s, ingen av dem i
+  en motbakke) tar sats på ryggen dens: høyt nok til å gå 0,3 m over toppen dens (de små hopper høyere uansett), og
+  nok fart framover til å lande 0,5 m foran nesa (i nedoverbakke regnet med at den under får fart av bakken mens
+  hopperen svever). Farten i buen er lånt: ved landing har hopperen det den hadde (minus hoppets 0,3 m/s), men minst
+  0,6 m/s mer enn den under, som trykkes ned (−0,6 m/s, dukker). De to dunker ikke borti hverandre mens hopperen er i
+  lufta. «BUKK!» / «LEAPFROG!» over hopperen (ingen «FORBI!» oppå), snøsprut fra den under. CPU-nissene trykker når
+  avstanden vil være inne i vinduet (reaksjonstid og støy etter nivå). Hendelse `vault`; `vO`/`vS` på rytteren ligger
+  sist i øyeblikksbildet (en eldre kopi overser dem).
 - **Poeng:** 4 julestjerneporter (1 poeng til den første gjennom), mål 3 poeng til vinneren; rennet avsluttes 6 s etter
   første i mål. Pop-ups over nissen, nyhetslinje («PORT 2 · GULL»), poeng i hjørnene, stjernene på framdriftslinja får
   eierens farge. Mesterskap: 4 renn, poeng summeres (Σ), lederen starter bakerst i neste renn, pall med fyrverkeri.
@@ -1069,7 +1087,9 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   `L3_ROOT=/sti` (en annen kopi, for før/etter), `L3_GPU=1` (SwiftShader med akselerert lerret = GPU-kodeveien).
 - `node luke3/tools/race_test.js [renn per nivå=600] [nivåer=0,1,2]` (fra økt 15, ny i økt 16) — NISSERENNET:
   løypesjekker (200 seeds: ingen hindringer, deterministisk, ingen kløfter, minst 3 motbakker med topp per renn),
-  enhetssjekker (tung dytter lett, liten spretter av stor, RUMPEBRETT over RATTKJELKE uten dunk, størrelsesrekkefølge,
+  enhetssjekker (tung dytter lett, liten spretter av stor, RUMPEBRETT over RATTKJELKE uten dunk, bukkesprang med alle
+  16 kjelkepar fra hele vinduet på flat mark og i nedoverbakke lander foran uten fartsgevinst, de to store over
+  hverandre, størrelsesrekkefølge,
   innhenting sterkere i motbakke, en treg nisse sparker seg opp en motbakke uten å stoppe, hopping opp er ikke raskere,
   renn uten input fullføres), deretter mange CPU-renn per nivå: ingen NaN, alle i mål, aldri to kjelker i hverandre,
   ingen kjører gjennom en annen på bakken, ingen stopper/ruller bakover, 60–90 s, flokken samlet, lederen passeres i
@@ -1251,6 +1271,17 @@ tømmerstokker å hoppe over, gaver å samle og levere ned pipene, og av og til 
   - Etter siste `net.js` (DEAF, hilsen via sentralene): `drop=guest` ALT OK (tilbake 3,7 s etter, 0,00 m, hoppene
     når fram igjen), `drop=host` ALT OK. `race_test.js 600` ALL OK (vinn 20–32 % på alle nivåer; med bare 60 renn per
     nivå kan VANSKELIG havne utenfor 17–33 % av tilfeldighet — kjør med 600).
+- 2026-12-15 (økt 27, branch `flerspill`): Erlend: «får de to største kjelkene i nisserennet til å hoppe over hverandre
+  på flat mark? … tydeligere fargeforskjeller». Svar: nei (se «Bukkesprang» under Hopp) → **bukkesprang** (`VAULT`,
+  `vaultOf`, hendelse `vault`, «BUKK!»), CPU-ene bruker det; **frakk i plassens farge** (`COATS`, `coat` i `G.SEATS`,
+  `bodyPart` har frakken i nøkkelen, kroppsbuffer 120). `?v=11`, SW-cache `luke3-v11`. `race_test.js` fikk
+  bukkesprang-sjekker (1152 av 1152 forsøk lander foran, ingen fartsgevinst; RATTKJELKE over RATTKJELKE 0,36 m foran)
+  og teller bukkesprang; vault-par er unntatt «to kjelker i hverandre». `race_test.js 600` ALL OK: vinn 21,0–30,5 %
+  (LETT), 23,2–27,0 % (MIDDELS), 23,3–26,5 % (VANSKELIG); 0,7–1,7 bukkesprang per kjelke per renn (flest for de små).
+  Med 120 renn bommet LETT én gang (AKEBRETT 35 %): tilfeldighet, 600 er innenfor. progress/physics/terrain ALL OK
+  (KJELKETUR har fortsatt rød frakk). `race_net_test.html?drop=guest&lag=60&jitter=40&loss=0.03`: ALT OK (tilbake 2,4 s
+  etter, 0,00 m, p99 0,45 m med tap og forsinkelse). Sett i nettleser (skjermbilde i hodeløs Edge): fire tydelig
+  forskjellige frakker i rennet og på oppsettet, et bukkesprang (GULL TREKJELKE over BLÅ TREKJELKE) med «BUKK!».
 
 ---
 

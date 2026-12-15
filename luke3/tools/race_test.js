@@ -72,6 +72,46 @@ const pct = (a, b) => (100 * a / Math.max(1, b)).toFixed(1);
   let passed = false; const bumps0 = e.bumps;
   for (let i = 0; i < 240 * 2; i++) { R3.step(1 / 240); if (e.x > f.x + 1) { passed = true; break; } }
   check(passed && e.bumps === bumps0, 'a RUMPEBRETT jumping over a RATTKJELKE gets past it without a bump');
+  // leapfrog: every sled over every sled (the two big ones over each other too), pressed anywhere in its window,
+  // level with the other or catching up, slow or fast, on flat snow and on a downhill: in front of it when back on the
+  // snow, and no faster than it was (or just faster than the other)
+  {
+    const V = G.RACE_VAULT;
+    const trial = (sa, sb, v, dv, gap, slope) => {
+      const R = new G.Race({ seed: 7, track: 0, sleds: [sa, sb, 'rumpe', 'rumpe'], viewBack: 1e9 });
+      const piece = { kind: 'snow', surf: 'snow', x0: -1e6, x1: 1e6, y0: -1e6 * slope, y1: 1e6 * slope, m0: slope, m1: slope };
+      const T = R.t;
+      T.pieces = [piece]; T.pieceAt = () => piece; T.h = (x) => x * slope; T.slope = () => slope; T.edges = []; T.crests = [];
+      R.XF = 1e6; R.gates = [];
+      R.start();
+      const A = R.riders[0], B = R.riders[1];
+      for (const r of R.riders.slice(2)) { r.fin = true; r.x = 1e5 + r.seat * 10; r.y = T.h(r.x); }
+      B.x = 0; B.s = v; A.s = v + dv; A.x = B.x - (A.S.len + B.S.len) / 2 - gap;
+      for (const r of [A, B]) { r.y = T.h(r.x); R.setVx(r, r.s / Math.sqrt(1 + slope * slope)); }
+      const s0 = A.s;
+      R.press(0);
+      const vault = A.vO === 1;
+      for (let t = 0; t < 3; t += 1 / 240) {
+        R.step(1 / 240);
+        if (A.mode === 'ground' && t > 0.1) return { vault, ahead: A.x - B.x - (A.S.len + B.S.len) / 2, gain: A.s - Math.max(s0, B.s + V.lead) };
+      }
+      return { vault, ahead: -9, gain: 0 };
+    };
+    let n = 0, nv = 0, ok = 0, worst = 9, gain = -9;
+    for (const sa of SL) for (const sb of SL) for (const slope of [0, 0.25]) for (const v of [9, 14, 20]) for (const dv of [-0.2, 0, 1, 3]) {
+      const reach = V.reach0 + V.reachK * G.SLEDS[sa].hop;
+      for (const f of [0, 0.5, 0.98]) {
+        const r = trial(sa, sb, v, dv, reach * f, slope);
+        n++; if (r.vault) nv++;
+        if (r.ahead > -0.01) ok++;
+        worst = Math.min(worst, r.ahead); gain = Math.max(gain, r.gain);
+      }
+    }
+    check(nv === n && ok === n, `leapfrog: every sled over every sled from its whole window (flat and downhill): ${ok}/${n} in front when back on the snow (closest ${worst.toFixed(2)} m)`);
+    check(gain < 0.8, `leapfrog: no speed from the arc (at most ${gain.toFixed(2)} m/s over what it had, or the other + ${V.lead})`);
+    const big = trial('ratt', 'ratt', 14, 1, 0.4, 0), big2 = trial('kjelke', 'ratt', 14, 1, 0.4, 0), big3 = trial('ratt', 'kjelke', 14, 1, 0.4, 0);
+    check(big.ahead > 0 && big2.ahead > 0 && big3.ahead > 0, `the big ones over each other on the flat: RATTKJELKE over RATTKJELKE ${big.ahead.toFixed(2)} m, TREKJELKE over RATTKJELKE ${big2.ahead.toFixed(2)} m, RATTKJELKE over TREKJELKE ${big3.ahead.toFixed(2)} m in front`);
+  }
   // hit from behind (same sleds): the one in front gets the whole exchange and a kick on top
   {
     const Rb = solo(['kjelke', 'kjelke', 'kjelke', 'kjelke']);
@@ -183,8 +223,8 @@ const pct = (a, b) => (100 * a / Math.max(1, b)).toFixed(1);
 // ---------- many races ----------
 for (const level of LEVELS) {
   const t0 = Date.now();
-  const win = {}, first = {}, gates = {}, resp = {}, bumps = {}, stomps = {}, jumps = {}, flys = {};
-  for (const s of SL) { win[s] = 0; first[s] = 0; gates[s] = 0; resp[s] = 0; bumps[s] = 0; stomps[s] = 0; jumps[s] = 0; flys[s] = 0; }
+  const win = {}, first = {}, gates = {}, resp = {}, bumps = {}, stomps = {}, jumps = {}, flys = {}, vaults = {};
+  for (const s of SL) { win[s] = 0; first[s] = 0; gates[s] = 0; resp[s] = 0; bumps[s] = 0; stomps[s] = 0; jumps[s] = 0; flys[s] = 0; vaults[s] = 0; }
   const durs = [], spreads = [], inLead = [], inBack = [], offEp = [], offFar = [];
   let offT = 0, riderT = 0;
   let nan = 0, overlap = 0, tunnel = 0, unfinished = 0, gatesTaken = 0, steps = 0, back = 0, stuck = 0;
@@ -219,7 +259,7 @@ for (const level of LEVELS) {
           const minD = (A.S.len + B.S.len) / 2;
           const hl = R.lift(lo), hh = R.lift(hi);           // heights above the ground under each sled
           const vert = hl < hh + hi.S.hgt * 0.85 - 0.02 && hh < hl + lo.S.hgt * 0.85 - 0.02;
-          if (hi.x - lo.x < minD - 0.06 && vert) overlap++;
+          if (hi.x - lo.x < minD - 0.06 && vert && A.vO !== B.seat && B.vO !== A.seat) overlap++;     // (a leapfrog goes over)
           // order swap between two riders who were both on the ground the whole time = tunnelling
           const pa = prev[a], pb = prev[b];
           if (pa.mode === 'ground' && pb.mode === 'ground' && A.mode === 'ground' && B.mode === 'ground' && pa.resp === A.respawns && pb.resp === B.respawns) {
@@ -258,7 +298,7 @@ for (const level of LEVELS) {
     win[st[0].S.id]++;
     first[R.riders[R.order[0]].S.id]++;
     gatesTaken += R.gates.filter((g) => g.owner >= 0).length;
-    for (const r of R.riders) { gates[r.S.id] += r.gatePts; resp[r.S.id] += r.respawns; bumps[r.S.id] += r.bumps; stomps[r.S.id] += r.stomps; jumps[r.S.id] += r.jumps; flys[r.S.id] += r.flyovers; }
+    for (const r of R.riders) { gates[r.S.id] += r.gatePts; resp[r.S.id] += r.respawns; bumps[r.S.id] += r.bumps; stomps[r.S.id] += r.stomps; jumps[r.S.id] += r.jumps; flys[r.S.id] += r.flyovers; vaults[r.S.id] += r.vaults; }
   }
   const lv = G.RACE_LEVELS[level].name;
   console.log(`\n${N} CPU races at ${lv} (${((Date.now() - t0) / 1000).toFixed(0)} s, ${steps} checked steps)`);
@@ -266,7 +306,7 @@ for (const level of LEVELS) {
   console.log(`  off the back of the screen (${VIEW} m behind the leader): ${pct(offT, riderT)}% of the time, ${(offEp.length / N).toFixed(2)} times per race; time out p50/p90/max ${q(offEp, 0.5).toFixed(1)} / ${q(offEp, 0.9).toFixed(1)} / ${offEp.reduce((a, b) => Math.max(a, b), 0).toFixed(1)} s; furthest out p99/max ${q(offFar, 0.99).toFixed(1)} / ${offFar.reduce((a, b) => Math.max(a, b), 0).toFixed(1)} m`);
   console.log(`  climbs ${climbsN} (${(climbsN / N).toFixed(1)} per race): lead changes ${pct(leadChange, climbsN)}%, the leader passed in the air at the crest ${pct(flyLead, climbsN)}%, someone kicks along at walking pace ${pct(crawl, climbsN)}%; speed at the foot: leader ${avg(inLead).toFixed(1)}, the others ${avg(inBack).toFixed(1)} m/s`);
   for (const s of SL) {
-    console.log(`  ${G.SLEDS[s].name.padEnd(11)} wins ${(100 * win[s] / N).toFixed(1).padStart(4)}%  first over the line ${(100 * first[s] / N).toFixed(1).padStart(4)}%  gates ${(gates[s] / N).toFixed(2)}  jumps ${(jumps[s] / N).toFixed(1)}  fly-overs ${(flys[s] / N).toFixed(1)}  bumps ${(bumps[s] / N).toFixed(1)}  stomps ${(stomps[s] / N).toFixed(1)}`);
+    console.log(`  ${G.SLEDS[s].name.padEnd(11)} wins ${(100 * win[s] / N).toFixed(1).padStart(4)}%  first over the line ${(100 * first[s] / N).toFixed(1).padStart(4)}%  gates ${(gates[s] / N).toFixed(2)}  jumps ${(jumps[s] / N).toFixed(1)}  fly-overs ${(flys[s] / N).toFixed(1)}  leapfrogs ${(vaults[s] / N).toFixed(1)}  bumps ${(bumps[s] / N).toFixed(1)}  stomps ${(stomps[s] / N).toFixed(1)}`);
   }
   check(nan === 0, `${lv}: no NaN (${nan})`);
   check(unfinished === 0, `${lv}: every race finishes with all four placed (${unfinished} not)`);

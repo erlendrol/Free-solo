@@ -111,7 +111,7 @@
     x.save(); x.scale(S.scale, S.scale); R.drawSled(x, sledId); x.restore();
     x.scale(S.body, S.body);
     x.translate(0, S.oy);
-    R.drawNisse(x, { crouch, arms, eq: { hat: st.hat, scarf: st.scarf, sled: sledId }, pom: 0.15, t: 0 });
+    R.drawNisse(x, { crouch, arms, eq: { hat: st.hat, scarf: st.scarf, coat: st.coat, sled: sledId }, pom: 0.15, t: 0 });
     e = { c, P };
     racerPics.set(key, e);
     if (racerPics.size > 24) racerPics.delete(racerPics.keys().next().value);
@@ -389,7 +389,7 @@
     },
     rider(ctx, race, rd) {
       const R = Rn(), st = G.SEATS[rd.seat], S = rd.S, T = race.t;
-      const eq = { hat: st.hat, scarf: st.scarf, sled: S.id };
+      const eq = { hat: st.hat, scarf: st.scarf, coat: st.coat, sled: S.id };
       if (rd.stun > 0 && (Math.floor(rd.stun * 14) & 1)) ctx.globalAlpha = 0.4;
       R.drawShadow(ctx, T, rd.x, rd.y);
       R.drawScarfChain(ctx, rd.scarf, st.scarf);
@@ -919,6 +919,14 @@
           // on the nose: a kick forward; on the tail: braked
           this.pop(e.front ? KAL.t('SPRETT!', 'BOING!') : KAL.t('DUNK!', 'BONK!'), st.light, rd.seat, 0.7, 0.9);
           if (e.front) R.spray(rd.x - rd.S.len * 0.3, rd.y + 0.2, 7, -2.5, -1, 3, 0.1, 0.5, 'snow');
+          break;
+        }
+        case 'vault': {
+          // leapfrog: a push off the other one's back (it ducks), and a word over the jumper
+          A.sfx('bounce', u, 0.8);
+          const ob = race.riders[e.other];
+          if (ob) { R.spray(ob.x - ob.S.len * 0.2, ob.y - ob.S.hgt * 0.7, 7, 0, -1.5, 2.5, 0.1, 0.5, 'snow'); ob.pomKick = 6; }
+          this.pop(KAL.t('BUKK!', 'LEAPFROG!'), st.light, rd.seat, 0.75, 0.9);
           break;
         }
         case 'kick': R.spray(rd.x - rd.S.len * 0.3, rd.y - 0.05, 3, -1.5, -1.2, 1.4, 0.09, 0.5, 'snow'); rd.pomKick = 2; break;
