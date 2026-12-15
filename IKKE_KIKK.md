@@ -539,6 +539,13 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   med bredere V, siktelinja i curling; kalenderen: «Fra Santa Claude til <navn>» og nye luke 5-bilder); siste commit
   uten `[skip netlify]`. Før push: `node --check` på alle endrede skript, alle `ASSETS` i de fire berørte `sw.js`
   finnes på disk, node-suitene for luke 3, 4 og 5 kjørt. Ikke prøvd på ekte enheter før push (Erlend tester fra `main`).
+- 2026-12-16 (økt 28, branch `luke7`): **luke 7 åpnet**: SNØBALLKRIGEN – «Snøballkrig over Trondheim» (en: SNOWBALL WAR –
+  «A snowball war over Trondheim»), farge `#1f7480`, bilder `kalender/img/luke7.webp` og `luke7-en.webp` (logoen er
+  spillets navn, så det engelske har sitt eget) laget fra en ekte frame med `luke7/tools/scen_thumb.js`: logoen over
+  Bakklandet, fire lag og en snøball i lufta. Ingen `net`. `?v=13`, rot-SW `kalender-v13` (+ begge bildene i `ASSETS`).
+  Sett i hodeløs Edge (egen port, `luke7/tools/scen_cal.js`): luka vises, åpnes, bildet lastes (560×420), SPILL går til
+  `luke7/`, KALENDER tilbake; engelsk navn og bilde med `?lang=en`. Ingen konsollfeil. `test_kalender.py` ikke kjørt
+  (trenger Playwright, som ikke er installert her).
 
 ---
 
@@ -2470,3 +2477,90 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - **kapp_net_test**: `?n=2&drop=guest` ALT OK (merket etter 5,2 s, fløy 62 m alene mot 61 m for en annen, tilbake
     2,7 s etter, avvik 1 m, p99 0,05 m), `?n=2&drop=host` ALT OK, og som før `?n=3&leave&lag=60&jitter=40&loss=0.03`
     ALT OK (p99 0,11 m) på den endelige `net.js` (hilsen også via sentralene, se NISSERENNET PÅ NETT).
+
+# 🎁 Luke 7 — SNØBALLKRIGEN (turbasert snøballkrig over Trondheim, branch `luke7`, mappe `luke7/`)
+
+> Fire lag (NISSENE, TROLLA, SNØMENNENE, PEPPERKAKENE) kaster etter tur på hverandre over Trondheim, i et landskap av
+> snø der hvert eneste snøkorn kan graves bort, skli og rase. Sjanger: turbasert «artilleri» med ødeleggbart terreng
+> (egne baner, regler, figurer, grafikk, musikk og lyd; ingen kopi av noe bestemt spill).
+
+## Hva
+- **KAMP** (2–4 lag på samme enhet, hver plass MENNESKE / CPU LETT / MIDDELS / VANSKELIG / LEDIG): slagmark
+  (FESTNINGEN, MUNKHOLMEN, GRÅKALLEN, BAKKLANDET, TORVET eller TILFELDIG), NYTT KART, 1–5 per lag, krefter 50–200,
+  tid per tur, snøstorm fra runde n, vind, pakker. Oppsettet huskes (`l7_setup`).
+- **FELTTOG**: ØVINGSBANEN (blinker, stjerner etter antall kast) og åtte slag med økende motstand, 0–3 stjerner per
+  slag (vunnet: 3 = ingen tapt, 2 = én tapt, 1 ellers), neste låses opp når forrige er vunnet. `★ n / 27` på tittelen.
+- **FORTSETT**: kampen lagres ved starten av hver tur (`l7_battle`, terrenget RLE-kodet) og kan fortsettes etter at
+  fanen er lukket.
+- Kast: SNØBALL ∞, ISKULE (tung, borer), KONGLE (spretter, smeller etter 3 s), RAKETT (skyvekraft), JULEKULE (glasskår),
+  LAVINE (ruller, vokser, begraver), SNØVEGG (bygger ly). Pakker i fallskjerm (+25 krefter eller noe å kaste).
+- Regler: én figur per tur går, hopper (fram / høy baklengs salto) og kaster ÉN ting. Ute = tom for krefter, i
+  fjorden eller utenfor kartet. Begravd = graver seg ut på sin tur (−8). Fall fra stor høyde gjør vondt. Snøstormen:
+  snø over hele slagmarken hver tur, sterkere vind, og **sjøen stiger 14 celler per tur** (så ingen kampe blir evige).
+- Når alle menneskelag er ute, er kampen over for spillerne («TAPT!»), selv om CPU-ene fortsatt har mer enn ett lag.
+
+## Rammer
+- Vanilla HTML/CSS/JS, klassiske scripts, ingen bygg, ingen eksterne filer. Ett 2D-lerret (oppløsning med tak fra
+  kvalitetstrinnet), terrenget er et rutenett på 1440×800 celler (`Uint8Array` type + farge) som males til et eget
+  lerret bare der det er endret. Fast tidssteg 1/120 s, seedet tilfeldighet: samme kamp i node og nettleser.
+- Nettbrett/mobil først (stående og liggende), PC (mus/tastatur/spillkontroll) som bonus. `lang.js` lik kalenderens.
+
+## Kontroller
+- **Kast**: sett fingeren hvor som helst og dra bakover som en sprettert (død sone 16, fullt ved 150), slipp for å
+  kaste; dra tilbake til start for å avbryte. Prikkene viser kastet uten vind (LANG / KORT / AV i innstillingene).
+- Pilene nede til venstre går, hoppeknappen: trykk = hopp fram, hold ≥ 0,28 s = baklengs salto. Våpenknappen åpner
+  «HVA VIL DU KASTE?». To fingre flytter og zoomer, øyet viser hele slagmarken.
+- Tastatur: ←/→ går, ↑/↓ sikter, hold og slipp mellomrom (kraft), Enter hopp, Backspace salto, Tab/Q/E/1–8 våpen,
+  X velger, O oversikt, Esc/P pause. Spillkontroll: venstre spak går, høyre sikter, RT kaster, A/B hopp, LB/RB våpen,
+  Y oversikt, Start pause.
+
+## Innhold
+- Figurer malt i kode (`art.js`): nisse med lang lue, troll med nese og hale, snømann med flosshatt, pepperkakemann
+  med glasur; fire lagfarger (RØD, BLÅ, GRØNN, GULL). Navn per lag (TUFTE, KNURR, KULA, MANDEL …).
+- Slagmarkene (`maps.js`): Kristiansten festning, Munkholmen, Gråkallen med hytte og trær, Bakklandet med bryggene og
+  Gamle bybro, Torvet med Olav-søyla og juletreet; byen, Nidarosdomen og fjellene som silhuetter bak, nordlys og måne.
+- Musikk: «Snøballpolka» (F-dur 2/4, 132 bpm, A A B A, spilledåse + humpa) og lagstemmer (sagtann gjennom
+  formantfiltre: «hei», «au», «hopp», «nei», «jippi» …), alt syntetisert i `audio.js`.
+
+## Hemmeligheter (vagt)
+- Hjelpeteksten hinter om noe på himmelen. Den som treffer det, får noe som skinner, i hver kamp etterpå (`l7_gold`).
+
+## Arkitektur (`luke7/js/`)
+- Ren logikk (kjører i node): `base.js` (G, RNG, matte), `terrain.js` (cellene, fallende løssnø, RLE), `maps.js`
+  (kartbygger per tema, startplasser med minsteavstand), `data.js` (våpen, lag, farger), `sim.js` (`G.Battle`: turer,
+  figurfysikk, prosjektiler, smell, pakker, storm, lagre/hente), `ai.js` (CPU: planlegger som generator i 6 ms-skiver,
+  tre nivåer, speider), `campaign.js` (`G.CAMP`).
+- Nettleser: `core.js` (lagring `l7_`, innstillinger, skjerm, kvalitet), `art.js`, `sky.js`, `fx.js`, `view.js`
+  (kamera, terrenglerret, figurer, vann, navnelapper), `audio.js`, `input.js`, `ui.js`, `game.js` (`G.Match` +
+  `play`-scenen: HUD, sprettert, velger, pause, resultat), `scenes.js` (tittel med CPU-kamp bak, oppsett, felttog,
+  innstillinger, hjelp), `main.js`.
+- Dev: `?fresh=1`, `?fps=1`, `?q=high|medium|low`, `?all=1` (hele felttoget åpent), `?scene=…`, `?lang=en`.
+
+## Verktøy (`luke7/tools/`)
+- `node luke7/tools/sim_test.js [n] [nivå]` — CPU mot CPU på alle fem slagmarkene (2–4 lag), lagre/hente, ingen NaN,
+  alle kamper slutter innen 120 turer. `node luke7/tools/camp_test.js [nivå]` — hele felttoget med CPU i nissenes
+  plass (startplasser, slutt, stjerner). `mapshot.js` (kart som PNG via `png.js`), `load.js` (node-laster).
+- `node luke7/tools/cdp.js <scenario.js> [ut] [b] [h] [dpr] [touch]` — egen HTTP-server (8117) + hodeløs Edge (9347) i
+  én prosess, samler konsollfeil. Scenarier: `scen_smoke.js`, `scen_layout.js` (alle skjermer i en størrelse),
+  `scen_keys.js` (tastatur og berøringsknapper), `scen_restore.js` (fortsett, øvingsbanen, alle lyder),
+  `scen_moon.js`, `scen_help.js`, `scen_look.js`, `scen_contact.js` (kontaktark), `scen_icons.js` + `icons.html`
+  (ikonene malt med spillets egen kode), `scen_thumb.js` (lukebildene), `scen_cal.js` (luka i kalenderen).
+
+## Logg
+- 2026-12-15–16 (økt 28, branch `luke7`): luke 7 bygget fra bunnen.
+  - **sim_test** ALL OK: 10 kamper (2–4 lag, blandede nivåer) slutter etter snitt ~32 turer, ~43 % treff;
+    per nivå: LETT ~38 %, MIDDELS ~50 %, VANSKELIG ~76 % treff. **camp_test** ALL OK: alle ni felttogkart bygges,
+    minste avstand mellom figurer 63–198, alle slag slutter (CPU VANSKELIG i nissenes plass vant 6 av 9).
+  - Rettet underveis: figurer kunne bli stående i lufta når skuldrene rørte snø i en smal grop (så turen aldri ble
+    ferdig); pakker i fallskjerm holdt igjen turen; figurer startet skulder ved skulder på bratte kart (strengere
+    takhøyde-sjekk ga for få plasser); kamper der CPU-ene gjemte seg kunne vare evig (sjøen stiger nå i stormen);
+    «gi opp» ga ingen resultatskjerm når to CPU-lag var igjen; månen på himmelen lå ikke der den kan treffes (glir nå
+    over til sin plass i verden når kameraet følger noe høyt opp); kameraet slapp raketter over 1400 høyde.
+  - Sett i hodeløs Edge, 1280×800 (mus og berøring), 800×1232 stående og 844×390 liggende mobil: tittel, oppsett,
+    felttog, kamp, velger, pause, gi opp → resultat, hjelp (deles på to sider på små skjermer), innstillinger;
+    tastatur (gå, sikte, våpen 1–8/Tab/Q/E, velger, oversikt, hopp, salto, pause, kraft og kast), berøringsknapper
+    (gå, salto, velger), FORTSETT (samme tur, krefter og vind etter omlasting), øvingsbanen til 3 stjerner, himmel-
+    hemmeligheten. ~104 fps, ~1,3 ms JS per frame på PC. Ingen konsollfeil.
+  - Ikke gjort / usikkert: ikke prøvd på ekte nettbrett eller telefon; spillkontroll ikke prøvd (ingen i hodeløs
+    nettleser); lyd og musikk kjørt uten feil, men ikke lyttet på; felttogets vanskelighetsgrad er satt etter CPU mot
+    CPU, ikke prøvd av et menneske.
