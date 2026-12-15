@@ -534,6 +534,11 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   linje i 375 px bredde. Luke 3 fikk bukkesprang og fargede frakker (se lukas logg). Lokalt på `flerspill`, ikke pushet.
 - 2026-12-15 (økt 27 forts.): nye lukebilder for luke 5 (`luke5.webp`, `luke5-en.webp`: skiene i en åpen V, se luke 5).
   `?v=11`, rot-SW `kalender-v11`. Runde 2: lukebildene igjen (lengre ski, bredere V), `?v=12`, `kalender-v12`.
+- 2026-12-15 (økt 27, push): Erlend: «Bare push til main, tester derfra». Fem runder spolt fram på `main` i én push
+  (luke 3: bukkesprang og frakker; luke 4: strikk og CPU-er som kjører forbi; luke 5: skiene i en åpen V, lengre ski
+  med bredere V, siktelinja i curling; kalenderen: «Fra Santa Claude til <navn>» og nye luke 5-bilder); siste commit
+  uten `[skip netlify]`. Før push: `node --check` på alle endrede skript, alle `ASSETS` i de fire berørte `sw.js`
+  finnes på disk, node-suitene for luke 3, 4 og 5 kjørt. Ikke prøvd på ekte enheter før push (Erlend tester fra `main`).
 
 ---
 
