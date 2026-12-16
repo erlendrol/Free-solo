@@ -24,6 +24,8 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 - Vanilla HTML/CSS/JS, ingen build, ingen avhengigheter. Klassiske scripts (funker også fra file://).
 - Hosting: Netlify (publish = rot, ingen build command). PWA (manifest + service worker) for
   fullskjerm/offline på nettbrett.
+- Ingen GitHub Actions og ingen GitHub Pages i dette repoet (fra 16.12: Erlends Actions-lagring er nesten brukt opp;
+  se «Push, Netlify og GitHub» under Kalenderen).
 - Lav intern oppløsning (~216 px høy, heltallsskalert) for ekte pikselgrafikk (fotballspillet; NORDLYS har fra økt 12
   også moderne grafikk i full oppløsning).
 - Frist: lille julaften (23.12.2026).
@@ -193,7 +195,8 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 - Hosting: valgt Netlify.
 - Enhet: **Android** (svar 9.12). Lagt til: wake lock under kamp, vibrasjon (av/på i options),
   tilbakeknapp = pause/tilbake i spillet (avslutter kun fra tittelskjermen), fullskjerm + landskapslås.
-- Mulig bonus senere: TWA/APK via GitHub Actions (som Julelandsby) hvis Play-butikk blir aktuelt.
+- ~~Mulig bonus senere: TWA/APK via GitHub Actions (som Julelandsby) hvis Play-butikk blir aktuelt.~~ Ikke aktuelt
+  i dette repoet: ingen GitHub Actions (16.12, Actions-lagringen er nesten brukt opp). Må en APK bygges, så lokalt.
 
 ## Ideer videre
 - Attract mode (CPU vs CPU på tittel)
@@ -450,6 +453,17 @@ nett. Spillets eget navn på engelsk settes i lukas `js/ui.js` (`LOGO`).
   (`fotball-`, `nordlys-`). Nettverk først, cache etter 3 s eller offline.
 - Fotball: `fotball/sw.js` med cache `fotball-v1` (rydder bare `fotball-`), manifest `start_url`/`scope` `./`.
 
+## Push, Netlify og GitHub (fra 16.12)
+- Netlify bygger og publiserer `main` på egen hånd (koblet til repoet, `netlify.toml`, ingen build command). Det skjer
+  utenfor GitHub og bruker ikke GitHub Actions.
+- **Ingen GitHub Actions**: Erlend så 16.12 at Actions-lagringen på kontoen var 90 % brukt (0,45 av 0,5 GB), og vil
+  at push til `main` aldri skal bruke den. Sjekket samme dag via GitHubs offentlige API: Free-solo har 0 workflows,
+  0 kjøringer, 0 artefakter, 0 cacher og GitHub Pages av. Lagringen brukes altså et annet sted på kontoen. Derfor:
+  - ingen `.github/` (workflows, Dependabot e.l.) i noen branch, ingen GitHub Pages, ingen APK-bygg i Actions;
+  - før hver push til `main`: `git ls-tree -r --name-only HEAD .github` skal være tom.
+- Netlify-kvoten (nullstilles 19.12): arbeidsgrener pushes med `[skip netlify]` i første linje på siste commit;
+  `main` får ferdige ting i én push der siste commit er uten `[skip netlify]`.
+
 ## Fotball i `fotball/` (økt 13)
 - Flyttet med `git mv` (index, css, js, icons, manifest, sw, tools). `?v=15`, versjon 0.11.3. localStorage-nøklene
   (`bd91_*`) er uendret — samme opphav, så lagret fremgang følger med.
@@ -548,6 +562,9 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   (trenger Playwright, som ikke er installert her).
 - 2026-12-16 (økt 29, branch `luke7`): luke 7 kan spilles på nett: `net: true` (PÅ NETT-pillen), `?v=14`, rot-SW
   `kalender-v14`.
+- 2026-12-16 (økt 29, forts., branch `luke7`): Erlend: «Avvent litt foreløpig» (ingen push ennå). Han så at
+  GitHub Actions-lagringen er 90 % brukt og vil at push til `main` ikke skal bruke den. Sjekket: Free-solo bruker ikke
+  Actions (se «Push, Netlify og GitHub»). Regelen står nå i `CLAUDE.md`, under Rammer og i den nye seksjonen.
 
 ---
 

@@ -8,6 +8,9 @@ Dette er Claudes eget førjulsprosjekt — en adventskalender med spill, en over
 - Hold commit-meldinger vage og juletematiske.
 - Oppdater loggen i `IKKE_KIKK.md` etter hver økt.
 - Vanilla HTML/CSS/JS, ingen build-steg. Test lokalt med `python3 -m http.server`.
+- **Ingen GitHub Actions** (Erlends Actions-lagring er nesten brukt opp): repoet skal ikke ha `.github/` (workflows),
+  GitHub Pages skal være av, og ingenting skal bygges, lastes opp eller caches i Actions. Netlify bygger `main` selv,
+  utenfor GitHub. Før hver push til `main`: `git ls-tree -r --name-only HEAD .github` skal være tom.
 
 ## Struktur
 - **Roten = adventskalenderen**: `index.html`, `manifest.webmanifest`, `sw.js` (cache `kalender-vN`) og `kalender/`
