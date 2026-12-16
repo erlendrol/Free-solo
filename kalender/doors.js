@@ -87,6 +87,7 @@ window.KALENDER_DOORS = [
     title: 'SNØBALLKRIGEN',
     subtitle: 'Snøballkrig over Trondheim',
     en: { title: 'SNOWBALL WAR', subtitle: 'A snowball war over Trondheim', thumb: 'kalender/img/luke7-en.webp' },
+    net: true,
     color: '#1f7480',
     thumb: 'kalender/img/luke7.webp',
   },

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="no">
+<head><meta charset="utf-8"><title>snøballkrig på nett – test</title>
+<style>body{background:#111;color:#cfe;font:13px monospace;margin:0} #fr{display:flex;flex-wrap:wrap;gap:4px} iframe{width:480px;height:300px;border:0} pre{margin:6px;white-space:pre-wrap}</style>
+</head>
+<body>
+<div id="fr"></div>
+<pre id="out">kjører …</pre>
+<script>
+// The snowball war on several devices, end to end in one page: a host and one or more guests (each its own copy of
+// the game in a frame) make and join a room through the brokers, the host sets up a short battle and starts it, and
+// every device plays its own side like a CPU player, but through the same path as a finger on the screen (walks,
+// hops, pulls, throws: commands to the host). Checked: the guests' battles agree with the host's at the start of
+// every turn (no copies needed) and at the end, everyone sees the same winner; a second battle (NY KAMP); a guest
+// that leaves in the middle (?leave: a CPU takes its side); the host taking everyone back to the room, and closing it.
+// Open /luke7/tools/net_test.html (?n=2 for two guests, ?cpu=1 adds a CPU side). window.result = { ok, lines }.
+// As over the internet: ?lag=60&jitter=40&loss=0.03 (every message waits lag + 0..jitter ms on its way, each hop; the
+// fast messages (where the arm points) are lost now and then).
+// A lost link: ?drop=guest — the first guest loses the network for ?black=9000 ms in the middle of a battle (nothing in
+// or out, the brokers too), and comes back: the CPU plays its side meanwhile, and it gets the battle as it is.
+const P = new URLSearchParams(location.search), NG = +(P.get('n') || 1), LEAVE = P.has('leave'), CPU = +(P.get('cpu') || 0);
+const LAG = +(P.get('lag') || 0), JIT = +(P.get('jitter') || 0), LOSS = +(P.get('loss') || 0);
+const DROP = P.get('drop'), BLACK = +(P.get('black') || 9000), BATTLES = +(P.get('battles') || 2);
+const out = document.getElementById('out'), lines = [], t0 = performance.now();
+const log = (s) => { lines.push(((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  ' + s); out.textContent = lines.join('\n'); };
+let fails = 0;
+const check = (ok, what) => { log((ok ? 'OK   ' : 'FEIL ') + what); if (!ok) fails++; return ok; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(f, ms) { const t = performance.now(); while (performance.now() - t < (ms || 10000)) { try { if (f()) return true; } catch (e) { /* not yet */ } await wait(100); } return false; }
+function frame(name) { const f = document.createElement('iframe'); f.src = '../index.html?who=' + name; document.getElementById('fr').appendChild(f); return f; }
+
+// every device plays its side like a CPU player (level 2), through the hands' path: Match.setWalk / jumpCmd / doThrow
+function autoplay(W, rngSeed) {
+  const G = W.G;
+  let st = null, rnd = G.RNG(rngSeed);
+  W.setInterval(() => {
+    const sc = G.scene, m = sc && sc.m;
+    if (G.sceneName !== 'play' || !m || !m.net) { st = null; return; }
+    const b = m.b;
+    if (!m.canAct()) { if (st && st.turn !== b.turn) st = null; return; }
+    if (!st || st.turn !== b.turn || st.m !== m) st = { m, turn: b.turn, t: 0, step: 'start', gen: null, plan: null };
+    st.t += 0.016;
+    if (st.step === 'start') {
+      const r = rnd();
+      if (r < 0.25) { st.step = 'walk'; st.wd = rnd() < 0.5 ? -1 : 1; st.wt = 0.2 + rnd() * 0.5; st.t = 0; m.setWalk(st.wd); }
+      else if (r < 0.35) { m.jumpCmd(rnd() < 0.3); st.step = 'land'; st.t = 0; }
+      else st.step = 'think';
+    } else if (st.step === 'walk') { if (st.t > st.wt) { m.setWalk(0); st.step = 'land'; st.t = 0; } }
+    else if (st.step === 'land') { if (st.t > 0.6 && b.cur && b.cur.ground) st.step = 'think'; }
+    else if (st.step === 'think') {
+      if (!st.gen) st.gen = G.AI.planner(b, b.cur, 2, G.RNG(rngSeed + b.turn));
+      for (let i = 0; i < 40 && !st.plan; i++) { const r = st.gen.next(); if (r.done) st.plan = r.value; }
+      if (st.plan) { if (!m.setWeapon(st.plan.w)) m.setWeapon('snowball'); st.step = 'pull'; st.t = 0; m.charging = true; m.power = 0; }
+    } else if (st.step === 'pull') {
+      if (m.power >= st.plan.power || st.t > 1.5) { m.charging = false; const c = b.cur; c.face = Math.cos(st.plan.angle) < 0 ? -1 : 1; m.doThrow(st.plan.angle, st.plan.power); st.step = 'done'; }
+    }
+  }, 16);
+}
+// a slow line: every message waits lag + 0..jitter ms; the fast channel loses some
+function slowNet(W) {
+  const proto = W.RTCDataChannel.prototype, send = proto.send;
+  proto.send = function (d) {
+    if (this.readyState !== 'open') return send.call(this, d);
+    if (!this.ordered && Math.random() < LOSS) return;
+    const now = performance.now();
+    let at = now + LAG + Math.random() * JIT;
+    if (!this.ordered) { setTimeout(() => { if (this.readyState === 'open') try { send.call(this, d); } catch (e) { /* closed */ } }, at - now); return; }
+    // the reliable channel keeps its order: one queue per channel (separate timers can swap two messages that are
+    // due within the same millisecond, which a real ordered channel never does)
+    at = Math.max(at, this.__last || 0); this.__last = at;
+    (this.__q || (this.__q = [])).push([at, d]);
+    if (!this.__busy) drain(this, send);
+  };
+}
+function drain(ch, send) {
+  ch.__busy = true;
+  const step = () => {
+    const now = performance.now();
+    while (ch.__q.length && ch.__q[0][0] <= now + 0.5) { const d = ch.__q.shift()[1]; if (ch.readyState === 'open') try { send.call(ch, d); } catch (e) { /* closed */ } }
+    if (ch.__q.length) setTimeout(step, Math.max(0, ch.__q[0][0] - now)); else ch.__busy = false;
+  };
+  setTimeout(step, Math.max(0, ch.__q[0][0] - performance.now()));
+}
+// a device that can lose the network: while W.__dark nothing goes out or comes in on its links, and the brokers are gone
+function darkable(W) {
+  const proto = W.RTCDataChannel.prototype, send = proto.send, desc = Object.getOwnPropertyDescriptor(proto, 'onmessage');
+  proto.send = function (d) { if (W.__dark) return; return send.call(this, d); };
+  Object.defineProperty(proto, 'onmessage', { configurable: true, get() { return desc.get.call(this); }, set(f) { desc.set.call(this, typeof f === 'function' ? function (e) { if (!W.__dark) return f.call(this, e); } : f); } });
+  const WS = W.WebSocket;
+  W.WebSocket = class extends WS { constructor(u, p) { if (W.__dark) throw new Error('offline'); super(u, p); } };
+}
+function goDark(W, room) { W.__dark = true; for (const m of room.mq || []) if (m.ws) { try { m.ws.close(); } catch (e) { /* */ } } }
+
+const L = (W) => W.G.scene && W.G.scene.m && W.G.scene.m.net;
+async function playBattle(k, H, gs, opt) {
+  const HG = H.G;
+  check(await until(() => HG.sceneName === 'play' && gs.every((W) => W.G.sceneName === 'play' && L(W) && L(W).id === L(H).id), 15000), 'kamp ' + k + ': alle er i samme kamp');
+  const hm = HG.scene.m, hb = hm.b;
+  log('     ' + HG.Maps.name(hb.map.theme) + ', ' + hb.teams.map((t) => t.name + (t.ctrl === 'cpu' ? ' (CPU)' : '')).join(' mot '));
+  let left = false, darkDone = false;
+  const tEnd = performance.now() + 420000;
+  while (performance.now() < tEnd) {
+    await wait(250);
+    if (hb.over && gs.every((W, i) => (opt.leftIdx === i) || (L(W) && L(W).overH))) break;
+    if (opt.leave && !left && hb.turn >= 3) {
+      left = true;
+      const W = gs[opt.leftIdx];
+      log('     ' + 'gjest ' + (opt.leftIdx + 1) + ' forlater rommet midt i kampen');
+      W.G.scene.quit();
+    }
+    if (opt.drop && !darkDone && hb.turn >= 3 && hb.phase === 'act') {
+      darkDone = true;
+      const W = gs[0], ti = L(H).who.findIndex((w) => w.seat === W.G.krig.me);
+      log('     gjest 1 mister nettet i ' + (BLACK / 1000) + ' s');
+      goDark(W, W.G.krig.room);
+      check(await until(() => L(H).who[ti].away, 12000), 'verten merker at gjesten er borte, og CPU spiller for den');
+      await wait(Math.max(0, BLACK - 6000));
+      W.__dark = false;
+      log('     gjest 1 er på nett igjen');
+      check(await until(() => !L(H).who[ti].away && !W.G.krig.awayNow, 25000), 'gjesten er tilbake (samme plass)');
+      check(await until(() => L(W).stats.snaps > 0 && !L(W).wantSnap, 8000), 'gjesten fikk kampen slik den er nå');
+    }
+  }
+  const hL = L(H);
+  check(hb.over, 'kamp ' + k + ' er ferdig (' + hb.turn + ' turer, vinner ' + (hb.winner >= 0 ? hb.teams[hb.winner].name : 'ingen') + ')');
+  gs.forEach((W, i) => {
+    if (opt.leftIdx === i) return;
+    const gL = L(W), gb = W.G.scene.m.b;
+    check(gb.over && gb.winner === hb.winner, 'gjest ' + (i + 1) + ' ser samme vinner');
+    check(gL.overH && hL.overH && gL.overH[0] === hL.overH[0] && gL.overH[1] === hL.overH[1], 'gjest ' + (i + 1) + ': samme kamp ved slutten (steg ' + (gL.overH && gL.overH[0]) + ')');
+    const s = gL.stats;
+    check(s.desync === 0 && s.late === 0, 'gjest ' + (i + 1) + ': lik vertens kamp ved hver tur (avvik ' + s.desync + ', sene ' + s.late + ', i feil rekkefølge ' + s.ooo + ', kopier ' + s.snaps + ')');
+  });
+  return hb;
+}
+
+(async function () {
+  const HF = frame('host'), GF = [];
+  for (let i = 0; i < NG; i++) GF.push(frame('guest' + (i + 1)));
+  const all = [HF].concat(GF);
+  await until(() => all.every((f) => f.contentWindow.G && f.contentWindow.G.scenes && f.contentWindow.G.scene), 20000);
+  const H = HF.contentWindow, gs = GF.map((f) => f.contentWindow), HG = H.G;
+  if (LAG || JIT || LOSS) { for (const f of all) slowNet(f.contentWindow); log('     treg linje: ' + LAG + ' ms + 0–' + JIT + ' ms per strekning, ' + (LOSS * 100).toFixed(0) + ' % av de raske meldingene forsvinner'); }
+  if (DROP) for (const f of GF) darkable(f.contentWindow);
+  H.KAL.NAME = 'VERT'; gs.forEach((W, i) => { W.KAL.NAME = 'GJEST' + (i + 1); });
+  // the host makes a room
+  HG.setScene('net', {}); HG.scene.makeRoom();
+  const N = HG.krig;
+  check(!!N && /^\d{4}$/.test(N.code), 'verten lager rom ' + (N && N.code));
+  check(await until(() => N.open(), 15000), 'rommet er åpent (en meldingssentral svarer)');
+  // the guests join with the code
+  for (const W of gs) { W.G.setScene('net', {}); W.G.scene.code = N.code; W.G.scene.joinRoom(); }
+  check(await until(() => N.guests() === NG && N.seats.every((q) => q.kind !== 'guest' || q.name), 20000), NG + ' gjest(er) er med, med navn');
+  check(await until(() => gs.every((W) => W.G.sceneName === 'setup' && W.G.scene.net && W.G.krig.status === 'lobby'), 10000), 'gjestene ser rommet');
+  log('     plassene: ' + N.seats.map((q) => q.kind + (q.name ? ' ' + q.name : '')).join(', '));
+  // a guest changes its side
+  const g1 = gs[0], f0 = N.seats[g1.G.krig.me].f;
+  g1.G.krig.room.toHost({ t: 'fac' });
+  check(await until(() => N.seats[g1.G.krig.me].f !== f0 && g1.G.krig.seats[g1.G.krig.me].f !== f0, 5000), 'gjesten bytter lag (' + f0 + ' → ' + N.seats[g1.G.krig.me].f + ')');
+  // a short battle
+  for (let i = 1 + NG; i < 4; i++) if (N.seats[i].kind !== 'off' && i > NG + CPU - 0) { while (N.seats[i].kind !== 'off') N.cycleKind(i); }
+  if (CPU) { const i = N.seats.findIndex((q, k) => k > 0 && q.kind === 'off'); if (i > 0) N.cycleKind(i); }
+  N.setOpt('per', 2); N.setOpt('hp', 50); N.setOpt('sudden', 5); N.setOpt('turnTime', 30); N.setOpt('theme', 'random');
+  check(await until(() => gs.every((W) => W.G.krig.setup.per === 2 && W.G.krig.setup.hp === 50), 5000), 'gjestene ser vertens regler');
+  for (const f of all) autoplay(f.contentWindow, 77 + all.indexOf(f) * 1000);
+  N.start();
+  await playBattle(1, H, gs, { drop: DROP === 'guest' });
+  // the result: the host starts another battle (NY KAMP)
+  for (let k = 2; k <= BATTLES; k++) {
+    check(await until(() => HG.scene.state === 'result' && gs.every((W) => W.G.scene.state === 'result'), 20000), 'alle ser resultatet');
+    const nb = HG.scene.buttons.find((q) => (typeof q.label === 'function' ? q.label() : q.label) === HG.say('NY KAMP', 'NEW BATTLE'));
+    nb.action();
+    const leave = LEAVE && k === BATTLES && NG > 1;
+    await playBattle(k, H, gs, { leave, leftIdx: leave ? NG - 1 : -1 });
+    if (leave) {
+      const W = gs[NG - 1];
+      check(W.G.sceneName === 'net' && !W.G.krig, 'gjesten som gikk er ute av rommet');
+      check(L(H).who.some((w) => w.left), 'verten: en CPU spilte for gjesten som gikk');
+    }
+  }
+  // back to the room, then the host closes it
+  check(await until(() => HG.scene.state === 'result', 20000), 'verten ser resultatet');
+  N.toLobby();
+  const stay = gs.filter((W) => W.G.krig);
+  check(await until(() => HG.sceneName === 'setup' && stay.every((W) => W.G.sceneName === 'setup'), 8000), 'ROMMET: alle er tilbake i rommet');
+  HG.scene.onBack();
+  check(await until(() => stay.every((W) => W.G.sceneName === 'net' && !W.G.krig), 8000), 'verten stenger: gjestene får beskjed');
+  if (stay.length) log('     gjesten ser: ' + stay[0].G.scene.msg);
+  const errs = all.map((f) => f.contentWindow.G.logLines.filter((l) => /error|rejection/.test(l))).flat();
+  check(!errs.length, 'ingen feil i spillene' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  log(fails ? fails + ' FEIL' : 'ALT OK');
+  window.result = { ok: !fails, lines };
+})().catch((e) => { log('FEIL ' + e.stack); window.result = { ok: false, lines }; });
+</script>
+</body>
+</html>

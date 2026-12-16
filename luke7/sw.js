@@ -1,7 +1,7 @@
 /* Service worker: network-first with offline fallback (scope ./) */
-const CACHE = 'luke7-v1';
+const CACHE = 'luke7-v2';
 const ASSETS = [
-  './', './index.html', './css/style.css', './manifest.webmanifest', './js/lang.js', './js/base.js', './js/core.js', './js/terrain.js', './js/maps.js', './js/data.js', './js/sim.js', './js/ai.js', './js/campaign.js', './js/art.js', './js/sky.js', './js/fx.js', './js/view.js', './js/audio.js', './js/input.js', './js/ui.js', './js/game.js', './js/scenes.js', './js/main.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
+  './', './index.html', './css/style.css', './manifest.webmanifest', './js/lang.js', './js/base.js', './js/core.js', './js/net.js', './js/terrain.js', './js/maps.js', './js/data.js', './js/sim.js', './js/ai.js', './js/campaign.js', './js/art.js', './js/sky.js', './js/fx.js', './js/view.js', './js/audio.js', './js/input.js', './js/ui.js', './js/game.js', './js/netgame.js', './js/scenes.js', './js/main.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {

@@ -42,6 +42,9 @@
     this.stormShown = false;
     this.overT = -1;
     for (const c of this.b.chars) { c.elev = 0.72; }
+    // on several devices (netgame.js): the battle runs in step with the host's
+    this.net = o.net && G.Lock ? new G.Lock(this, o.net) : null;
+    this.sentWalk = 0; this.sentTurn = -1; this.thrownTurn = -1; this.remote = null;
     this.drain();
     this.view.snapToTarget();
   }
@@ -49,7 +52,33 @@
   const M = Match.prototype;
 
   M.isHumanTurn = function () { const b = this.b; return !this.demo && !b.over && b.team() && b.team().ctrl === 'human'; };
-  M.canAct = function () { return this.isHumanTurn() && this.b.phase === 'act' && this.b.cur && !this.b.cur.dead; };
+  // a side played on this device (on several devices: this player's own side)
+  M.mine = function (ti) { const tm = this.b.teams[ti]; return !this.demo && !!tm && (this.net ? this.net.mine(ti) : tm.ctrl === 'human'); };
+  M.myTurn = function () { const b = this.b; return !b.over && !!b.team() && this.mine(b.team().i); };
+  M.canAct = function () {
+    const b = this.b;
+    if (this.net) return this.myTurn() && b.phase === 'act' && b.cur && !b.cur.dead && this.thrownTurn !== b.turn && !(this.net.N && this.net.N.awayNow);
+    return this.isHumanTurn() && b.phase === 'act' && b.cur && !b.cur.dead;
+  };
+  // the CPU plays this side here (on several devices only the host thinks, also for a player who is away or gone)
+  M.aiTeam = function (tm) { if (this.net) return this.net.aiPlays(tm.i); return tm.ctrl === 'cpu'; };
+  // a command from this device's hands (on several devices it goes to the host, and comes back at a step)
+  M.cmd = function (c) {
+    c.turn = this.b.turn;
+    if (this.net) return this.net.cmd(c);
+    return this.b.cmd(c);
+  };
+  M.aiCmd = function (c) { if (this.net) { c.src = 'cpu'; return this.cmd(c); } return this.b.cmd(c); };
+  M.setWalk = function (d) {
+    if (!this.net) { this.b.walk(d); return; }
+    if (d === this.sentWalk && this.sentTurn === this.b.turn) return;
+    this.sentWalk = d; this.sentTurn = this.b.turn;
+    this.cmd({ k: 'walk', d });
+  };
+  M.jumpCmd = function (back) { const c = this.b.cur; if (c && this.canAct()) this.cmd({ k: 'jump', b: !!back, f: c.face }); };
+  // where another device's player points (or the host's CPU player): only shown
+  M.remoteAim = function (a) { a.at = G.time; this.remote = a; };
+  M.afterSnap = function () { this.ai = null; this.aim = null; this.charging = false; this.power = 0; this.remote = null; this.view.release(); };
   M.weapon = function (ti) {
     const b = this.b, tm = b.teams[ti == null ? b.team().i : ti];
     let id = this.sel[tm.i] || 'snowball';
@@ -97,7 +126,12 @@
 
   M.doThrow = function (angle, power) {
     const b = this.b, c = b.cur, id = this.weapon();
-    if (!b.throwIt(id, angle, power)) return false;
+    if (this.net) {
+      if (!this.canAct()) return false;
+      this.cmd({ k: 'throw', w: id, a: angle, p: G.clamp(power, 0.05, 1) });
+      this.thrownTurn = b.turn;
+      c.face = Math.cos(angle) < 0 ? -1 : 1;
+    } else if (!b.throwIt(id, angle, power)) return false;
     c.elev = elevOf(angle);
     this.aim = null; this.charging = false; this.power = 0;
     G.vibrate(12);
@@ -128,13 +162,14 @@
       case 'turn': {
         const tm = b.teams[e.team];
         this.ai = null; this.aim = null; this.charging = false; this.power = 0; this.walkBtn = 0; this.warnS = -1;
-        this.focusPt = null;
+        this.focusPt = null; this.remote = null;
         if (!this.demo) {
-          const human = tm.ctrl === 'human';
+          const human = this.mine(tm.i);
           const col = G.COLORS[tm.color];
           let text = tm.name, sub = ch ? ch.name : '';
-          if (human && this.humans === 1) { text = say('DIN TUR', 'YOUR TURN'); sub = ch ? ch.name : ''; }
+          if (human && (this.humans === 1 || this.net)) { text = say('DIN TUR', 'YOUR TURN'); sub = ch ? ch.name : ''; }
           else if (human) sub = (ch ? ch.name + '  ·  ' : '') + say('DIN TUR', 'YOUR TURN');
+          else if (this.net && this.net.away(tm.i)) sub = (ch ? ch.name + '  ·  ' : '') + say('CPU SPILLER FOR DEM', 'THE CPU PLAYS FOR THEM');
           this.banner = { text, sub, col: col.c, light: col.l, t: 0, d: 1.7 };
           G.audio.sfx(human ? 'myturn' : 'turn');
           if (human) G.vibrate(20);
@@ -208,10 +243,15 @@
         G.fx.sparks(e.x, e.y, 40, ['#fff6c8', '#ffe58a', '#ffffff'], 260, 1.4);
         const tm = e.team != null ? b.teams[e.team] : null;
         this.banner2 = { text: say('MÅNETREFF!', 'YOU HIT THE MOON!'), sub: '', col: '#ffe58a', t: 0, d: 3.6 };
-        if (!this.demo && tm && tm.ctrl === 'human') {
+        if (this.net && tm) {
+          // on several devices the gift is a command from the host (every battle must get it at the same step)
+          this.net.gift(tm.i);
+          if (!this.mine(tm.i)) { this.banner2.text = say('MÅNETREFF!', 'MOON HIT!'); this.banner2.sub = tm.name + ' ' + say('traff månen!', 'hit the moon!'); }
+        }
+        if (!this.demo && tm && this.mine(tm.i)) {
           const had = G.store.get('gold', false);
           G.store.set('gold', true);
-          if (!had) { this.banner2.sub = say('Du fant GULLBALLEN. Den er med i hver kamp fra nå av.', 'You found the GOLDEN BALL. It comes with you to every battle now.'); if (!(tm.ammo.gold > 0)) tm.ammo.gold = 1; }
+          if (!had) { this.banner2.sub = say('Du fant GULLBALLEN. Den er med i hver kamp fra nå av.', 'You found the GOLDEN BALL. It comes with you to every battle now.'); if (!this.net && !(tm.ammo.gold > 0)) tm.ammo.gold = 1; }
           else this.banner2.sub = say('Det er nesten ikke mulig. Men du gjorde det igjen.', 'That is almost impossible. But you did it again.');
         }
         G.audio.sfx('moon');
@@ -247,8 +287,9 @@
       case 'over': {
         this.overT = this.t;
         if (this.demo) break;
-        G.store.del('battle');
         const w = e.winner >= 0 ? b.teams[e.winner] : null;
+        if (this.net) { G.audio.sfx(w && this.mine(w.i) ? 'win' : 'lose'); if (w) for (const c of w.chars) if (!c.dead) setTimeout(() => this.voice('yay', c, 0.7), 200 + Math.random() * 500); break; }
+        G.store.del('battle');
         const humanWon = w && w.ctrl === 'human';
         const anyHuman = b.teams.some((tm) => tm.ctrl === 'human');
         G.audio.sfx(humanWon || (!anyHuman && w) || (w && this.humans > 1) ? 'win' : 'lose');
@@ -260,14 +301,15 @@
   };
   M.saveGame = function () {
     const o = this.o;
-    if (this.demo || !this.humans || this.b.over || o.mode === 'demo') return;
+    if (this.demo || !this.humans || this.b.over || o.mode === 'demo' || this.net) return;
     try { G.store.set('battle', { mode: o.mode, camp: o.camp, s: this.b.save() }); } catch (e) { G.log('save failed ' + e.message); }
   };
 
   // ---------- the CPU players ----------
   M.aiUpdate = function (dt) {
     const b = this.b, c = b.cur, tm = b.team();
-    if (b.phase !== 'act' || !c || !tm || tm.ctrl !== 'cpu') { if (this.ai) b.walk(0); this.ai = null; return; }
+    if (this.net && !this.net.host) return;
+    if (b.phase !== 'act' || !c || !tm || !this.aiTeam(tm)) { if (this.ai) this.aiCmd({ k: 'walk', d: 0 }); this.ai = null; return; }
     let A = this.ai;
     if (!A || A.c !== c || A.turn !== b.turn) A = this.ai = { c, turn: b.turn, st: 'think', t: 0, gen: G.AI.planner(b, c, tm.level, this.rng), plan: null, walked: false };
     A.t += dt;
@@ -290,9 +332,9 @@
       if (Math.abs(c.x - A.lx) < 0.01) A.still += dt; else A.still = 0;
       A.lx = c.x;
       if (Math.abs(d) < 2 || A.wt > 3.5 || A.still > 0.4 || !c.ground && A.wt > 0.2 && c.air > 0.3) {
-        b.walk(0);
+        this.aiWalk(0);
         A.st = 'think'; A.t = 0.2; A.plan = null; A.gen = G.AI.planner(b, c, tm.level, this.rng);
-      } else b.walk(Math.sign(d));
+      } else this.aiWalk(Math.sign(d));
     } else if (A.st === 'aim') {
       const pa = A.plan.angle, pe = elevOf(pa);
       c.face = Math.cos(pa) < 0 ? -1 : 1;
@@ -300,10 +342,19 @@
       c.elev = G.lerp(A.e0, pe, G.smooth(k));
       this.power = A.t < 0.65 ? 0 : Math.min(A.plan.power, ((A.t - 0.65) / 0.55) * A.plan.power);
       if (A.t >= 1.25) {
-        if (!b.throwIt(A.w, pa, A.plan.power)) b.throwIt('snowball', pa, A.plan.power);
+        if (this.net) this.aiCmd({ k: 'throw', w: tm.ammo[A.w] ? A.w : 'snowball', a: pa, p: A.plan.power });
+        else if (!b.throwIt(A.w, pa, A.plan.power)) b.throwIt('snowball', pa, A.plan.power);
         c.elev = pe; this.power = 0; A.st = 'done';
       }
     }
+  };
+  // (walking on several devices: only when it changes)
+  M.aiWalk = function (d) {
+    if (!this.net) { this.b.walk(d); return; }
+    const A = this.ai;
+    if (A && A.wd === d) return;
+    if (A) A.wd = d;
+    this.aiCmd({ k: 'walk', d });
   };
   M.cpuAiming = function () { const A = this.ai; return A && (A.st === 'aim'); };
 
@@ -317,18 +368,32 @@
     if (this.canAct()) {
       const c = b.cur;
       const walk = ctl ? ctl.walk : 0;
-      b.walk(this.aim || this.charging ? 0 : walk);
+      this.setWalk(this.aim || this.charging ? 0 : walk);
       if (ctl && ctl.aimV) c.elev = G.clamp(c.elev + ctl.aimV * 1.15 * dt, -1.35, 1.52);
       if (ctl && ctl.stick != null) { c.face = Math.cos(ctl.stick) < 0 ? -1 : 1; c.elev = G.clamp(elevOf(ctl.stick), -1.35, 1.52); }
       if (this.charging) this.power = Math.min(1, this.power + dt * 0.72);
       // the turn clock ticks in the last seconds
       if (b.cfg.turnTime && b.timer < 5.5) { const s = Math.ceil(b.timer); if (s !== this.warnS) { this.warnS = s; G.audio.sfx('warn'); } }
-    } else if (!this.cpuAiming()) { this.charging = false; if (!this.ai) this.power = 0; }
+      if (this.net) { const A = this.aim; this.net.sendAim({ f: c.face, e: Math.round(c.elev * 1000) / 1000, p: Math.round((A ? (A.valid ? A.power : 0) : this.power) * 100) / 100, w: this.weapon(), d: A && A.valid ? 1 : 0 }); }
+    } else if (!this.cpuAiming()) {
+      this.charging = false; if (!this.ai) this.power = 0;
+      if (this.net && this.sentWalk && b.team() && this.sentTurn === b.turn && this.myTurn()) this.setWalk(0);
+    }
+    if (this.net && this.cpuAiming() && b.cur) this.net.sendAim({ f: b.cur.face, e: Math.round(b.cur.elev * 1000) / 1000, p: Math.round(this.power * 100) / 100, w: this.weapon(), d: 0 });
+    // another device's player aiming (only shown): the arm, the pull, what is in the hand
+    const R = this.remote;
+    if (this.net && R && b.cur && b.phase === 'act' && R.turn === b.turn && !this.canAct() && !this.cpuAiming()) {
+      const c = b.cur;
+      c.face = R.f < 0 ? -1 : 1;
+      c.elev = G.damp(c.elev, G.clamp(+R.e || 0, -1.35, 1.52), 18, dt);
+      if (G.WP[R.w] && b.team().ammo[R.w]) this.sel[b.team().i] = R.w;
+    }
     this.aiUpdate(dt);
-    b.update(dt);
+    if (this.net) this.net.step(dt); else b.update(dt);
     this.drain();
+    if (this.net) this.net.checkEnd();
     // every human side is out (given up, or the others are still at it): the battle is over for the players
-    if (!this.demo && this.humans && !b.over && (b.phase === 'start' || b.phase === 'act') && !b.teams.some((tm) => tm.ctrl === 'human' && b.living(tm).length)) {
+    else if (!this.demo && this.humans && !b.over && (b.phase === 'start' || b.phase === 'act') && !b.teams.some((tm) => tm.ctrl === 'human' && b.living(tm).length)) {
       const alive = b.aliveTeams().filter((tm) => tm.ctrl !== 'none');
       b.over = true; b.phase = 'over'; b.phaseT = 0; b.walk(0);
       b.winner = alive.length === 1 ? alive[0].i : -1;
@@ -363,6 +428,8 @@
     const b = this.b, c = b.cur;
     if (!c || c.dead || b.over) return null;
     if (this.cpuAiming()) return { angle: angOf(c.face, c.elev), power: this.power, cpu: true };
+    const R = this.remote;
+    if (this.net && R && !this.canAct() && b.phase === 'act' && R.turn === b.turn && G.time - R.at < 1 && (R.p > 0 || R.d)) return { angle: angOf(c.face, c.elev), power: R.p, cpu: true };
     if (!this.canAct()) return null;
     if (this.aim) return this.aim.valid ? { angle: this.aim.angle, power: this.aim.power, drag: true } : null;
     const kb = G.input.lastDevice === 'keyboard' || G.input.lastDevice === 'gamepad';
@@ -387,9 +454,10 @@
     this.pad = { aimDown: false };
     let o;
     if (p.save) o = { save: p.save.s, mode: p.save.mode, camp: p.save.camp };
-    else o = { cfg: p.cfg, mode: p.mode || 'free', camp: p.camp };
+    else o = { cfg: p.cfg, mode: p.mode || 'free', camp: p.camp, net: p.net };
     this.m = new Match(o);
     this.resultShown = false;
+    this.netMsg = null;
     this.layout();
     this.m.view.padB = G.portrait ? 96 * G.u : 0;
     G.audio.music(true, 0.32);
@@ -401,8 +469,8 @@
   S.pause = function () {
     if (this.state !== 'play') return;
     this.state = 'pause'; this.picker = false; this.cancelAim();
-    this.m.b.walk(0); this.m.charging = false;
-    G.audio.quiet();
+    this.m.setWalk(0); this.m.charging = false;
+    if (!this.m.net) G.audio.quiet();
     this.layout();
   };
   S.resume = function () { this.state = 'play'; this.layout(); };
@@ -413,9 +481,43 @@
     else if (this.state === 'result') this.quit();
   };
   S.quit = function () {
-    const m = this.m.o.mode;
+    const m = this.m.o.mode, N = G.krig;
+    if (m === 'net') {
+      // the host takes everyone back to the room; a guest leaves it (a CPU player takes its side)
+      if (N && N.host) N.toLobby();
+      else { if (N) N.close(); G.setScene('net', {}); }
+      return;
+    }
     if (m === 'camp') G.setScene('camp', {}); else G.setScene('title', {});
   };
+
+  // ---------- several devices: what the room tells the battle ----------
+  S.onNet = function (id, msg) { if (this.m && this.m.net) this.m.net.msg(id, msg); };
+  S.netNote = function (text, col) { this.netMsg = { text, col: col || '#ffd0a0', t: 0, d: 3.2 }; };
+  // (host) a guest's link went down / came back / it left
+  S.onNetAway = function (seat) {
+    const L = this.m.net;
+    if (!L) return;
+    if (seat < 0) { this.netNote(say('Mistet nettet – kobler til igjen …', 'Lost the network – reconnecting …'), '#ffb0a0'); return; }
+    const ti = L.seatAway(seat, true);
+    if (ti >= 0) this.netNote(this.m.b.teams[ti].name + ' ' + say('mistet nettet · CPU spiller så lenge', 'lost the network · the CPU plays meanwhile'));
+  };
+  S.onNetBack = function (seat, id) {
+    const L = this.m.net;
+    if (!L) return;
+    const ti = L.seatAway(seat, false);
+    L.welcome(id);
+    if (ti >= 0) this.netNote(this.m.b.teams[ti].name + ' ' + say('er tilbake', 'is back'), '#a6efb8');
+  };
+  S.onNetHostBack = function () { this.netNote(say('Tilbake på nett', 'Back online'), '#a6efb8'); };
+  S.onNetLeave = function (seat) {
+    const L = this.m.net;
+    if (!L) return;
+    const ti = L.seatLeft(seat);
+    if (ti >= 0) this.netNote(this.m.b.teams[ti].name + ' ' + say('gikk · CPU spiller videre', 'left · the CPU plays on'));
+  };
+  S.onNetLost = function (why) { G.setScene('net', { msg: (why === 'bye' ? G.NET_WHY.bye : G.NET_WHY.lost)() }); };
+  S.onNetLobby = function () {};
 
   S.layout = function () {
     const u = G.u, W = G.W, H = G.H, sf = G.safe;
@@ -431,13 +533,14 @@
     this.buttons = [];
     const it = (label, icon, action, primary) => ({ label, icon, action, primary });
     if (this.state === 'pause') {
-      const m2 = this.m, human = m2.isHumanTurn() && m2.b.phase === 'act';
-      const anyHuman = m2.b.teams.some((tm) => tm.ctrl === 'human' && m2.b.living(tm).length);
+      const m2 = this.m, human = (m2.net ? m2.canAct() : m2.isHumanTurn()) && m2.b.phase === 'act';
+      const anyHuman = m2.b.teams.some((tm) => m2.mine(tm.i) && m2.b.living(tm).length);
+      const net = m2.net, host = net && net.host;
       this.buttons = [it(say('FORTSETT', 'CONTINUE'), 'play', () => this.resume(), true)];
-      if (human) this.buttons.push(it(say('STÅ OVER TUREN', 'PASS THE TURN'), 'skip', () => { this.resume(); m2.b.skip(); }));
+      if (human) this.buttons.push(it(say('STÅ OVER TUREN', 'PASS THE TURN'), 'skip', () => { this.resume(); m2.cmd({ k: 'skip' }); }));
       if (anyHuman && !m2.b.over) this.buttons.push(it(say('GI OPP', 'GIVE UP'), 'white', () => { this.resume(); this.surrender(); }));
       this.buttons.push(it(say('LYD', 'SOUND') + ': ' + (G.settings.sfx ? say('PÅ', 'ON') : say('AV', 'OFF')), 'sound', () => { const on = G.settings.sfx > 0; G.settings.sfx = on ? 0 : 8; G.settings.music = on ? 0 : 6; G.saveSettings(); G.audio.applyVolumes(); this.layout(); }));
-      this.buttons.push(it(say('AVSLUTT', 'QUIT'), 'back', () => this.quit()));
+      this.buttons.push(it(!net ? say('AVSLUTT', 'QUIT') : host ? say('AVSLUTT KAMPEN', 'END THE BATTLE') : say('FORLAT ROMMET', 'LEAVE THE ROOM'), 'back', () => this.quit()));
       const w = Math.min(320 * u, W - 40 * u), h = 50 * u, gap = 10 * u;
       let y = H / 2 - (this.buttons.length * (h + gap) - gap) / 2 + 24 * u;
       for (const b of this.buttons) { Object.assign(b, { x: W / 2 - w / 2, y, w, h }); y += h + gap; }
@@ -447,10 +550,10 @@
     }
   };
   S.surrender = function () {
-    const b = this.m.b, tm = b.team();
-    let ti = tm && tm.ctrl === 'human' && b.living(tm).length ? tm.i : -1;
-    if (ti < 0) { const h = b.teams.find((t) => t.ctrl === 'human' && b.living(t).length); if (h) ti = h.i; }
-    if (ti >= 0) b.surrender(ti);
+    const m = this.m, b = m.b, tm = b.team();
+    let ti = tm && m.mine(tm.i) && b.living(tm).length ? tm.i : -1;
+    if (ti < 0) { const h = b.teams.find((t) => m.mine(t.i) && b.living(t).length); if (h) ti = h.i; }
+    if (ti >= 0) m.cmd({ k: 'give', ti });
   };
 
   // ---------- controls ----------
@@ -528,7 +631,7 @@
       if (ptr.hud === 'pause') { G.audio.sfx('blip'); this.pause(); }
       else if (ptr.hud === 'eye') { G.audio.sfx('blip'); this.toggleOverview(); }
       else if (ptr.hud === 'weapon' && m.canAct()) { G.audio.sfx('blip'); this.picker = true; this.pickFocus = null; }
-      else if (ptr.hud === 'jump' && m.canAct()) m.b.jump(G.time - (ptr.t0 || 0) > 0.28);
+      else if (ptr.hud === 'jump' && m.canAct()) m.jumpCmd(G.time - (ptr.t0 || 0) > 0.28);
       return;
     }
     if (m.aim && m.aim.ptr === ptr) {
@@ -574,8 +677,8 @@
       return;
     }
     if (!down) return;
-    if (code === 'Enter' || code === 'NumpadEnter' || code === 'GpA') m.b.jump(false);
-    else if (code === 'Backspace' || code === 'GpB') m.b.jump(true);
+    if (code === 'Enter' || code === 'NumpadEnter' || code === 'GpA') m.jumpCmd(false);
+    else if (code === 'Backspace' || code === 'GpB') m.jumpCmd(true);
     else if (code === 'Tab' || code === 'KeyE' || code === 'GpRB') m.cycleWeapon(1);
     else if (code === 'KeyQ' || code === 'GpLB') m.cycleWeapon(-1);
     else if (code === 'KeyW' && false) { /* reserved */ }
@@ -601,10 +704,12 @@
   // ---------- update ----------
   S.update = function (dt) {
     const m = this.m;
-    if (this.state === 'pause') { G.audio.update({ wind: 0 }, dt); return; }
+    // (on several devices the battle never stops: the pause menu is only this device's)
+    if (this.state === 'pause' && !m.net) { G.audio.update({ wind: 0 }, dt); return; }
     m.update(dt, this.state === 'play' && !this.picker ? this.controls() : null);
+    if (this.netMsg) { this.netMsg.t += dt; if (this.netMsg.t > this.netMsg.d) this.netMsg = null; }
     if (this.picker && !m.canAct()) this.picker = false;
-    if (m.b.over && m.overT >= 0 && m.t - m.overT > 2.2 && this.state === 'play') {
+    if (m.b.over && m.overT >= 0 && m.t - m.overT > 2.2 && (this.state === 'play' || (m.net && this.state === 'pause'))) {
       this.state = 'result'; this.picker = false; this.resultT = 0; this.st0 = this.st1 = this.st2 = false;
       this.result = this.makeResult();
       this.layout();
@@ -616,7 +721,7 @@
   S.makeResult = function () {
     const b = this.m.b, o = this.m.o;
     const w = b.winner >= 0 ? b.teams[b.winner] : null;
-    const r = { winner: w, stars: 0, camp: o.camp, practice: b.teams.some((tm) => tm.ctrl === 'none') };
+    const r = { winner: w, stars: 0, camp: o.camp, practice: b.teams.some((tm) => tm.ctrl === 'none'), net: o.mode === 'net' };
     if (o.mode === 'camp' && G.CAMP) {
       const res = G.CAMP.finish(o.camp, b);
       r.stars = res.stars; r.best = res.best; r.next = res.next; r.won = res.won; r.note = res.note;
@@ -627,7 +732,16 @@
     const u = G.u, W = G.W, H = G.H, o = this.m.o, r = this.result || {};
     const it = (label, icon, action, primary) => ({ label, icon, action, primary });
     let list;
-    if (o.mode === 'camp') {
+    if (o.mode === 'net') {
+      // the host chooses what comes next for everyone; a guest can only leave
+      const N = G.krig;
+      if (N && N.host) list = [
+        it(say('NY KAMP', 'NEW BATTLE'), 'restart', () => N.start(true), true),
+        it(say('ROMMET', 'THE ROOM'), 'list', () => N.toLobby()),
+        it(say('STENG', 'CLOSE'), 'back', () => { N.close(); G.setScene('title', {}); }),
+      ];
+      else list = [it(say('FORLAT ROMMET', 'LEAVE THE ROOM'), 'back', () => { if (N) N.close(); G.setScene('net', {}); })];
+    } else if (o.mode === 'camp') {
       list = [];
       if (r.won && r.next != null) list.push(it(say('NESTE', 'NEXT'), 'continue', () => G.setScene('play', { cfg: G.CAMP.cfg(r.next), mode: 'camp', camp: r.next }), true));
       list.push(it(say('PRØV IGJEN', 'TRY AGAIN'), 'restart', () => G.setScene('play', { cfg: G.CAMP.cfg(o.camp), mode: 'camp', camp: o.camp }), !(r.won && r.next != null)));
@@ -640,7 +754,7 @@
       ];
     }
     const n = list.length, gap = 10 * u, bh = 48 * u;
-    const w = Math.min(200 * u, (Math.min(W - 30 * u, 680 * u) - gap * (n - 1)) / n);
+    const w = Math.min(n === 1 ? 260 * u : 200 * u, (Math.min(W - 30 * u, 680 * u) - gap * (n - 1)) / n);
     const x0 = W / 2 - (w * n + gap * (n - 1)) / 2, y = H - G.safe.b - 16 * u - bh;
     list.forEach((q, i) => Object.assign(q, { x: x0 + i * (w + gap), y, w, h: bh, mates: list }));
     return list;
@@ -655,6 +769,7 @@
       this.drawAim(ctx, st);
       this.drawBottom(ctx);
       this.drawBanners(ctx);
+      this.drawNet(ctx);
       if (this.picker) this.drawPicker(ctx);
     } else if (this.state === 'pause') {
       UI.dim(ctx, 0.55);
@@ -662,6 +777,11 @@
       UI.text(ctx, say('PAUSE', 'PAUSED'), W / 2, top, { size: 30 * u, weight: 900, align: 'center', spacing: 3 });
       const nm = G.Maps.name(b.map.theme);
       UI.text(ctx, nm + '  ·  ' + say('RUNDE ', 'ROUND ') + b.round, W / 2, top + 30 * u, { size: 13 * u, weight: 700, align: 'center', color: '#c8d4ff' });
+      // online: the battle goes on behind the menu; the room's notes take that line (a panel would cover the menu)
+      if (m.net) {
+        const q = this.netText() || { text: say('Kampen går videre for de andre', 'The battle goes on for the others'), col: '#a8b4e0', a: 1 };
+        UI.text(ctx, q.text, W / 2, top + 52 * u, { size: UI.fitSize(ctx, q.text, 12 * u, W - 40 * u, 700), weight: 700, align: 'center', color: q.col, alpha: q.a });
+      }
       this.drawButtons(ctx);
     } else if (this.state === 'result') this.drawResult(ctx);
   };
@@ -762,9 +882,14 @@
         const ks = UI.fitSize(ctx, keys, 12 * u, W - chipW - 50 * u, 700);
         UI.text(ctx, keys, sf.l + 14 * u, H - sf.b - 12 * u - chipH / 2, { size: ks, weight: 700, color: '#c8d4ff' });
       }
-    } else if (!m.isHumanTurn() && !this.m.demo && (b.phase === 'act' || b.phase === 'start') && tm.ctrl === 'cpu') {
-      const col = G.COLORS[tm.color];
-      const txt = tm.name + ' ' + say('TENKER', 'IS THINKING') + '.'.repeat(1 + (Math.floor(G.time * 3) % 3));
+    } else if (!this.m.demo && (b.phase === 'act' || b.phase === 'start') && (m.net ? !m.myTurn() : !m.isHumanTurn() && tm.ctrl === 'cpu')) {
+      const col = G.COLORS[tm.color], dots = '.'.repeat(1 + (Math.floor(G.time * 3) % 3));
+      let txt = tm.name + ' ' + say('TENKER', 'IS THINKING') + dots;
+      if (m.net && tm.ctrl === 'human') {
+        if (m.net.away(tm.i)) txt = tm.name + ' · ' + say('CPU SPILLER', 'THE CPU PLAYS') + dots;
+        else if (m.remote && m.remote.turn === b.turn && (m.remote.p > 0 || m.remote.d)) txt = tm.name + ' ' + say('SIKTER', 'IS AIMING') + dots;
+        else txt = tm.name + say(' HAR TUREN', "'S TURN");
+      }
       const pw = Math.min(UI.measure(ctx, txt, 14 * u, 800) + 40 * u, W - 20 * u), ph = 34 * u;
       UI.panel(ctx, W / 2 - pw / 2, H - sf.b - 12 * u - ph, pw, ph, ph / 2, 0.55);
       UI.text(ctx, txt, W / 2 - pw / 2 + 20 * u, H - sf.b - 12 * u - ph / 2 + 1, { size: 14 * u, weight: 800, color: col.l });
@@ -802,6 +927,28 @@
         UI.text(ctx, Math.round(pw * 100) + '%  ' + deg + '°', cx, cy - R - 12 * u, { size: 12 * u, weight: 800, align: 'center' });
       }
     }
+  };
+  // what the room has to say right now: { text, col, a } or null
+  S.netText = function () {
+    const m = this.m, L = m.net;
+    if (!L) return null;
+    let text = null, col = '#ffd0a0', a = 1;
+    const N = L.N;
+    if (N && N.awayNow) { text = say('Mistet nettet – kobler til igjen … ', 'Lost the network – reconnecting … ') + Math.ceil(N.room.awayLeft()) + ' s'; col = '#ffb0a0'; }
+    else if (L.stalled() && !m.b.over) { text = say('Venter på verten', 'Waiting for the host') + '.'.repeat(1 + (Math.floor(G.time * 3) % 3)); col = '#c8d4ff'; }
+    else if (L.wantSnap) { text = say('Henter kampen fra verten …', 'Fetching the battle from the host …'); col = '#c8d4ff'; }
+    else if (this.netMsg) { const q = this.netMsg; text = q.text; col = q.col; a = G.clamp(Math.min(q.t * 5, (q.d - q.t) * 2.5), 0, 1); }
+    return text ? { text, col, a } : null;
+  };
+  S.drawNet = function (ctx) {
+    const q = this.netText(), u = G.u, W = G.W, sf = G.safe;
+    if (!q) return;
+    const { text, col, a } = q;
+    const fs = UI.fitSize(ctx, text, 14 * u, W - 60 * u, 800), tw = UI.measure(ctx, text, fs, 800) + 34 * u, th = 32 * u, y = sf.t + 62 * u;
+    ctx.globalAlpha = a;
+    UI.panel(ctx, W / 2 - tw / 2, y, tw, th, th / 2, 0.62);
+    UI.text(ctx, text, W / 2, y + th / 2 + 1, { size: fs, weight: 800, align: 'center', color: col, shadow: false });
+    ctx.globalAlpha = 1;
   };
   S.drawBanners = function (ctx) {
     const m = this.m, u = G.u, W = G.W, H = G.H;
@@ -873,6 +1020,8 @@
     const w = r.winner;
     let title, col = '#ffffff';
     if (r.practice) { title = w ? say('ALLE BLINKENE ER NEDE!', 'ALL TARGETS DOWN!') : say('ØVINGEN ER OVER', 'PRACTICE OVER'); col = '#ffe39a'; }
+    else if (w && r.net && m.mine(w.i)) { title = say('DU VANT!', 'YOU WIN!'); col = G.COLORS[w.color].l; }
+    else if (w && r.net && w.ctrl === 'human') { title = w.name + ' ' + say('VANT!', 'WINS!'); col = G.COLORS[w.color].l; }
     else if (w) { title = w.name + ' ' + say('VANT!', 'WIN!'); col = G.COLORS[w.color].l; }
     else if (m.humans && !b.teams.some((t) => t.ctrl === 'human' && b.living(t).length)) { title = say('TAPT!', 'DEFEATED!'); col = '#ffb0a4'; }
     else title = say('UAVGJORT', 'A DRAW');
@@ -908,5 +1057,9 @@
       });
     }
     if (this.resultT > 0.4) this.drawButtons(ctx);
+    if (r.net && G.krig && !G.krig.host && this.buttons.length) {
+      const t = say('Verten velger neste kamp …', 'The host chooses the next battle …');
+      UI.text(ctx, t, W / 2, this.buttons[0].y - 18 * u, { size: UI.fitSize(ctx, t, 13 * u, W - 40 * u, 700), weight: 700, align: 'center', color: '#c8d4ff', alpha: a });
+    }
   };
 })();

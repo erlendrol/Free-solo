@@ -70,6 +70,7 @@
       if (save && save.s) items.push(it(say('FORTSETT', 'CONTINUE'), 'continue', () => { G.setScene('play', { save }); }, true));
       items.push(it(say('KAMP', 'BATTLE'), 'play', () => G.setScene('setup', {}), !save));
       items.push(it(say('FELTTOG', 'CAMPAIGN'), 'flag', () => G.setScene('camp', {})));
+      items.push(it(say('PÅ NETT', 'ONLINE'), 'net', () => G.setScene('net', {})));
       const small = [
         it(say('HVORDAN', 'HOW TO'), 'help', () => G.setScene('help', {})),
         it(say('INNSTILLINGER', 'SETTINGS'), 'gear', () => G.setScene('settings', {})),
@@ -80,16 +81,15 @@
         const w = Math.min(W - sf.l - sf.r - 40 * u, 380 * u), x = W / 2 - w / 2, h1 = 56 * u, h2 = 50 * u, h3 = 58 * u;
         let y = H - sf.b - 14 * u - h3 - gap - h2 - (save ? h1 + gap : 0);
         if (save) { put(items[0], x, y, w, h1, { big: true }); y += h1 + gap; }
-        const two = items.slice(save ? 1 : 0), w2 = (w - gap) / 2;
-        put(two[0], x, y, w2, h2); put(two[1], x + w2 + gap, y, w2, h2); y += h2 + gap;
-        two[0].mates = two[1].mates = two;
-        const w3 = (w - 2 * gap) / 3;
+        const row = items.slice(save ? 1 : 0), w3 = (w - 2 * gap) / 3;
+        row.forEach((q, k) => { put(q, x + k * (w3 + gap), y, w3, h2, { fs: Math.min(15 * u, w3 * 0.13) }); q.mates = row; });
+        y += h2 + gap;
         small.forEach((q, k) => put(q, x + k * (w3 + gap), y, w3, h3, { stack: true }));
       } else {
         const bh = H < 430 * u ? 46 * u : 52 * u, w = Math.min(230 * u, (W - sf.l - sf.r - 60 * u - 2 * gap) / 3), x0 = W / 2 - (3 * w + 2 * gap) / 2;
         const y0 = H - sf.b - (H < 430 * u ? 10 : 22) * u - 2 * bh - gap;
-        const top = items.length === 3 ? items : items;
-        const tw = items.length === 3 ? w : (3 * w + gap) / 2;
+        const top = items;
+        const tw = items.length === 3 ? w : (3 * w + 2 * gap - (items.length - 1) * gap) / items.length;
         top.forEach((q, k) => put(q, x0 + k * (tw + gap), y0, tw, bh));
         small.forEach((q, k) => put(q, x0 + k * (w + gap), y0 + bh + gap, w, bh));
         top.forEach((q) => { q.mates = top; }); small.forEach((q) => { q.mates = small; });
@@ -125,16 +125,36 @@
     seats: [{ f: 'nisse', c: 'human' }, { f: 'troll', c: 'cpu1' }, { f: 'snomann', c: 'off' }, { f: 'pepper', c: 'off' }],
     theme: 'random', seed: (Math.random() * 1e9) >>> 0, per: 3, hp: 100, turnTime: 45, sudden: 12, wind: 1, crates: true,
   });
+  // On several devices (p.net) the same screen is the room: the host sets it up, every guest sees it and picks its
+  // own side; the seats show who plays them.
+  const netCtrlName = (q, i, me) => {
+    const you = i === me ? say(' (DEG)', ' (YOU)') : '';
+    if (q.c === 'host' || q.c === 'guest') return G.netPlayerName(q, i) + you + (q.away ? say(' · BORTE', ' · AWAY') : '');
+    return ctrlName(q.c);
+  };
   G.scenes.setup = G.menuScene(Object.assign({}, common, {
-    enter() {
+    enter(p) {
+      this.net = p && p.net ? G.krig : null;
+      if (p && p.net && !this.net) { G.setScene('net', {}); return; }
+      this.map = null; this.preview = null;
+      if (this.net) { this.fromNet(); this.layout(); return; }
       const s = G.store.get('setup', null);
       this.s = Object.assign(defaultSetup(), s || {});
       if (!Array.isArray(this.s.seats) || this.s.seats.length !== 4) this.s.seats = defaultSetup().seats;
       this.s.seed = (Math.random() * 1e9) >>> 0;
-      this.map = null; this.preview = null;
       this.layout();
     },
-    save() { G.store.set('setup', this.s); },
+    // the room's settings, as this screen shows them
+    fromNet() {
+      const N = this.net;
+      this.s = Object.assign({}, N.setup, { seats: (N.seats || []).map((q) => ({ f: q.f, c: q.kind, name: q.name, away: q.away })) });
+    },
+    onNetLobby() { if (!this.net) return; const f = this.focus; this.fromNet(); this.layout(); this.focus = Math.min(f, this.buttons.length - 1); },
+    onNetLeave() { this.onNetLobby(); },
+    onNetAway() { this.onNetLobby(); },
+    onNetLost(why) { G.setScene('net', { msg: (why === 'bye' ? G.NET_WHY.bye : G.NET_WHY.lost)() }); },
+    onNetFail(why) { G.setScene('net', { msg: (G.NET_WHY[why] || G.NET_WHY.noconnect)(this.net ? this.net.code : '') }); },
+    save() { if (!this.net) G.store.set('setup', this.s); },
     active() { return this.s.seats.filter((q) => q.c !== 'off'); },
     buildMap() {
       const s = this.s;
@@ -158,13 +178,22 @@
       const u = G.u, W = G.W, H = G.H, sf = G.safe, s = this.s;
       const gap = 8 * u, port = G.portrait || W < 620 * u;
       const btns = [];
+      const N = this.net, host = !N || N.host;
       const relayout = () => { const f = this.focus; this.save(); this.layout(); this.focus = f; };
+      const nope = () => G.audio.sfx('back');
       const seatRows = s.seats.map((q, i) => {
         const col = G.COLORS[i];
-        const fb = { label: () => G.factionName(q.f), chip: col.c, on: q.c !== 'off', action: () => {
+        const fb = { label: () => G.factionName(q.f), chip: col.c, on: q.c !== 'off', sfx: 'blip', action: () => {
+          if (N) {
+            if (N.host && q.c !== 'guest') N.cycleFaction(i);
+            else if (!N.host && i === N.me) N.room.toHost({ t: 'fac' });
+            else nope();
+            return;
+          }
           const ids = G.FACTION_IDS; q.f = ids[(ids.indexOf(q.f) + 1) % ids.length]; relayout();
         } };
-        const cb = { label: () => ctrlName(q.c), action: () => {
+        const cb = { label: () => (N ? netCtrlName(q, i, N.me) : ctrlName(q.c)), sfx: N && !N.host ? 'back' : 'select', action: () => {
+          if (N) { if (N.host && q.c !== 'host' && q.c !== 'guest') N.cycleKind(i); else nope(); return; }
           let k = (CTRL.indexOf(q.c) + 1) % CTRL.length;
           // at least two seats must play
           if (CTRL[k] === 'off' && this.active().length <= 2) k = 0;
@@ -173,9 +202,10 @@
         return [fb, cb];
       });
       const themeName = () => (s.theme === 'random' ? say('TILFELDIG', 'RANDOM') : G.Maps.name(s.theme));
-      const mapB = { label: () => say('SLAGMARK: ', 'FIELD: ') + themeName(), icon: 'flag', action: () => { s.theme = THEMES[(THEMES.indexOf(s.theme) + 1) % THEMES.length]; relayout(); } };
-      const newB = { label: () => say('NYTT KART', 'NEW MAP'), icon: 'restart', action: () => { s.seed = (Math.random() * 1e9) >>> 0; relayout(); } };
-      const cyc = (k) => () => { const L = OPT[k]; s[k] = L[(L.indexOf(s[k]) + 1) % L.length]; relayout(); };
+      const set = (k, v) => { if (N) { if (N.host) N.setOpt(k, v); else nope(); return; } s[k] = v; relayout(); };
+      const mapB = { label: () => say('SLAGMARK: ', 'FIELD: ') + themeName(), icon: 'flag', action: () => set('theme', THEMES[(THEMES.indexOf(s.theme) + 1) % THEMES.length]) };
+      const newB = { label: () => say('NYTT KART', 'NEW MAP'), icon: 'restart', action: () => { if (N) { if (N.host) N.newMap(); else nope(); return; } s.seed = (Math.random() * 1e9) >>> 0; relayout(); } };
+      const cyc = (k) => () => { const L = OPT[k]; set(k, L[(L.indexOf(s[k]) + 1) % L.length]); };
       const opts = [
         { label: () => say('PÅ HVERT LAG: ', 'PER TEAM: ') + s.per, action: cyc('per') },
         { label: () => say('KREFTER: ', 'STRENGTH: ') + s.hp, action: cyc('hp') },
@@ -185,6 +215,8 @@
         { label: () => say('PAKKER: ', 'PRESENTS: ') + (s.crates ? say('PÅ', 'ON') : say('AV', 'OFF')), action: cyc('crates') },
       ];
       const start = { label: () => say('START', 'START'), icon: 'play', primary: true, big: true, action: () => this.start() };
+      // (a guest waits for the host: the place of START shows that)
+      if (!host) Object.assign(start, { hidden: true, primary: false });
       const top = sf.t + 66 * u, bot = H - sf.b - 12 * u;
       const fit = (q, x, y, w, h) => Object.assign(q, { x, y, w, h, fs: Math.min(14 * u, h * 0.34) });
       if (port) {
@@ -220,6 +252,7 @@
       }
       for (const [fb, cb] of seatRows) btns.push(fb, cb);
       btns.push(mapB, newB, ...opts, start, backBtn(this));
+      this.startR = start;
       opts.forEach((q) => { q.mates = opts; });
       seatRows.forEach(([fb, cb]) => { fb.mates = seatRows.map((r) => r[0]); cb.mates = seatRows.map((r) => r[1]); });
       this.buttons = btns;
@@ -228,6 +261,7 @@
     },
     start() {
       const s = this.s;
+      if (this.net) { if (this.net.host) this.net.start(); return; }
       this.buildMap();
       const gold = G.store.get('gold', false);
       const teams = [];
@@ -242,9 +276,10 @@
       G.setScene('play', { cfg, mode: 'free' });
     },
     render(ctx) {
-      const u = G.u;
+      const u = G.u, N = this.net;
       this.backdrop(ctx, 0.5);
-      title(ctx, say('NY KAMP', 'NEW BATTLE'));
+      title(ctx, N ? say('ROM ', 'ROOM ') + N.code : say('NY KAMP', 'NEW BATTLE'));
+      if (N) this.netLines(ctx);
       // the field
       const r = this.pvR;
       if (r && this.preview) {
@@ -256,11 +291,144 @@
       }
       const kb = G.input.lastDevice === 'keyboard' || G.input.lastDevice === 'gamepad';
       this.buttons.forEach((b, i) => {
+        if (b.hidden) return;
         UI.button(ctx, b, this.pressedBtn === b, kb && i === this.focus);
         if (b.chip && b.on !== false) { const d = Math.min(14 * u, b.h * 0.3); UI.fillRR(ctx, b.x + 10 * u, b.y + b.h / 2 - d / 2, d, d, d / 2, b.chip, '#ffffff', 1); }
       });
     },
-    onBack() { this.save(); G.setScene('title', {}); },
+    onBack() {
+      if (this.net) { this.net.close(); G.setScene('net', {}); return; }
+      this.save(); G.setScene('title', {});
+    },
+    update(dt) { BACK.update(dt); if (this.net && G.krig !== this.net) G.setScene('net', {}); },
+    // the room: how it stands (under the title), and for a guest, the wait where START would be
+    netLines(ctx) {
+      const N = this.net, u = G.u, W = G.W, t = G.sceneTime;
+      const g = N.guests(), dots = '.'.repeat(1 + (Math.floor(t * 3) % 3));
+      let info;
+      if (N.host) info = !N.open() ? say('Åpner rommet ', 'Opening the room ') + dots : g ? g + (g === 1 ? say(' gjest er med', ' guest has joined') : say(' gjester er med', ' guests have joined')) : say('Venter på gjester – eller start mot CPU', 'Waiting for guests – or start against the CPU');
+      else info = N.awayNow ? say('Mistet nettet – kobler til igjen … ', 'Lost the network – reconnecting … ') + Math.ceil(N.room.awayLeft()) + ' s' : say('Verten setter opp kampen – trykk på laget ditt for å bytte', 'The host sets up the battle – tap your side to change it');
+      UI.text(ctx, info, W / 2, G.safe.t + 58 * u, { size: UI.fitSize(ctx, info, 12.5 * u, W - 120 * u, 700), weight: 700, align: 'center', color: N.awayNow ? '#ffb0a0' : '#c8d4ff' });
+      const r = this.startR;
+      if (!N.host && r) {
+        const w8 = say('Venter på at verten starter', 'Waiting for the host to start') + dots;
+        UI.panel(ctx, r.x, r.y, r.w, r.h, Math.min(12 * u, r.h / 2.4), 0.45);
+        UI.text(ctx, w8, r.x + r.w / 2, r.y + r.h / 2 + 1, { size: UI.fitSize(ctx, w8, 15 * u, r.w - 20 * u, 800), weight: 800, align: 'center', color: '#ffe6a8', shadow: false });
+      }
+    },
+  }));
+
+  // ---------- on several devices: make a room or join one (netgame.js; the room itself is the setup screen) ----------
+  G.scenes.net = G.menuScene(Object.assign({}, common, {
+    enter(p) {
+      this.msg = (p && p.msg) || null; this.code = '';
+      const N = G.krig;
+      if (N && (N.host || N.status === 'lobby')) { G.setScene('setup', { net: true }); return; }
+      this.view = N ? 'connecting' : 'menu';
+      if (N) this.code = N.code;
+      if (!G.Net.supported()) this.msg = say('Denne nettleseren kan dessverre ikke spille på nett.', 'Sorry, this browser cannot play online.');
+      this.layout();
+    },
+    go(view, msg) { this.view = view; this.msg = msg || null; this.focus = 0; this.layout(); },
+    leave() {
+      if (G.krig) G.krig.close();
+      if (this.view === 'menu') G.setScene('title', {});
+      else this.go('menu');
+    },
+    onBack() { this.leave(); },
+    makeRoom() {
+      if (!G.Net.supported()) return;
+      G.krig = G.KrigSession.host();
+      G.setScene('setup', { net: true });
+    },
+    joinRoom() {
+      if (this.code.length !== 4 || !G.Net.supported()) return;
+      G.krig = G.KrigSession.join(this.code);
+      this.go('connecting');
+    },
+    onNetFail(why) { this.go('code', (G.NET_WHY[why] || G.NET_WHY.noconnect)(this.code)); this.code = ''; },
+    onNetLost(why) { this.go('menu', (why === 'bye' ? G.NET_WHY.bye : G.NET_WHY.lost)()); },
+    onKey(code, down) {
+      if (!down) return;
+      if (code === 'Escape' || code === 'GpB' || (code === 'Backspace' && this.view !== 'code')) { G.audio.sfx('back'); this.onBack(); return; }
+      if (this.view === 'code') {
+        const d = /^(Digit|Numpad)(\d)$/.exec(code);
+        if (d) { this.digit(d[2]); return; }
+        if (code === 'Backspace') { this.code = this.code.slice(0, -1); this.msg = null; return; }
+        if ((code === 'Enter' || code === 'NumpadEnter') && this.code.length === 4) { this.joinRoom(); return; }
+      }
+      this.menuKey(code, down);
+    },
+    digit(d) {
+      if (this.code.length >= 4) return;
+      this.code += d; this.msg = null;
+      G.audio.sfx('blip');
+      if (this.code.length === 4) this.joinRoom();
+    },
+    layout() {
+      const u = G.u, W = G.W, H = G.H, sf = G.safe, b = [backBtn(this)];
+      if (this.view === 'menu') {
+        const bw = Math.min(300 * u, W - 40 * u), bh = 56 * u, x = (W - bw) / 2;
+        const y = Math.min(H - sf.b - 2 * bh - 30 * u, Math.max(H * 0.56, sf.t + 200 * u));
+        b.push({ x, y, w: bw, h: bh, label: say('LAG ROM', 'MAKE A ROOM'), icon: 'flag', primary: true, big: true, action: () => this.makeRoom() });
+        b.push({ x, y: y + bh + 12 * u, w: bw, h: bh, label: say('BLI MED', 'JOIN'), icon: 'net', big: true, action: () => this.go('code') });
+      } else if (this.view === 'code') {
+        const K = this.keypad();
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].forEach((k, i) => {
+          const o = { x: K.x + (i % 3) * (K.k + K.g), y: K.y + Math.floor(i / 3) * (K.k + K.g), w: K.k, h: K.k, label: k, fs: K.k * 0.38, sfx: 'blip' };
+          if (k === '⌫') Object.assign(o, { sfx: 'back', action: () => { this.code = this.code.slice(0, -1); this.msg = null; } });
+          else if (k === 'OK') Object.assign(o, { primary: true, label: () => (this.code.length === 4 ? 'OK' : '·'), action: () => this.joinRoom() });
+          else o.action = () => this.digit(k);
+          b.push(o);
+        });
+      } else {
+        const bw = Math.min(260 * u, W - 40 * u);
+        b.push({ x: (W - bw) / 2, y: H * 0.62, w: bw, h: 50 * u, label: say('AVBRYT', 'CANCEL'), icon: 'back', sfx: 'back', action: () => this.leave() });
+      }
+      this.buttons = b;
+      const k = b.findIndex((q) => q.primary);
+      this.focus = k < 0 ? 0 : k;
+    },
+    keypad() {
+      const u = G.u, W = G.W, H = G.H, sf = G.safe;
+      if (G.portrait) {
+        const top = H * 0.4, g = 10 * u, k = Math.min(78 * u, (W - sf.l - sf.r - 40 * u - 2 * g) / 3, (H - sf.b - 16 * u - top - 3 * g) / 4);
+        return { x: (W - 3 * k - 2 * g) / 2, y: top, k, g, bx: W / 2, by: H * 0.28 };
+      }
+      const g = 9 * u, k = Math.min(72 * u, (H - sf.t - sf.b - 40 * u - 3 * g) / 4);
+      const x = Math.max(W * 0.55, W - sf.r - 40 * u - 3 * k - 2 * g);
+      return { x, y: (H - 4 * k - 3 * g) / 2 + 10 * u, k, g, bx: x / 2 + sf.l / 2, by: H * 0.5 };
+    },
+    render(ctx) {
+      const u = G.u, W = G.W, H = G.H, sf = G.safe, t = G.sceneTime;
+      this.backdrop(ctx, 0.6);
+      const line = (txt, y, o) => UI.text(ctx, txt, (o && o.x) || W / 2, y, Object.assign({ size: UI.fitSize(ctx, txt, 14 * u, ((o && o.w) || W) - 40 * u, 700), weight: 700, align: 'center', color: '#c8d4ff' }, o || {}));
+      if (this.view === 'menu') {
+        title(ctx, say('PÅ NETT', 'ONLINE'));
+        const y = this.buttons[1].y - 150 * u;
+        if (this.msg) line(this.msg, y, { color: '#ffb0a0', weight: 800 });
+        else line(say('Snøballkrig mot hverandre, hver på sin mobil eller sitt nettbrett.', 'A snowball war against each other, each on your own phone or tablet.'), y);
+        line(say('Helst på samme wifi – over internett går det når alle har egen IP-adresse.', 'Ideally on the same wifi – over the internet it works when everyone has their own IP address.'), y + 24 * u);
+        line(say('Én lager rom – de andre blir med med koden.', 'One makes a room – the others join with the code.'), y + 48 * u);
+        const lc = say('Opptil fire lag: ledige plasser kan få CPU-spillere.', 'Up to four sides: empty seats can get CPU players.');
+        line(lc, y + 76 * u, { color: '#a8b4e0', size: UI.fitSize(ctx, lc, 12.5 * u, W - 40 * u, 700) });
+      } else if (this.view === 'code') {
+        const K = this.keypad();
+        title(ctx, say('BLI MED', 'JOIN'));
+        line(say('Skriv romkoden fra verten', 'Type the room code from the host'), K.by - 64 * u, { x: K.bx, w: G.portrait ? W : K.x * 2 });
+        const bw = 54 * u, bh = 66 * u, gap = 12 * u, x0 = K.bx - (4 * bw + 3 * gap) / 2;
+        for (let i = 0; i < 4; i++) {
+          const x = x0 + i * (bw + gap), on = i === this.code.length;
+          UI.fillRR(ctx, x, K.by - bh / 2, bw, bh, 10 * u, 'rgba(8,14,44,0.8)', on && Math.sin(t * 6) > 0 ? '#ffd36a' : 'rgba(170,200,255,0.4)', on ? 2 : 1);
+          if (this.code[i]) UI.text(ctx, this.code[i], x + bw / 2, K.by + 2 * u, { size: 38 * u, weight: 900, align: 'center' });
+        }
+        if (this.msg) line(this.msg, K.by + bh / 2 + 30 * u, { x: K.bx, w: G.portrait ? W : K.x * 2, color: '#ffb0a0', weight: 800 });
+      } else {
+        UI.text(ctx, say('ROM ', 'ROOM ') + this.code, W / 2, H * 0.36, { size: 28 * u, weight: 900, align: 'center', spacing: 3, color: '#ffe6a8' });
+        line(say('Kobler til verten ', 'Connecting to the host ') + '.'.repeat(1 + (Math.floor(t * 3) % 3)), H * 0.36 + 44 * u);
+      }
+      this.drawButtons(ctx);
+    },
   }));
 
   // ---------- the campaign ----------

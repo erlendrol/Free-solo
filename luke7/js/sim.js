@@ -157,6 +157,8 @@
     // let everyone settle onto the ground before the first turn
     for (let i = 0; i < 240; i++) for (const c of this.chars) this.charStep(c, DT);
     this.beginTurn(true);
+    this.n = 0;              // steps taken (on several devices, commands are stamped with it)
+    this.newTurn = false;    // set when a turn begins (the devices compare their battles then)
   }
   G.Battle = Battle;
   const B = Battle.prototype;
@@ -198,6 +200,7 @@
       if (storm) this.snowfall();
     }
     this.emit({ e: 'turn', team: tm.i, ch: c ? c.id : -1, wind: this.wind, storm, round: this.round });
+    this.newTurn = true;
   };
   B.storm = function () { return !!this.cfg.sudden && this.round >= this.cfg.sudden; };
   B.nextTurn = function () {
@@ -293,6 +296,7 @@
         break;
       default: break;
     }
+    this.n++;
   };
   B.resolveKOs = function () {
     let any = false;
@@ -594,6 +598,107 @@
     // and the sea rises (faster than the snow piles up), so that nobody can hide for ever
     this.waterTo = Math.max(140, Math.min(this.waterTo, Tr.water) - 14);
     this.emit({ e: 'snowfall' });
+  };
+
+  // ---------- commands (the same on every device: on several devices they are stamped with the step) ----------
+  // { k: 'walk', d } · { k: 'jump', b (back flip), f (facing) } · { k: 'throw', w, a, p } · { k: 'skip' } ·
+  // { k: 'give', ti } (a side gives up) · { k: 'end' } (every player's side is out) · { k: 'gold', ti } (the moon's gift).
+  // Returns whether it did anything; a command that does nothing changes nothing.
+  B.cmd = function (c) {
+    switch (c.k) {
+      case 'walk': this.walk(c.d > 0 ? 1 : c.d < 0 ? -1 : 0); return true;
+      case 'jump':
+        if (this.phase !== 'act' || !this.cur || this.cur.dead) return false;
+        this.cur.face = c.f < 0 ? -1 : 1;
+        this.jump(!!c.b);
+        return true;
+      case 'throw': return this.throwIt(c.w, +c.a, +c.p);
+      case 'skip': if (this.phase !== 'act') return false; this.skip(); return true;
+      case 'give': if (this.over || !this.teams[c.ti]) return false; this.surrender(c.ti); return true;
+      case 'end': {
+        if (this.over) return false;
+        const alive = this.aliveTeams().filter((tm) => tm.ctrl !== 'none');
+        this.over = true; this.phase = 'over'; this.phaseT = 0; this.walk(0);
+        this.winner = alive.length === 1 ? alive[0].i : -1;
+        this.emit({ e: 'over', winner: this.winner });
+        return true;
+      }
+      case 'gold': { const tm = this.teams[c.ti]; if (!tm || tm.ammo.gold > 0) return false; tm.ammo.gold = 1; return true; }
+      default: return false;
+    }
+  };
+
+  // ---------- the same battle on several devices: a fingerprint, and an exact copy ----------
+  // The fingerprint covers what the game plays out from (not the facing or the arm: those come with the commands).
+  const F64 = new Float64Array(1), U32 = new Uint32Array(F64.buffer);
+  B.hash = function () {
+    let h = 2166136261;
+    const I = (v) => { h = Math.imul(h ^ (v | 0), 16777619); };
+    const F = (v) => { F64[0] = v || 0; I(U32[0]); I(U32[1]); };
+    I(this.n); I(this.turn); I(this.round); I(this.oi); I(this.rng.state()); F(this.wind); I(this.T.water); I(this.waterTo); F(this.timer);
+    I(this.T.frame); I(this.T.stamp);
+    for (const c of this.chars) { F(c.x); F(c.y); F(c.vx); F(c.vy); F(c.hp); I(c.dead ? 1 : 0); }
+    for (const tm of this.teams) for (const w of G.WEAPONS) I(tm.ammo[w.id]);
+    for (const k of this.crates) { F(k.x); F(k.y); I(k.gone ? 1 : 0); }
+    I(this.proj.length);
+    const t = this.T.t, q = new Int32Array(t.buffer, t.byteOffset, t.length >> 2);
+    for (let i = 0; i < q.length; i++) h = Math.imul(h ^ q[i], 16777619);
+    return h >>> 0;
+  };
+  const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 4096) s += String.fromCharCode.apply(null, u8.subarray(i, i + 4096)); return btoa(s); };
+  const unb64 = (s) => { const t = atob(s), u8 = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u8[i] = t.charCodeAt(i); return u8; };
+  // the cells that differ from the field as it was at the start: (gap, run, material) triples, gap and run as varints
+  function diffCells(t, t0) {
+    const out = [];
+    const put = (v) => { while (v >= 128) { out.push((v & 127) | 128); v = Math.floor(v / 128); } out.push(v); };
+    let i = 0, last = 0;
+    const N = t.length;
+    while (i < N) {
+      if (t[i] === t0[i]) { i++; continue; }
+      const ty = t[i];
+      let j = i + 1;
+      while (j < N && t[j] === ty && t[j] !== t0[j]) j++;
+      put(i - last); put(j - i); out.push(ty);
+      last = j; i = j;
+    }
+    return Uint8Array.from(out);
+  }
+  function undiffCells(d, t0) {
+    const t = t0.slice();
+    let k = 0, i = 0;
+    const get = () => { let v = 0, m = 1, b; do { b = d[k++]; v += (b & 127) * m; m *= 128; } while (b & 128); return v; };
+    while (k < d.length) { i += get(); const n = get(), ty = d[k++]; t.fill(ty, i, i + n); i += n; }
+    return t;
+  }
+  // everything, so that a device that went astray (or was away) plays on exactly from here. base = { t, c }: the field
+  // as it was at the start (every device keeps it).
+  B.snap = function (base) {
+    const T = this.T;
+    return {
+      n: this.n, t: this.t, turn: this.turn, round: this.round, phase: this.phase, phaseT: this.phaseT, timer: this.timer,
+      input: Object.assign({}, this.input), wind: this.wind, thrown: this.thrown, over: this.over, winner: this.winner,
+      moonHit: this.moonHit, waterTo: this.waterTo, riseT: this.riseT, oi: this.oi, order: this.order.slice(),
+      rng: this.rng.state(), cur: this.cur ? this.cur.id : -1, lastHitBy: this.lastHitBy || null,
+      teams: this.teams.map((tm) => ({ next: tm.next, ammo: tm.ammo, stats: tm.stats })),
+      chars: this.chars, proj: this.proj, crates: this.crates,
+      T: { d: b64(diffCells(T.t, base.t)), water: T.water, frame: T.frame, stamp: T.stamp, aw: b64(T.awake), any: T.anyAwake },
+    };
+  };
+  B.applySnap = function (s, base) {
+    s = JSON.parse(JSON.stringify(s));
+    const T = this.T, t = T.t, c = T.c, w = T.w;
+    const nt = undiffCells(unb64(s.T.d), base.t);
+    for (let i = 0; i < nt.length; i++) if (nt[i] !== t[i]) { t[i] = nt[i]; c[i] = !nt[i] ? 0 : nt[i] === base.t[i] ? base.c[i] : G.tcol(nt[i], i % w, (i / w) | 0, T.seed); }
+    T.water = s.T.water; T.frame = s.T.frame; T.stamp = s.T.stamp; T.awake.set(unb64(s.T.aw)); T.anyAwake = s.T.any;
+    T.mv.fill(0); T.pd.fill(1); T.version++;
+    for (const k of ['n', 't', 'turn', 'round', 'phase', 'phaseT', 'timer', 'input', 'wind', 'thrown', 'over', 'winner', 'moonHit', 'waterTo', 'riseT', 'oi', 'order', 'lastHitBy']) this[k] = s[k];
+    if (!this.lastHitBy) delete this.lastHitBy;
+    this.rng.set(s.rng);
+    s.teams.forEach((q, i) => { const tm = this.teams[i]; tm.next = q.next; tm.ammo = q.ammo; tm.stats = q.stats; });
+    s.chars.forEach((q, i) => { const ch = this.chars[i]; for (const k of Object.keys(ch)) if (!(k in q)) delete ch[k]; Object.assign(ch, q); });
+    this.proj = s.proj; this.crates = s.crates;
+    this.cur = s.cur >= 0 ? this.chars[s.cur] : null;
+    this.acc = 0; this.newTurn = false; this.events.length = 0;
   };
 
   // ---------- save / restore at the start of a turn ----------
