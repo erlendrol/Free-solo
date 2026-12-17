@@ -24,6 +24,8 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 - Vanilla HTML/CSS/JS, ingen build, ingen avhengigheter. Klassiske scripts (funker også fra file://).
 - Hosting: Netlify (publish = rot, ingen build command). PWA (manifest + service worker) for
   fullskjerm/offline på nettbrett.
+- Ingen GitHub Actions og ingen GitHub Pages i dette repoet (fra 16.12: Erlends Actions-lagring er nesten brukt opp;
+  se «Push, Netlify og GitHub» under Kalenderen).
 - Lav intern oppløsning (~216 px høy, heltallsskalert) for ekte pikselgrafikk (fotballspillet; NORDLYS har fra økt 12
   også moderne grafikk i full oppløsning).
 - Frist: lille julaften (23.12.2026).
@@ -193,7 +195,8 @@ Amiga-/retro-sans, engelsk fotballhistorie (søsterprosjekt til FOOTMASTER 91) o
 - Hosting: valgt Netlify.
 - Enhet: **Android** (svar 9.12). Lagt til: wake lock under kamp, vibrasjon (av/på i options),
   tilbakeknapp = pause/tilbake i spillet (avslutter kun fra tittelskjermen), fullskjerm + landskapslås.
-- Mulig bonus senere: TWA/APK via GitHub Actions (som Julelandsby) hvis Play-butikk blir aktuelt.
+- ~~Mulig bonus senere: TWA/APK via GitHub Actions (som Julelandsby) hvis Play-butikk blir aktuelt.~~ Ikke aktuelt
+  i dette repoet: ingen GitHub Actions (16.12, Actions-lagringen er nesten brukt opp). Må en APK bygges, så lokalt.
 
 ## Ideer videre
 - Attract mode (CPU vs CPU på tittel)
@@ -424,7 +427,7 @@ ved første oppstart, og engelsk tekst overalt.
   hakk om gangen til den passer (bakglass-panelet og tittelen). Beholdt på norsk: alt som er en del av verden
   (pinballmaskinens skilt og bokstavlys N-O-R-D-L-Y-S, prikkskjermen, storskjermen i skiskytingen, skilt i luke 3/4/6).
 - **Nettmerket (økt 26)** — `net: true` på lukene som kan spilles på nett, hver på sin enhet (3 NISSERENNET, 4
-  PÅ NETT, 6 KAPPFLYGING; DUELL er på samme enhet). Kalenderen tegner en liten pille «PÅ NETT» / «ONLINE» med ikonet `i-net` (tre buer,
+  PÅ NETT, 6 KAPPFLYGING, 7 SNØBALLKRIGEN; DUELL er på samme enhet). Kalenderen tegner en liten pille «PÅ NETT» / «ONLINE» med ikonet `i-net` (tre buer,
   i rotens `index.html`) nede til høyre på lukebildet; den lange forklaringen er `title` og står i lenkas aria-label.
   Minst 9 px skrift (lukene er små på en mobil på tvers).
 - **Engelske lukebilder (økt 26)** — der det norske bildet har navnet på seg (luke 4, 5, 6) finnes `luke<N>-en.webp`
@@ -449,6 +452,17 @@ nett. Spillets eget navn på engelsk settes i lukas `js/ui.js` (`LOGO`).
   `return` for alt annet — spillmappene (`fotball/`, `nordlys/`, `luke*/`) har egne SW-er med scope `./` og egne cacher
   (`fotball-`, `nordlys-`). Nettverk først, cache etter 3 s eller offline.
 - Fotball: `fotball/sw.js` med cache `fotball-v1` (rydder bare `fotball-`), manifest `start_url`/`scope` `./`.
+
+## Push, Netlify og GitHub (fra 16.12)
+- Netlify bygger og publiserer `main` på egen hånd (koblet til repoet, `netlify.toml`, ingen build command). Det skjer
+  utenfor GitHub og bruker ikke GitHub Actions.
+- **Ingen GitHub Actions**: Erlend så 16.12 at Actions-lagringen på kontoen var 90 % brukt (0,45 av 0,5 GB), og vil
+  at push til `main` aldri skal bruke den. Sjekket samme dag via GitHubs offentlige API: Free-solo har 0 workflows,
+  0 kjøringer, 0 artefakter, 0 cacher og GitHub Pages av. Lagringen brukes altså et annet sted på kontoen. Derfor:
+  - ingen `.github/` (workflows, Dependabot e.l.) i noen branch, ingen GitHub Pages, ingen APK-bygg i Actions;
+  - før hver push til `main`: `git ls-tree -r --name-only HEAD .github` skal være tom.
+- Netlify-kvoten (nullstilles 19.12): arbeidsgrener pushes med `[skip netlify]` i første linje på siste commit;
+  `main` får ferdige ting i én push der siste commit er uten `[skip netlify]`.
 
 ## Fotball i `fotball/` (økt 13)
 - Flyttet med `git mv` (index, css, js, icons, manifest, sw, tools). `?v=15`, versjon 0.11.3. localStorage-nøklene
@@ -543,6 +557,23 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   luke 7 lages. Luke 3: bukkesprang som virker, små humper bremser ikke, lengre løype med bratte partier og
   hoppbakken GRANÅSEN i starten (se lukas logg). Luke 7 lages i en egen økt i arbeidstreet `Free-solo-luke7` (branch
   `luke7`, fra `flerspill`); innholdet holdes hemmelig til den er spilt.
+- 2026-12-16 (økt 28, branch `luke7`): **luke 7 åpnet**: SNØBALLKRIGEN – «Snøballkrig over Trondheim» (en: SNOWBALL WAR –
+  «A snowball war over Trondheim»), farge `#1f7480`, bilder `kalender/img/luke7.webp` og `luke7-en.webp` (logoen er
+  spillets navn, så det engelske har sitt eget) laget fra en ekte frame med `luke7/tools/scen_thumb.js`: logoen over
+  Bakklandet, fire lag og en snøball i lufta. Ingen `net`. `?v=13`, rot-SW `kalender-v13` (+ begge bildene i `ASSETS`).
+  Sett i hodeløs Edge (egen port, `luke7/tools/scen_cal.js`): luka vises, åpnes, bildet lastes (560×420), SPILL går til
+  `luke7/`, KALENDER tilbake; engelsk navn og bilde med `?lang=en`. Ingen konsollfeil. `test_kalender.py` ikke kjørt
+  (trenger Playwright, som ikke er installert her).
+- 2026-12-16 (økt 29, branch `luke7`): luke 7 kan spilles på nett: `net: true` (PÅ NETT-pillen), `?v=14`, rot-SW
+  `kalender-v14`.
+- 2026-12-16 (økt 29, forts., branch `luke7`): Erlend: «Avvent litt foreløpig» (ingen push ennå). Han så at
+  GitHub Actions-lagringen er 90 % brukt og vil at push til `main` ikke skal bruke den. Sjekket: Free-solo bruker ikke
+  Actions (se «Push, Netlify og GitHub»). Regelen står nå i `CLAUDE.md`, under Rammer og i den nye seksjonen.
+- 2026-12-17 (økt 30, push): Erlend: «Ja» etter at testkopien gikk på hjemmeserveren (LAN, port 8000, arbeidstreet
+  `Free-solo-test`). NISSERENNET-rundene (`flerspill`, økt 28) og luke 7 med nettspill (`luke7`, økt 28–29) slått
+  sammen i én merge og pushet til `main` i én push (spolt fram); siste commit uten `[skip netlify]`. Før push: ingen
+  `.github`, `node --check` på alle endrede skript, alle `ASSETS` i rot-, luke3- og luke7-`sw.js` finnes på disk.
+  Ikke prøvd på ekte enheter av Claude.
 
 ---
 
@@ -2531,3 +2562,133 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - **kapp_net_test**: `?n=2&drop=guest` ALT OK (merket etter 5,2 s, fløy 62 m alene mot 61 m for en annen, tilbake
     2,7 s etter, avvik 1 m, p99 0,05 m), `?n=2&drop=host` ALT OK, og som før `?n=3&leave&lag=60&jitter=40&loss=0.03`
     ALT OK (p99 0,11 m) på den endelige `net.js` (hilsen også via sentralene, se NISSERENNET PÅ NETT).
+
+# 🎁 Luke 7 — SNØBALLKRIGEN (turbasert snøballkrig over Trondheim, branch `luke7`, mappe `luke7/`)
+
+> Fire lag (NISSENE, TROLLA, SNØMENNENE, PEPPERKAKENE) kaster etter tur på hverandre over Trondheim, i et landskap av
+> snø der hvert eneste snøkorn kan graves bort, skli og rase. Sjanger: turbasert «artilleri» med ødeleggbart terreng
+> (egne baner, regler, figurer, grafikk, musikk og lyd; ingen kopi av noe bestemt spill).
+
+## Hva
+- **KAMP** (2–4 lag på samme enhet, hver plass MENNESKE / CPU LETT / MIDDELS / VANSKELIG / LEDIG): slagmark
+  (FESTNINGEN, MUNKHOLMEN, GRÅKALLEN, BAKKLANDET, TORVET eller TILFELDIG), NYTT KART, 1–5 per lag, krefter 50–200,
+  tid per tur, snøstorm fra runde n, vind, pakker. Oppsettet huskes (`l7_setup`).
+- **FELTTOG**: ØVINGSBANEN (blinker, stjerner etter antall kast) og åtte slag med økende motstand, 0–3 stjerner per
+  slag (vunnet: 3 = ingen tapt, 2 = én tapt, 1 ellers), neste låses opp når forrige er vunnet. `★ n / 27` på tittelen.
+- **FORTSETT**: kampen lagres ved starten av hver tur (`l7_battle`, terrenget RLE-kodet) og kan fortsettes etter at
+  fanen er lukket.
+- **PÅ NETT** (fra økt 29): 2–4 lag, hver spiller på sin enhet, ledige plasser kan få CPU; se egen del under.
+- Kast: SNØBALL ∞, ISKULE (tung, borer), KONGLE (spretter, smeller etter 3 s), RAKETT (skyvekraft), JULEKULE (glasskår),
+  LAVINE (ruller, vokser, begraver), SNØVEGG (bygger ly). Pakker i fallskjerm (+25 krefter eller noe å kaste).
+- Regler: én figur per tur går, hopper (fram / høy baklengs salto) og kaster ÉN ting. Ute = tom for krefter, i
+  fjorden eller utenfor kartet. Begravd = graver seg ut på sin tur (−8). Fall fra stor høyde gjør vondt. Snøstormen:
+  snø over hele slagmarken hver tur, sterkere vind, og **sjøen stiger 14 celler per tur** (så ingen kampe blir evige).
+- Når alle menneskelag er ute, er kampen over for spillerne («TAPT!»), selv om CPU-ene fortsatt har mer enn ett lag.
+
+## PÅ NETT (fra økt 29, `js/net.js` + `js/netgame.js`, 2–4 på hver sin enhet)
+- `net.js` er en byte-lik kopi av luke 6 sin (meldingssentraler for oppkobling, WebRTC, firesifret kode, BORTE i 25 s
+  og gjeninnkobling); appnavn `luke7-krig`, `NETV` 1. Tittelen har PÅ NETT (tre knapper på rad stående).
+- **Rommet** = oppsettet i nettmodus (`G.scenes.setup` med `{net:true}`): verten styrer plassene (seg selv på plass 1,
+  CPU LETT/MIDDELS/VANSKELIG/LEDIG på de andre, minst to lag), slagmark, NYTT KART og alle regler; en gjest tar en
+  CPU- eller ledig plass og kan bare bytte sitt eget lag (`{t:'fac'}`). Navnet fra kalenderen (`KAL.NAME`) er lagnavnet;
+  har en spiller truffet månen, får laget hans gullkula. Oppsettet huskes hos verten (`l7_netsetup`).
+- **Lockstep**: alle enheter bygger samme `G.Battle` fra samme oppsett. Verten kjører kampen i sann tid; alt som
+  endrer kampen er en kommando (`walk`, `jump` (med retning), `throw`, `skip`, `give`, `end`, `gold`) som verten setter
+  et stempel på (`b.n`, steg utført) og kjører før neste steg. Verten sender `{t:'k', n, c, h}` hver frame med noe nytt,
+  ellers hvert 40. ms; gjestene spiller opp til `n`, ~12 steg (0,1 s) bak, litt raskere når de henger etter.
+  Ved starten av hver tur sender verten et fingeravtrykk av kampen (`B.hash()`: tall, vind, figurer, ammo, pakker og
+  hele terrenget); en gjest som ikke stemmer (eller får en kommando for sent, eller henger mer enn 20 s etter) ber om
+  en kopi (`B.snap(base)`: terrenget som forskjell fra startkartet, ~6 KB) og fortsetter fra den.
+- Hvor armen peker, går 15 ganger i sekundet på den raske kanalen (bare til visning: «X SIKTER…» nederst).
+  CPU-lag spilles av verten. En spiller som mister nettet spilles av CPU hos verten til den er tilbake (får kampen
+  som den er); en som går, blir CPU resten av kampen. Kampen slutter når alle spillernes lag er ute (som lokalt), eller
+  med en gang når bare ett lag er igjen (den andre ga opp mens det ikke var dens tur).
+- Pause: kampen går videre for de andre (STÅ OVER TUREN, GI OPP, AVSLUTT KAMPEN / FORLAT ROMMET). Resultat: verten NY
+  KAMP / ROMMET / STENG; gjesten FORLAT ROMMET («Verten velger neste kamp …»). Felttog og FORTSETT finnes bare lokalt.
+
+## Rammer
+- Vanilla HTML/CSS/JS, klassiske scripts, ingen bygg, ingen eksterne filer. Ett 2D-lerret (oppløsning med tak fra
+  kvalitetstrinnet), terrenget er et rutenett på 1440×800 celler (`Uint8Array` type + farge) som males til et eget
+  lerret bare der det er endret. Fast tidssteg 1/120 s, seedet tilfeldighet: samme kamp i node og nettleser.
+- Nettbrett/mobil først (stående og liggende), PC (mus/tastatur/spillkontroll) som bonus. `lang.js` lik kalenderens.
+
+## Kontroller
+- **Kast**: sett fingeren hvor som helst og dra bakover som en sprettert (død sone 16, fullt ved 150), slipp for å
+  kaste; dra tilbake til start for å avbryte. Prikkene viser kastet uten vind (LANG / KORT / AV i innstillingene).
+- Pilene nede til venstre går, hoppeknappen: trykk = hopp fram, hold ≥ 0,28 s = baklengs salto. Våpenknappen åpner
+  «HVA VIL DU KASTE?». To fingre flytter og zoomer, øyet viser hele slagmarken.
+- Tastatur: ←/→ går, ↑/↓ sikter, hold og slipp mellomrom (kraft), Enter hopp, Backspace salto, Tab/Q/E/1–8 våpen,
+  X velger, O oversikt, Esc/P pause. Spillkontroll: venstre spak går, høyre sikter, RT kaster, A/B hopp, LB/RB våpen,
+  Y oversikt, Start pause.
+
+## Innhold
+- Figurer malt i kode (`art.js`): nisse med lang lue, troll med nese og hale, snømann med flosshatt, pepperkakemann
+  med glasur; fire lagfarger (RØD, BLÅ, GRØNN, GULL). Navn per lag (TUFTE, KNURR, KULA, MANDEL …).
+- Slagmarkene (`maps.js`): Kristiansten festning, Munkholmen, Gråkallen med hytte og trær, Bakklandet med bryggene og
+  Gamle bybro, Torvet med Olav-søyla og juletreet; byen, Nidarosdomen og fjellene som silhuetter bak, nordlys og måne.
+- Musikk: «Snøballpolka» (F-dur 2/4, 132 bpm, A A B A, spilledåse + humpa) og lagstemmer (sagtann gjennom
+  formantfiltre: «hei», «au», «hopp», «nei», «jippi» …), alt syntetisert i `audio.js`.
+
+## Hemmeligheter (vagt)
+- Hjelpeteksten hinter om noe på himmelen. Den som treffer det, får noe som skinner, i hver kamp etterpå (`l7_gold`).
+
+## Arkitektur (`luke7/js/`)
+- Ren logikk (kjører i node): `base.js` (G, RNG, matte), `terrain.js` (cellene, fallende løssnø, RLE), `maps.js`
+  (kartbygger per tema, startplasser med minsteavstand), `data.js` (våpen, lag, farger), `sim.js` (`G.Battle`: turer,
+  figurfysikk, prosjektiler, smell, pakker, storm, lagre/hente), `ai.js` (CPU: planlegger som generator i 6 ms-skiver,
+  tre nivåer, speider), `campaign.js` (`G.CAMP`).
+- Nettleser: `core.js` (lagring `l7_`, innstillinger, skjerm, kvalitet), `art.js`, `sky.js`, `fx.js`, `view.js`
+  (kamera, terrenglerret, figurer, vann, navnelapper), `audio.js`, `input.js`, `ui.js`, `game.js` (`G.Match` +
+  `play`-scenen: HUD, sprettert, velger, pause, resultat), `scenes.js` (tittel med CPU-kamp bak, oppsett, felttog,
+  innstillinger, hjelp, nettmenyen), `main.js`. På nett: `net.js` (kopi fra luke 6), `netgame.js` (`G.KrigSession`
+  = rommet, `G.Lock` = lockstep per kamp), og i `sim.js` `B.cmd`, `B.hash`, `B.snap`/`B.applySnap`.
+- Dev: `?fresh=1`, `?fps=1`, `?q=high|medium|low`, `?all=1` (hele felttoget åpent), `?scene=…`, `?lang=en`.
+
+## Verktøy (`luke7/tools/`)
+- `node luke7/tools/sim_test.js [n] [nivå]` — CPU mot CPU på alle fem slagmarkene (2–4 lag), lagre/hente, ingen NaN,
+  alle kamper slutter innen 120 turer. `node luke7/tools/camp_test.js [nivå]` — hele felttoget med CPU i nissenes
+  plass (startplasser, slutt, stjerner). `mapshot.js` (kart som PNG via `png.js`), `load.js` (node-laster).
+- `node luke7/tools/cdp.js <scenario.js> [ut] [b] [h] [dpr] [touch]` — egen HTTP-server (8117) + hodeløs Edge (9347) i
+  én prosess, samler konsollfeil. Scenarier: `scen_smoke.js`, `scen_layout.js` (alle skjermer i en størrelse),
+  `scen_keys.js` (tastatur og berøringsknapper), `scen_restore.js` (fortsett, øvingsbanen, alle lyder),
+  `scen_moon.js`, `scen_help.js`, `scen_look.js`, `scen_contact.js` (kontaktark), `scen_icons.js` + `icons.html`
+  (ikonene malt med spillets egen kode), `scen_thumb.js` (lukebildene), `scen_cal.js` (luka i kalenderen).
+- `node luke7/tools/lockstep_test.js [n]` — verten spiller kamper med stemplede kommandoer (CPU-kast, tilfeldige
+  gange, hopp, stå over), en gjest spiller dem i ujevne skiver og sammenligner fingeravtrykk ved hver tur; en tredje
+  enhet kommer på avveie og tar en kopi midt i en tur. `tools/net_test.html` (via `NETQ='n=2&cpu=1' node
+  luke7/tools/cdp.js luke7/tools/scen_net.js <ut> 1500 1000 1 0`): vert og gjester i hver sin ramme, gjennom de ekte
+  meldingssentralene: rom, bli med, bytte lag, regler, hele kamper der hver enhet spiller sin side gjennom spillets egne
+  kommandoer, samme kamp ved hver tur og ved slutten, NY KAMP, `leave` (gjest går), `drop=guest` (mister nettet i
+  `black` ms), `lag`/`jitter`/`loss` (treg linje), ROMMET, STENG. `scen_netlook.js` — nettskjermene i én størrelse.
+
+## Logg
+- 2026-12-15–16 (økt 28, branch `luke7`): luke 7 bygget fra bunnen.
+  - **sim_test** ALL OK: 10 kamper (2–4 lag, blandede nivåer) slutter etter snitt ~32 turer, ~43 % treff;
+    per nivå: LETT ~38 %, MIDDELS ~50 %, VANSKELIG ~76 % treff. **camp_test** ALL OK: alle ni felttogkart bygges,
+    minste avstand mellom figurer 63–198, alle slag slutter (CPU VANSKELIG i nissenes plass vant 6 av 9).
+  - Rettet underveis: figurer kunne bli stående i lufta når skuldrene rørte snø i en smal grop (så turen aldri ble
+    ferdig); pakker i fallskjerm holdt igjen turen; figurer startet skulder ved skulder på bratte kart (strengere
+    takhøyde-sjekk ga for få plasser); kamper der CPU-ene gjemte seg kunne vare evig (sjøen stiger nå i stormen);
+    «gi opp» ga ingen resultatskjerm når to CPU-lag var igjen; månen på himmelen lå ikke der den kan treffes (glir nå
+    over til sin plass i verden når kameraet følger noe høyt opp); kameraet slapp raketter over 1400 høyde.
+  - Sett i hodeløs Edge, 1280×800 (mus og berøring), 800×1232 stående og 844×390 liggende mobil: tittel, oppsett,
+    felttog, kamp, velger, pause, gi opp → resultat, hjelp (deles på to sider på små skjermer), innstillinger;
+    tastatur (gå, sikte, våpen 1–8/Tab/Q/E, velger, oversikt, hopp, salto, pause, kraft og kast), berøringsknapper
+    (gå, salto, velger), FORTSETT (samme tur, krefter og vind etter omlasting), øvingsbanen til 3 stjerner, himmel-
+    hemmeligheten. ~104 fps, ~1,3 ms JS per frame på PC. Ingen konsollfeil.
+  - Ikke gjort / usikkert: ikke prøvd på ekte nettbrett eller telefon; spillkontroll ikke prøvd (ingen i hodeløs
+    nettleser); lyd og musikk kjørt uten feil, men ikke lyttet på; felttogets vanskelighetsgrad er satt etter CPU mot
+    CPU, ikke prøvd av et menneske.
+- 2026-12-16 (økt 29, branch `luke7`): Erlend har spilt luka («veldig moro») og ville ha flerspiller: **PÅ NETT** lagt til
+  (lockstep, se egen del). `?v=2`, `luke7-v2` (+ `net.js`, `netgame.js` i `ASSETS`).
+  - **lockstep_test** ALL OK: 5 kamper, 216 turstarter sammenlignet, 5 kopier (6 KB) tatt midt i en tur og fulgt
+    til slutten. **net_test** (hodeløs Edge, ekte meldingssentraler og WebRTC): 1 og 2 gjester (+ CPU), to kamper på
+    rad, gjest som går midt i (CPU tar over), gjest som mister nettet i 9 s (CPU spiller, gjesten får kopi og fortsetter
+    likt), treg linje (80 + 0–60 ms, 5 % tap på den raske kanalen): avvik 0, sene kommandoer 0, samme vinner og samme
+    fingeravtrykk ved slutten overalt. ROMMET og STENG. Ingen konsollfeil.
+  - Funnet og rettet: testens «trege linje» kunne bytte rekkefølge på to meldinger (egne tidtakere per melding) —
+    nå én kø per kanal; når den ene ga opp mens det var den andres tur, ventet kampen til turen var over (nå slutt med en
+    gang); nettlinja på pauseskjermen dekket undertittelen (står nå i linja under).
+  - Sett i 1280×800, 800×1232 stående og 844×390 liggende: tittel med PÅ NETT, nettmenyen, tastaturet, rommet hos vert
+    og gjest, egen tur, de andres tur («X SIKTER…»), nettmelding, pause, resultat hos vert og gjest.
+  - Ikke prøvd: på ekte enheter over ekte internett / mobilnett; spillkontroll i rommet.

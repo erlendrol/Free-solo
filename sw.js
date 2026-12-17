@@ -2,12 +2,12 @@
  * replaces it on devices that had it). It only ever handles the calendar's own files: the root page and
  * everything in kalender/ (+ the manifest). Each game folder (fotball/, nordlys/, luke3/ ...) has its own
  * service worker, so requests there are left alone (plain `return`). Network first, cache after 3 s. */
-const CACHE = 'kalender-v12';
+const CACHE = 'kalender-v14';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './kalender/lang.js', './kalender/doors.js', './kalender/scene.js', './kalender/kalender.js', './kalender/kalender.css',
-  './kalender/img/luke1.webp', './kalender/img/luke2.webp', './kalender/img/luke3.webp', './kalender/img/luke4.webp', './kalender/img/luke5.webp', './kalender/img/luke6.webp',
-  './kalender/img/luke4-en.webp', './kalender/img/luke5-en.webp', './kalender/img/luke6-en.webp',
+  './kalender/img/luke1.webp', './kalender/img/luke2.webp', './kalender/img/luke3.webp', './kalender/img/luke4.webp', './kalender/img/luke5.webp', './kalender/img/luke6.webp', './kalender/img/luke7.webp',
+  './kalender/img/luke4-en.webp', './kalender/img/luke5-en.webp', './kalender/img/luke6-en.webp', './kalender/img/luke7-en.webp',
   './kalender/icons/icon-192.png', './kalender/icons/icon-512.png', './kalender/icons/icon-maskable-512.png',
 ];
 const ROOT = new URL('./', self.location).pathname; // "/"
