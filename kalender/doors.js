@@ -91,4 +91,15 @@ window.KALENDER_DOORS = [
     color: '#1f7480',
     thumb: 'kalender/img/luke7.webp',
   },
+  {
+    n: 8,
+    status: 'open',
+    href: 'luke8/',
+    title: 'TROLLVAKTA',
+    subtitle: 'Vokt julekakene til sola står opp',
+    en: { title: 'TROLL WATCH', subtitle: 'Guard the Christmas cookies until sunrise', thumb: 'kalender/img/luke8-en.webp' },
+    net: true,
+    color: '#4b3a8e',
+    thumb: 'kalender/img/luke8.webp',
+  },
 ];

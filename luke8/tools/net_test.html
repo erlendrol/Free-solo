@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="no">
+<head><meta charset="utf-8"><title>nattvakt på nett – test</title>
+<style>body{background:#111;color:#cfe;font:13px monospace;margin:0} #fr{display:flex;flex-wrap:wrap;gap:4px} iframe{width:480px;height:300px;border:0} pre{margin:6px;white-space:pre-wrap}</style>
+</head>
+<body>
+<div id="fr"></div>
+<pre id="out">kjører …</pre>
+<script>
+// The night watch on several devices, end to end in one page: a host and one or more guests (each its own copy of the
+// game in a frame) make and join a room through the brokers, the host picks a night and starts it at 3x, and every
+// device plays its own nisse with the test player, through the scene's own path (G.scene.send: commands to the host).
+// Checked: every guest's night ends exactly like the host's (no copies needed), everyone sees the end; a second night;
+// a guest that loses the network for a while (?drop=1: a helper plays its nisse, it gets the night as it is when it is
+// back); a guest that leaves (?leave=1: a helper keeps watch for it); back to the room, and the host closing it.
+// Open /luke8/tools/net_test.html (?n=2 for two guests). window.result = { ok, lines }.
+const P = new URLSearchParams(location.search), NG = +(P.get('n') || 1), LEAVE = P.has('leave'), DROP = P.has('drop');
+const BLACK = +(P.get('black') || 9000), NIGHTS = +(P.get('nights') || 2), MAP = +(P.get('map') || 0);
+const out = document.getElementById('out'), lines = [], t0 = performance.now();
+const log = (s) => { lines.push(((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  ' + s); out.textContent = lines.join('\n'); };
+let fails = 0;
+const check = (ok, what) => { log((ok ? 'OK   ' : 'FEIL ') + what); if (!ok) fails++; return ok; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(f, ms) { const t = performance.now(); while (performance.now() - t < (ms || 10000)) { try { if (f()) return true; } catch (e) { /* not yet */ } await wait(100); } return false; }
+function frame(name) { const f = document.createElement('iframe'); f.src = '../index.html?who=' + name; document.getElementById('fr').appendChild(f); return f; }
+
+// every device plays its own nisse with the test player, through the scene (so a guest's commands go to the host)
+function autoplay(W, host) {
+  const G = W.G;
+  let bot = null;
+  W.setInterval(() => {
+    const sc = G.scene;
+    if (G.sceneName !== 'play' || !sc.net) { bot = null; return; }
+    if (!bot || bot.sim !== sc.sim) { bot = new G.Bot(sc.sim, sc.me, 0.9); bot.send = (c) => sc.send(c); bot.noCall = !host; }
+    if (!sc.sim.s.over) bot.tick(0.05);
+  }, 50);
+}
+// a device that can lose the network: while W.__dark nothing goes out or comes in on its links, and the brokers are gone
+function darkable(W) {
+  const proto = W.RTCDataChannel.prototype, send = proto.send, desc = Object.getOwnPropertyDescriptor(proto, 'onmessage');
+  proto.send = function (d) { if (W.__dark) return; return send.call(this, d); };
+  Object.defineProperty(proto, 'onmessage', { configurable: true, get() { return desc.get.call(this); }, set(f) { desc.set.call(this, typeof f === 'function' ? function (e) { if (!W.__dark) return f.call(this, e); } : f); } });
+  const WS = W.WebSocket;
+  W.WebSocket = class extends WS { constructor(u, p) { if (W.__dark) throw new Error('offline'); super(u, p); } };
+}
+function goDark(W, room) { W.__dark = true; for (const m of room.mq || []) if (m.ws) { try { m.ws.close(); } catch (e) { /* */ } } }
+
+const C = (W) => W.G.sceneName === 'play' && W.G.scene.net;
+async function playNight(k, H, gs, opt) {
+  const HG = H.G;
+  check(await until(() => C(H) && gs.every((W, i) => opt.gone === i || (C(W) && C(W).id === C(H).id)), 15000), 'natt ' + k + ': alle er i samme natt');
+  const sim = HG.scene.sim;
+  log('     ' + sim.M.def.name() + ', ' + C(H).who.map((w) => w.name).join(' + '));
+  HG.scene.cycleSpeed(); HG.scene.cycleSpeed();
+  check(await until(() => gs.every((W, i) => opt.gone === i || C(W).speed === 3), 5000), 'gjestene går i 3× med verten');
+  let left = false, darkDone = false;
+  const tEnd = performance.now() + 400000;
+  while (performance.now() < tEnd) {
+    await wait(250);
+    if (sim.s.over && gs.every((W, i) => opt.leftIdx === i || opt.gone === i || (C(W) && C(W).sim.s.n >= sim.s.n))) break;
+    if (opt.leave && !left && sim.s.wi >= 3) {
+      left = true;
+      const W = gs[opt.leftIdx];
+      log('     gjest ' + (opt.leftIdx + 1) + ' forlater natta');
+      W.G.nattvakt.close(); W.G.setScene('title', {});
+      check(await until(() => C(H).who.some((w) => w.left) && C(H).bots.length > 0, 10000), 'verten: en hjelpenisse tar over for gjesten som gikk');
+    }
+    if (opt.drop && !darkDone && sim.s.wi >= 3) {
+      darkDone = true;
+      const W = gs[0], p = C(H).who.findIndex((w) => w.seat === W.G.nattvakt.me);
+      log('     gjest 1 mister nettet i ' + (BLACK / 1000) + ' s');
+      goDark(W, W.G.nattvakt.room);
+      check(await until(() => C(H).who[p].away && C(H).bots.length > 0, 12000), 'verten merker at gjesten er borte, og en hjelper passer nissen');
+      await wait(Math.max(0, BLACK - 6000));
+      W.__dark = false;
+      log('     gjest 1 er på nett igjen');
+      check(await until(() => !C(H).who[p].away && !W.G.nattvakt.awayNow, 25000), 'gjesten er tilbake (samme plass)');
+      check(await until(() => C(W).stats.snaps > 0 && !C(W).wantSnap, 8000), 'gjesten fikk natta slik den er nå');
+    }
+  }
+  check(!!sim.s.over, 'natt ' + k + ' er over (' + sim.s.over + ', kaker ' + sim.s.cookies + '/' + sim.s.cookiesMax + ', ' + (sim.s.n / 60).toFixed(0) + ' s)');
+  const hh = sim.hash();
+  gs.forEach((W, i) => {
+    if (opt.leftIdx === i || opt.gone === i) return;
+    const c = C(W), gs2 = c.sim.s;
+    check(gs2.n === sim.s.n && c.sim.hash() === hh, 'gjest ' + (i + 1) + ': samme natt ved slutten (steg ' + gs2.n + ')');
+    const s = c.stats;
+    check(s.desync === 0 && s.late === 0, 'gjest ' + (i + 1) + ': lik vertens natt hele veien (avvik ' + s.desync + ', sene ' + s.late + ', kopier ' + s.snaps + ')');
+    check(gs2.towers.some((t) => t.owner === c.me), 'gjest ' + (i + 1) + ' bygde egne forsvarere (' + gs2.towers.filter((t) => t.owner === c.me).length + ')');
+  });
+}
+
+(async function () {
+  const HF = frame('host'), GF = [];
+  for (let i = 0; i < NG; i++) GF.push(frame('guest' + (i + 1)));
+  const all = [HF].concat(GF);
+  await until(() => all.every((f) => f.contentWindow.G && f.contentWindow.G.scenes && f.contentWindow.G.scene), 20000);
+  const H = HF.contentWindow, gs = GF.map((f) => f.contentWindow), HG = H.G;
+  if (DROP) for (const f of GF) darkable(f.contentWindow);
+  H.KAL.NAME = 'VERT'; gs.forEach((W, i) => { W.KAL.NAME = 'GJEST' + (i + 1); });
+  for (const f of all) f.contentWindow.G.store.set('seen', Object.keys(H.G.FOES).map((k) => 'f:' + k));
+  // the host makes a room
+  HG.setScene('net', {}); HG.scene.makeRoom();
+  const N = HG.nattvakt;
+  check(!!N && /^\d{4}$/.test(N.code), 'verten lager rom ' + (N && N.code));
+  check(await until(() => N.open(), 15000), 'rommet er åpent (en meldingssentral svarer)');
+  // the guests join with the code
+  for (const W of gs) { W.G.setScene('net', {}); W.G.scene.code = N.code; W.G.scene.joinRoom(); }
+  check(await until(() => N.players() === NG + 1 && N.seats.every((q) => q.kind !== 'guest' || q.name), 20000), NG + ' gjest(er) er med, med navn');
+  check(await until(() => gs.every((W) => W.G.sceneName === 'room' && W.G.nattvakt.status === 'lobby'), 10000), 'gjestene ser rommet');
+  log('     plassene: ' + N.seats.map((q) => q.kind + (q.name ? ' ' + q.name : '')).join(', '));
+  N.setOpt('mi', MAP); N.setOpt('level', 0);
+  check(await until(() => gs.every((W) => W.G.nattvakt.setup.mi === MAP && W.G.nattvakt.setup.level === 0), 5000), 'gjestene ser vertens valg');
+  all.forEach((f, i) => autoplay(f.contentWindow, i === 0));
+  N.start();
+  await playNight(1, H, gs, { drop: DROP });
+  for (let k = 2; k <= NIGHTS; k++) {
+    check(await until(() => HG.scene.result && gs.every((W) => W.G.scene.result), 20000), 'alle ser slutten på natta');
+    const b = HG.scene.buttons.find((q) => (typeof q.label === 'function' ? q.label() : q.label) === HG.say('TIL ROMMET', 'TO THE ROOM'));
+    b.action();
+    check(await until(() => HG.sceneName === 'room' && gs.every((W) => W.G.sceneName === 'room'), 8000), 'TIL ROMMET: alle er tilbake i rommet');
+    N.setOpt('mi', (MAP + 1) % 8);
+    N.start();
+    const leave = LEAVE && k === NIGHTS && NG > 1;
+    await playNight(k, H, gs, { leave, leftIdx: leave ? NG - 1 : -1 });
+    if (leave) check(gs[NG - 1].G.sceneName === 'title' && !gs[NG - 1].G.nattvakt, 'gjesten som gikk er ute av rommet');
+  }
+  check(await until(() => HG.scene.result, 20000), 'verten ser slutten');
+  N.toLobby();
+  const stay = gs.filter((W) => W.G.nattvakt);
+  check(await until(() => HG.sceneName === 'room' && stay.every((W) => W.G.sceneName === 'room'), 8000), 'alle er tilbake i rommet');
+  HG.scene.onBack();
+  check(await until(() => stay.every((W) => W.G.sceneName === 'net' && !W.G.nattvakt), 8000), 'verten stenger: gjestene får beskjed');
+  if (stay.length) log('     gjesten ser: ' + stay[0].G.scene.msg);
+  const errs = all.map((f) => f.contentWindow.G.logLines.filter((l) => /error|rejection/.test(l))).flat();
+  check(!errs.length, 'ingen feil i spillene' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  log(fails ? fails + ' FEIL' : 'ALT OK');
+  window.result = { ok: !fails, lines };
+})().catch((e) => { log('FEIL ' + e.stack); window.result = { ok: false, lines }; });
+</script>
+</body>
+</html>

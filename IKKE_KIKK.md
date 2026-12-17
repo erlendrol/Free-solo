@@ -574,6 +574,13 @@ selvsignert sertifikat (sidene registrerer bare SW på https):
   sammen i én merge og pushet til `main` i én push (spolt fram); siste commit uten `[skip netlify]`. Før push: ingen
   `.github`, `node --check` på alle endrede skript, alle `ASSETS` i rot-, luke3- og luke7-`sw.js` finnes på disk.
   Ikke prøvd på ekte enheter av Claude.
+- 2026-12-17 (økt 31, branch `luke8`): Erlend: «Herlig, nok en gøy luke. Start 8 og vær ambisiøs!» **Luke 8 åpnet**:
+  TROLLVAKTA – «Vokt julekakene til sola står opp» (en: TROLL WATCH – «Guard the Christmas cookies until sunrise»),
+  `net: true`, farge `#4b3a8e`, bilder `kalender/img/luke8.webp` og `luke8-en.webp` (logoen er spillets navn) laget fra
+  en ekte frame med `luke8/tools/scen_thumb.js`: et troll i lyset på vei mot stabburet på FESTNINGEN, logoen flyttet
+  litt inn så luketallet ikke dekker den. `?v=15`, rot-SW `kalender-v15` (+ begge bildene i `ASSETS`). Sett i hodeløs
+  Edge (`luke8/tools/scen_cal.js`, egen port): luka vises, åpnes, bildet lastes (560×420), SPILL går til `luke8/`,
+  KALENDER tilbake; engelsk navn, bilde og PÅ NETT-tekst med `?lang=en`. Ingen konsollfeil.
 
 ---
 
@@ -2692,3 +2699,104 @@ konkurranse, juryport, rekorder, spøkelse), `gl3d.js`, `mesh.js`, `shaders.js`,
   - Sett i 1280×800, 800×1232 stående og 844×390 liggende: tittel med PÅ NETT, nettmenyen, tastaturet, rommet hos vert
     og gjest, egen tur, de andres tur («X SIKTER…»), nettmelding, pause, resultat hos vert og gjest.
   - Ikke prøvd: på ekte enheter over ekte internett / mobilnett; spillkontroll i rommet.
+
+---
+
+# 🎁 Luke 8 — TROLLVAKTA (lys mot mørke, branch `luke8`, mappe `luke8/`)
+
+> Norske vetter vil stjele julekakene i stabburet. Forsvarerne ser bare det som står i lyset, så lykter og bål er like
+> viktige som nissene som kaster. Når sola står opp, blir trolla til stein og resten flykter. Sjanger: «tårnforsvar»
+> (egne kart, regler, figurer, grafikk, musikk og lyd; ingen kopi av noe bestemt spill).
+
+## Hva
+- **Åtte netter** rundt Trondheim (GÅRDEN, BAKKLANDET, FESTNINGEN, NIDELVA, MUNKHOLMEN, BYMARKA, TORVET, DOMEN), hver
+  24×15 ruter med egne veier, elv/fjord, hus, skog, gatelys og landemerker, og egen månefase (fullmåne = alt synes).
+  Nivå LETT / NORMAL / VANSKELIG (30 / 20 / 12 kaker, vettenes krefter og grøt). 0–3 stjerner etter kaker igjen;
+  neste natt låses opp når forrige er vunnet. **LANGNATT** (natta uten ende, rekord per natt) når natta er vunnet.
+- **Forsvarerne** (kostnad i grøt, tre nivåer, nivå 3 har eget navn og evne): LYKT (bare lys; SOLLYKT brenner troll
+  og drauger), SNØBALLNISSE (TVILLINGNISSER), GRØTGRYTE (vettene stopper og spiser; MANDELGRØT), HESTESKOSMIE (stål;
+  JERNSMIA spretter), KLOKKETÅRN (kimer og lammer; DOMKLOKKA skyver), BÅLPANNE (mye lys, brenner; JONSOKBÅL),
+  RAKETTRAMPE (når de som flyr). Nye typer låses opp natt for natt med et kort. Selge: full pris før natta er i gang,
+  ellers en del av det brukte. Sikte: FØRST / STERKEST / NÆRMEST.
+- **Vettene**: TUSSE (flokk), JULEBUKK (rask, hopper over grøten), TROLL (gror i mørket, tregt i lyset, tåler lite stål
+  og klokker, blir stein ved soloppgang), HULDER (usynlig i mørket, blåser ut lykter), NØKK (svømmer under isen),
+  DRAUG (fra fjorden, kulda gjør nissene trege), OSKOREI (rir gjennom lufta), og to sjefer: TREHODET TROLL og LUSSI
+  (leder oskoreia den mørkeste natta). Kort første gang en ny vette dukker opp.
+- **Helten**: en nisse med lykt som går dit du trykker, slår vetter i nærheten og går opp i nivå. To krefter:
+  **KIMING** (alle vetter på bakken står stille en stund) og **MORGENGRY** (en solstråle der du sikter, brenner alt
+  i ringen og lyser opp). NESTE kaller neste bølge tidlig (gir grøt for tida som er igjen).
+- Øverst: kaker, grøt, nattens navn og en linje fra måne til sol med bølgene og sjefene. FORTSETT: natta lagres ved
+  hver bølge (`l8_night`).
+- **PÅ NETT** (2–4, hver på sin enhet): samme natt sammen, hver sin nisse, egen grøt og egne forsvarere; se under.
+
+## PÅ NETT (`js/net.js` + `js/netgame.js`)
+- `net.js` er byte-lik luke 7 sin (meldingssentraler, WebRTC, firesifret kode, BORTE og gjeninnkobling); appnavn
+  `luke8-vakt`, `NETV` 1. **Rommet** (`G.VaktSession`, scene `room`): verten velger natt, nivå og LANGNATT; START NATTA
+  med minst to spillere. Oppsettet huskes hos verten (`l8_netsetup`).
+- **Lockstep**: natta (`sim.js`) er helt deterministisk (bare + − × ÷ og kvadratrot, seedet tilfeldighet i tilstanden),
+  så alle enheter regner ut den samme natta av de samme kommandoene. Verten stempler kommandoene med steg og
+  spiller-nummer (`build`, `up`, `sell` (bare egne), `aim`, `go`, `bell`, `sun`, `call`) og sender `{t:'k', n, c, h,
+  sp, ps}`; gjestene ligger 6×fart steg bak. Fingeravtrykk hvert 120. steg; en gjest som ikke stemmer, ber om en kopi
+  (JSON av tilstanden, 3–7 KB, i biter på 30 000 tegn). Fart (1×/2×/3×) og pause styres av verten og følger med.
+- En spiller som mister nettet eller går, får en hjelpenisse (`G.Bot` med `noCall`) som passer nissen og grøten hans
+  hos verten til han er tilbake. Resultat: verten TIL ROMMET, alle FORLAT.
+
+## Rammer
+- Vanilla HTML/CSS/JS, klassiske scripts, ingen bygg, ingen eksterne filer. Lagring `l8_`. Fast steg 1/60 s.
+- Nettbrett/mobil først: stående (kart øverst, panel, handlingsrad nederst) og liggende (helt og krefter til venstre,
+  NESTE og neste bølge til høyre); smal mobil stående starter zoomet inn på stabburet. PC og spillkontroll som bonus.
+
+## Kontroller
+- Trykk en ledig rute → velg forsvarer (første trykk velger, andre bygger, eller BYGG). Trykk en forsvarer → panel
+  (OPPGRADER, SIKTER, SELG med bekreftelse). Trykk helten og så et sted, eller bare et sted, så går han dit.
+  To fingre zoomer og flytter, musehjul zoomer.
+- Tastatur: 1–7 bygg, mellomrom/N neste, F fart, Q kiming, W morgengry, H helten, U oppgrader, S/Delete selg,
+  T sikte, piltaster flytter en markør og Enter trykker, Esc/P pause. Spillkontroll: RB fart, X kiming, Y morgengry,
+  LB helten.
+
+## Innhold
+- Alt malt i kode (`art.js`): forsvarere, vetter (øyne som lyser i mørket), helten, stabburet, Nidarosdomen,
+  Kristiansten, Gamle bybro, Munkholmen, Olav-søyla. Mørket er et lite bilde med myke hull for hvert lys, strukket
+  over kartet; det som står i mørket viser bare øynene. Daggry farger himmelen når natta er over.
+- Musikk: «Nattvaktvalsen» (d-moll, 3/4, 96 bpm, felelignende melodi over bordun), luren før hver bølge, vettenes
+  stemmer (tussene fniser, bukkene breker, trolla knurrer, nøkken spiller fele), alt syntetisert i `audio.js`.
+- Tittelen: en hjelpenisse spiller en natt du har nådd bak logoen.
+
+## Arkitektur (`luke8/js/`)
+- Ren logikk (kjører i node): `base.js`, `data.js` (forsvarere, vetter, krefter, nivåer), `maps.js` (de åtte nettene
+  og bølgene), `sim.js` (`G.Sim`: natta, `cmd`, `snap`/`load`/`hash`, hendelser i `sim.ev`), `bot.js` (`G.Bot`:
+  testspiller og hjelpenisse), `campaign.js` (`G.CAMP`: stjerner, nivå, langnatt-rekorder, sett-kort).
+- Nettleser: `core.js`, `art.js`, `fx.js`, `world.js` (kart, lys og mørke, figurer, kamera), `audio.js`, `input.js`,
+  `ui.js`, `game.js` (`play`-scenen: oppsett, panel, kort, tips, pause, resultat), `netgame.js` (`G.VaktSession` og
+  `G.Coop`), `scenes.js` (tittel, nettene, nett, rom, innstillinger, hjelp), `main.js`; `net.js`/`lang.js` kopier.
+- Dev: `?fresh=1`, `?fps=1`, `?q=high|medium|low`, `?lang=en`.
+
+## Verktøy (`luke8/tools/`)
+- `node luke8/tools/sim_test.js [kart|all] [nivå] [ferdighet]` — testspilleren spiller nettene, stjerner og hva som
+  slapp gjennom, determinisme, en spiller som ikke gjør noe taper. `mapdump.js`, `load.js`, `png.js`.
+- `node luke8/tools/lockstep_test.js [kart] [seed]` — vert og to gjester uten nett (forsinkede meldinger), hver med
+  sin testspiller: samme natt til slutt, fart og pause følger med, en ødelagt kopi blir funnet og byttet.
+- `node luke8/tools/cdp.js <scenario.js> [ut] [b] [h] [dpr] [touch]` — egen HTTP-server (8118) + hodeløs Edge (9348),
+  `HTTP_PORT`/`CDP_PORT` for andre porter. Scenarier: `scen_smoke.js`, `scen_layout.js` (fire skjermstørrelser),
+  `scen_icons.js` + `icons.html`, `scen_thumb.js` (lukebildene), `scen_cal.js`, `scen_net.js` + `net_test.html`
+  (`NETQ='n=2&nights=2&leave=1'`, `drop=1`: ekte meldingssentraler og WebRTC, rom, netter i 3×, gjest som går eller
+  mister nettet, TIL ROMMET, verten stenger).
+
+## Logg
+- 2026-12-17 (økt 31, branch `luke8`): luke 8 bygget fra bunnen.
+  - **sim_test** (testspilleren, ferdighet 1): NORMAL vinner alle åtte (★3 på fire, NIDELVA og DOMEN ★1); LETT med svak spiller
+    (0,4) vinner alle åtte; VANSKELIG taper flere av de siste. Samme natt to ganger gir samme fingeravtrykk; en spiller
+    som ikke gjør noe, taper.
+  - **lockstep_test** ALL OK: tre enheter, forsinkede meldinger, 2×/3× og pause, en kopi som ble ødelagt midt i
+    natta ble funnet og byttet. **net_test** (hodeløs Edge, ekte meldingssentraler): 1 og 2 gjester, to netter på rad i 3×,
+    gjest som går midt i natta og gjest som mister nettet i 9 s (hjelpenissen passer, kopi når den er tilbake), avvik 0 og samme fingeravtrykk ved
+    slutten, TIL ROMMET, verten stenger.
+  - Rettet underveis: ikoner og kort med mye luft (ikonene tilpasses nå det synlige), hjelpetekster som krympet til
+    uleselig størrelse (brytes nå over to linjer), lyd før første trykk (feil i konsollen), vibrering før første trykk,
+    for små figurer, hvitt «lysdis» (varmere og svakere lys), TIL ROMMET-knappen kalte feil objekt, smal mobil stående
+    viste hele kartet bitte lite (zoomer nå inn på stabburet, per retning).
+  - Sett i hodeløs Edge: 1280×800, 800×1232 stående, 844×390 og 390×844 (berøring): tittel, nettene, natt med
+    byggepanel, forsvarerpanel, solsikte, pause, resultat, hjelp (regler, forsvarerne, vettene), innstillinger, nett.
+    ~106 fps og ~0,5 ms JS per frame på PC. Ingen konsollfeil.
+  - Ikke prøvd: på ekte nettbrett eller telefon; over ekte internett / mobilnett; spillkontroll; lyd og musikk kjørt
+    uten feil, men ikke lyttet på; balansen er satt etter testspilleren, ikke prøvd av et menneske.

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>icons</title></head>
+<body style="background:#333">
+<!-- The app icons, drawn with the game's own art: node luke8/tools/cdp.js luke8/tools/scen_icons.js <outdir> 1100 560 -->
+<script src="../js/lang.js"></script>
+<script src="../js/base.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/art.js"></script>
+<script>
+  G.rs = 1;
+  const A = G.art;
+  function icon(S, safe) {
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const x = c.getContext('2d');
+    const k = S / 512, m = safe ? 0.8 : 1;
+    // the night sky, the stars and the moon
+    const g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, '#070c2a'); g.addColorStop(0.7, '#16245a'); g.addColorStop(1, '#2a3a7a');
+    x.fillStyle = g; x.fillRect(0, 0, S, S);
+    x.fillStyle = '#ffffff';
+    for (let i = 0; i < 46; i++) { const sx = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1, sy = (Math.sin(i * 78.233) * 12345.678 % 1 + 1) % 1; x.globalAlpha = 0.3 + (i % 5) * 0.12; x.fillRect(sx * S, sy * S * 0.6, k * 2.4, k * 2.4); }
+    x.globalAlpha = 1;
+    // the snow
+    x.fillStyle = '#4a5a92'; x.beginPath(); x.moveTo(0, S * (0.5 + 0.2 * m)); x.quadraticCurveTo(S * 0.5, S * (0.5 + 0.12 * m), S, S * (0.5 + 0.22 * m)); x.lineTo(S, S); x.lineTo(0, S); x.fill();
+    x.save(); x.translate(S * 0.5, S * 0.5); x.scale(m, m); x.translate(-S * 0.5, -S * 0.5);
+    x.fillStyle = '#f2f0dc'; x.beginPath(); x.arc(S * 0.78, S * 0.2, S * 0.075, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#0d1540'; x.beginPath(); x.arc(S * 0.81, S * 0.185, S * 0.065, 0, Math.PI * 2); x.fill();
+    // the troll in the dark, its eyes glowing
+    const ts = S / 512 * 190, tc = document.createElement('canvas'); tc.width = tc.height = S;
+    const tx = tc.getContext('2d'); tx.translate(S * 0.27, S * 0.82);
+    A.foe(tx, ts, 'troll', 0.2, 0, {});
+    tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalCompositeOperation = 'source-atop'; tx.fillStyle = 'rgba(10,14,46,0.82)'; tx.fillRect(0, 0, S, S);
+    x.drawImage(tc, 0, 0);
+    x.save(); x.globalCompositeOperation = 'lighter';
+    for (const [ex, ey] of [[-0.01, -0.66], [0.08, -0.66]]) {
+      const px = S * 0.27 + ex * ts, py = S * 0.82 + ey * ts, r = S * 0.022;
+      const eg = x.createRadialGradient(px, py, 0, px, py, r); eg.addColorStop(0, 'rgba(255,230,120,1)'); eg.addColorStop(0.35, 'rgba(255,200,60,0.7)'); eg.addColorStop(1, 'rgba(255,160,40,0)');
+      x.fillStyle = eg; x.fillRect(px - r, py - r, r * 2, r * 2);
+      x.fillStyle = '#fff6d0'; x.beginPath(); x.arc(px, py, S * 0.0055, 0, Math.PI * 2); x.fill();
+    }
+    x.restore();
+    // the pool of lantern light, and the nisse in it
+    const lx = S * 0.68, ly = S * 0.8;
+    const lg = x.createRadialGradient(lx, ly - S * 0.08, 0, lx, ly - S * 0.08, S * 0.36);
+    lg.addColorStop(0, 'rgba(255,214,140,0.85)'); lg.addColorStop(0.45, 'rgba(255,170,80,0.35)'); lg.addColorStop(1, 'rgba(255,150,60,0)');
+    x.fillStyle = lg; x.fillRect(-S, -S, 3 * S, 3 * S);
+    x.fillStyle = 'rgba(240,236,220,0.9)'; x.beginPath(); x.ellipse(lx, ly + S * 0.02, S * 0.24, S * 0.06, 0, 0, Math.PI * 2); x.fill();
+    x.save(); x.translate(S * 0.8, ly + S * 0.03); A.tower(x, S / 512 * 115, 'lantern', 1, 0, {}); x.restore();
+    x.save(); x.translate(S * 0.62, ly + S * 0.04); A.hero(x, S / 512 * 175, { walk: 0, x: 0, y: 0, tx: 0, ty: 0, face: -1, cd: 0 }, 0.3, '#d1262f'); x.restore();
+    x.restore();
+    return c.toDataURL('image/png');
+  }
+  window.ICONS = { i192: icon(192, false), i512: icon(512, false), m512: icon(512, true) };
+  const im = new Image(); im.src = ICONS.i512; document.body.appendChild(im);
+  const im2 = new Image(); im2.src = ICONS.m512; im2.style.borderRadius = '50%'; document.body.appendChild(im2);
+</script>
+</body></html>
